@@ -5,19 +5,19 @@ A  t70 @48 v2 p12 q7 l8 r4 o5 f+2 f4& | f4 d+2 c+4& | c+4 e2 d+4& | d+4 c2 t70 <
 A  b1& | b2.. e | f+ g+ a b > c+ d+ e f+ | e d+ e f+ e d+ e f+
 A  g+ a b b g+ b t200 > e4 | r2. t140 r4 | r4 t30 r4 t50 r4 t59 r4 | t64 r2 t59 r4 t64 r4
 A  r4 t59 r4 t64 r2 | t59 r4 t64 r2 t59 r4 | t64 r4 < e4 t59 > c+2& | c+4 t59 < a2.&
-A  a > c+ t64 < b a g+ f+ t59 e g+ | t64 b1& | b1 | t258 'gb' > 'ce' t280 < 'b>d' 'a>c' t261 'gb' > 'ce' t280 < 'b>d' 'a>c'
-A  t258 'gb' 'f+a' t280 'eg' 'f+a' t261 'gb' 'f+a' t280 'eg' 'f+a' | 'gb'4 r4 t60 r2 | t258 'gb' > 'ce' t280 < 'b>d' 'a>c' t261 'gb' > 'ce' t280 < 'b>d' 'a>c' | t258 'gb' 'f+a' t280 'eg' 'f+a' t261 'gb' 'f+a' t280 'eg' 'f+a'
-A  'gb'4 r4 t60 r2 | t258 g f+ t280 e f+ t261 g f+ t280 e f+ | t258 'd+g' 'd+g' t280 'd+g' 'd+g' t261 'd+g' 'd+g' t280 'd+g' 'd+g' | t258 'eg'4 t280 r4 t261 r4 t280 r4
-A  t258 'f+a' 'f+a' t280 'f+a' 'f+a' t261 'f+a' 'f+a' t280 'f+a' 'f+a' | t258 e4 t280 e r t261 r4 t280 e r | t258 'd+g' r t280 'd+g' 'd+g' t261 'd+g' 'd+g' t280 'd+g' 'd+g' | t258 'eg'4 t280 r4 t261 r4 t280 r4
-A  t258 'f+a' r t280 'f+a' 'f+a' t261 'f+a' 'f+a' t280 'f+a' 'f+a' | t258 'eg' 'ef+' t280 e 'ef+' t261 'eg' 'ef+' t280 e 'ef+' | t258 'eg' 'eg' t280 'eg' 'eg' t261 'ef+' 'ef+' t280 'ef+' 'ef+' | t258 'eb' r t280 r4 t261 r 'ea' t280 'eg' 'ea'
-A  t258 'eb' 'eb' t280 'eb' 'eb' t261 'e>c' r t280 'e>c' 'e>c' | t258 'b>e' r t280 'a>e' > 'ce' t261 < 'b>e' > 'ce' t280 < 'a>e' > 'ce' | t258 < 'b>e' > 'ce' t280 < 'a>e' > 'ce' t261 < 'b>e' > 'ce' t280 < 'a>e' > 'ce' | t258 < 'b>e' > 'ce' t280 < 'a>e' > 'ce' t261 < 'b>e' > 'ce' t280 < 'a>e' > 'ce'
-A  t262 < 'b>e' 'b>e' t268 'b>e' 'b>e' 'b>e' 'b>e' 'b>e' 'b>e' | b4 r2. | r1 | t92 @45 'b>e'4 r4 t233 r2
-A  t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4
-A  t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4
-A  t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4
-A  t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4 | t131 r1
-A  t160 r1 | t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4 | t240 r4 t260 r4 t246 r4 t260 r4
-A  t240 r4 t260 r4 t246 r4 t260 r4 | t236 r4 t250 r4 t228 r4 t190 r4 | t130 r2. t70 r4
+A  a > c+ t64 < b a g+ f+ t59 e g+ | t64 b1& | b1 | t271.42 'gb' > 'ce' < 'b>d' 'a>c' 'gb' > 'ce' < 'b>d' 'a>c'
+A  'gb' 'f+a' 'eg' 'f+a' 'gb' 'f+a' 'eg' 'f+a' | 'gb'4 r4 t60 r2 | t271.42 'gb' > 'ce' < 'b>d' 'a>c' 'gb' > 'ce' < 'b>d' 'a>c' | 'gb' 'f+a' 'eg' 'f+a' 'gb' 'f+a' 'eg' 'f+a'
+A  'gb'4 r4 t60 r2 | t269.04 g f+ e f+ g f+ e f+ | 'd+g' 'd+g' 'd+g' 'd+g' 'd+g' 'd+g' 'd+g' 'd+g' | 'eg'4 r4 r4 r4
+A  'f+a' 'f+a' 'f+a' 'f+a' 'f+a' 'f+a' 'f+a' 'f+a' | e4 e r r4 e r | 'd+g' r 'd+g' 'd+g' 'd+g' 'd+g' 'd+g' 'd+g' | 'eg'4 r4 r4 r4
+A  'f+a' r 'f+a' 'f+a' 'f+a' 'f+a' 'f+a' 'f+a' | 'eg' 'ef+' e 'ef+' 'eg' 'ef+' e 'ef+' | 'eg' 'eg' 'eg' 'eg' 'ef+' 'ef+' 'ef+' 'ef+' | 'eb' r r4 r 'ea' 'eg' 'ea'
+A  'eb' 'eb' 'eb' 'eb' 'e>c' r 'e>c' 'e>c' | 'b>e' r 'a>e' > 'ce' < 'b>e' > 'ce' < 'a>e' > 'ce' | < 'b>e' > 'ce' < 'a>e' > 'ce' < 'b>e' > 'ce' < 'a>e' > 'ce' | < 'b>e' > 'ce' < 'a>e' > 'ce' < 'b>e' > 'ce' < 'a>e' > 'ce'
+A  < 'b>e' 'b>e' 'b>e' 'b>e' 'b>e' 'b>e' 'b>e' 'b>e' | b4 r2. | r1 | t92.01 @45 'b>e'4 r4 t244.12 r2
+A  r4 r4 r4 r4 | r4 t251.41 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | t130.99 r1
+A  t160 r1 | t250.23 r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 t207.27 r4 r4 | t130 r2. t70 r4
 B  @48 v2 p12 q7 l8 r1 | r1 | r1 | r2 t58.4 r2
 B  r1 | r2. t220 r4 | r1 | r1
 B  r1 | r1 | r1 | r1

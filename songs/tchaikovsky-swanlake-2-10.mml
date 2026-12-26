@@ -5,20 +5,20 @@ A  t76 @46 v5 p4 q7 l12 o2 b > f+ b t84 > d f+ b > d < b f+ d < b f+ | t76 < b >
 A  t76 > f+32 d32 < b32 f+32 d32 < b32 f+32 d32 t84 > b32 g32 e32 < b32 g32 e32 < b32 f+32 o5 f+32 d32 < b32 f+32 d32 < b32 f+32 d32 > b32 g32 e32 < b32 e32 < b32 g32 e32 | t76 < b24 > d24 f+24 b24 > d24 f+24 t84 b24 > d24 f+24 b24 > d24 f+24 b8 r4. | t76 r4 t84 r2. | t76 r4 t84 r2.
 A  t76 r4 t84 r2. | t76 o2 'a>a'4 t84 r4 'g>g'4 r4 | t76 'f+>f+'4 t84 r2. | t76 v7 > e b > e t84 g b r2&12
 A  t76 c+ g+ > c+ t84 r2. | t76 v5 o2 'a>a'4 t84 r4 'g>g'4 r4 | t76 'f+>f+'4 t84 r2. | t76 v8 > e b > e t84 g b r < d g b > g v9 b r
-A  t76 v5 < c16 e16 g24 > c%10 e16 g%10 > c24 r2&8 | t74.5 r4 t77.5 r4 t70 r4 t73 r8 t63 r8 | t68 r4 t84 r2. | t76 r4 t84 r2.
+A  t76 v5 < c16 e16 g24 > c%10 e16 g%10 > c24 r2&8 | t75.97 r4 r4 t70.97 r4 r8 t66.25 r8 | r4 t84 r2. | t76 r4 t84 r2.
 A  t76 r4 t84 r2. | t76 r4 t84 r2. | t76 r4 t84 r2. | t76 r4 t84 r2.
-A  t76 r4 t84 r2. | t83 v11 o2 b16 > d16 f+16 b16 t86 > d16 f+16 b16 > d16 f+16 d16 < b16 f+16 d16 < b16 f+16 d16 | t83 < 'a>a'4 t86 r4 a16 > c+16 e24 a%10 > c+16 e%10 a24 > c+16 e16 | t83 r4 t86 r4 o3 f+16 a16 > c+16 f+16 a16 > c+16 r8
-A  t83 r4 t86 r4 o3 e16 g16 b24 > e%10 g16 b%10 > e24 g16 r16 | t83 r4 t86 r4 < 'f+>f+>f+'8 r4. | t83 r4 t86 r2. | t83 r4 t86 r2.
-A  t83 r4 t86 r2. | t83 r4 t86 r2. | t83 r4 t86 r2. | t83 r4 t86 r2.
-A  t83 r4 t86 r2. | t81 r4 t99 r2. | t94.5 r4 t100.5 r2. | t96 r32 g4 r2&8..
-A  t98 r4 t104 r2. | t98.5 r4 t105.5 r2. | t101 r4 t107 r2. | t103 r4 t110 r2.
-A  t103 r4 t112 r2. | t110.5 r4 t126 r2. | t121 r4 t136.5 r2. | t144.5 r4 t155.5 r2.
-A  t144.5 r4 t150.5 r2. | t142 r4 t135.5 r4 t129.5 r4 t122 r4 | t113.5 r4 t103.5 r4 t86.5 r4 t65.5 r4 | t90 r4 t155.5 r2.
-A  t144.5 r4 t155.5 r2. | t144.5 r4 t155.5 r2. | t144.5 r4 t155.5 r2. | t144.5 r4 t155.5 r2.
-A  t144.5 r4 t155.5 r2. | t144.5 r4 t155.5 r2. | t144.5 r4 t155.5 r2&8 t90 r8 | t144.5 r4 t155.5 r2.
-A  t144.5 r4 t155.5 r2. | t144.5 r4 t155.5 r2. | t144.5 r4 t155.5 r2&8 t110 r8 | t134.5 r4 t144.5 r2.
-A  t136.5 r4 t142 r2. | t133.5 r4 t139 r2. | t133 r4 t137 r2. | t130 r4 t135 r2.
-A  t120 r4 t102.5 r4 t90.5 r2 | t63 r1
+A  t76 r4 t84.48 r2. | v11 o2 b16 > d16 f+16 b16 > d16 f+16 b16 > d16 f+16 d16 < b16 f+16 d16 < b16 f+16 d16 | < 'a>a'4 t85.28 r4 a16 > c+16 e24 a%10 > c+16 e%10 a24 > c+16 e16 | r4 r4 o3 f+16 a16 > c+16 f+16 a16 > c+16 r8
+A  r4 r4 o3 e16 g16 b24 > e%10 g16 b%10 > e24 g16 r16 | r4 r4 < 'f+>f+>f+'8 r4. | r4 r2. | r4 r2.
+A  r4 r2. | r4 r2. | r4 r2. | r4 r2.
+A  r4 r2. | t81.14 r4 t98.58 r2. | r4 r2. | r32 g4 r2&8..
+A  r4 r2. | r4 t105.15 r2. | r4 r2. | r4 t108.16 r2.
+A  r4 t111.62 r2. | r4 t124.72 r2. | r4 t138.41 r2. | r4 t151.69 r2.
+A  r4 r2. | t135.48 r4 r4 r4 t117.6 r4 | r4 t103.49 r4 t86.5 r4 t65.5 r4 | t90 r4 t152.83 r2.
+A  r4 r2. | r4 r2. | r4 r2. | r4 r2.
+A  r4 r2. | r4 r2. | r4 r2&8 t90 r8 | t152.5 r4 r2.
+A  r4 r2. | r4 r2. | r4 r2&8 t110.07 r8 | t139.99 r4 r2.
+A  r4 r2. | r4 r2. | t134.83 r4 r2. | r4 r2.
+A  t120.01 r4 t102.5 r4 t90.5 r2 | t63 r1
 B  @46 v11 p4 q7 l12 r1 | r1 | r1 | r1
 B  r1 | r1 | r1 | r1
 B  r1 | r v5 o4 c+ e a e c+ r c+ e v6 a e c+ | r < a > c+ f+ a > c+ f+8 r4. | r4.&24 v7 e g8 r4.
@@ -28,7 +28,7 @@ B  r1 | r1 | r1 | r1
 B  r1 | r1 | r1 | v11 < a4 r2&8 f+16 a16
 B  b4 r2&8. b16 | > c+8 r2&8 o3 'f+>f+>f+'8 r8 | < 'a>a'4 r4 a16 > c+16 e24 a%10 > c+16 e%10 a24 > c+16 e16 | a4 r4 o3 f+16 a16 > c+16 f+16 a16 > c+16 f+16 a16
 B  b4 r4 o3 d24 f24 g24 b24 > d24 f24 g24 b24 > d24 f24 g24 b24 | > c4 r2. | r2 o3 e16 g16 b24 > e%10 g16 b%10 > e24 g16 b16 | > c4 r2.
-B  r2 o3 e16 g16 b24 > e%10 g16 b%10 > e24 g16 b16 | > c4 r2. | r1 | o4 'ce'4 t102
+B  r2 o3 e16 g16 b24 > e%10 g16 b%10 > e24 g16 b16 | > c4 r2. | r1 | o4 'ce'4 t101.76
 C  @46 v11 p4 q7 l4 r1 | r1 | r1 | r1
 C  r1 | r1 | r1 | r1
 C  r1 | r1 | r1 | r1

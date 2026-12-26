@@ -1,65 +1,65 @@
 #meter 4/4
 #key 0   ; ハ長調 / イ短調
 ; 真夏の夜の夢 Op. 61 第 9 曲 結婚行進曲 (gifx.co の MIDI, © 2001 J. F. Lucarelli より)
-A  t240 @56 v9 p77 q7 l12 r2. t180 v8 o4 c c c | t161.5 c2 t164 r4 t178 c c c | t161.5 c2 t164 r4 t178.5 v9 c c c | t161.5 'ce'4 t173.5 'ce' 'ce' 'ce' t164 'ce'4 t173 'ce' 'ce' 'ce'
-A  t161.5 'ceg'4 t172.5 'ceg' 'ceg' 'ceg' t164 'ceg'4 t151.81 'ceg' 'ceg' 'ceg' | t161.5 @61 v8 'ce>c'2 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4
-A  t158 r4 t164 c8 e8 t160 g8 c8 t153.49 e8 g8 | t163 'ce>c'2 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t169 r4
-A  t159 r4 t164 r4 t120.78 r4 t178.5 @56 c c c | t161.5 c2 t174.5 r4 t178.5 c c c | t161.5 c2 t175.5 r4 t171 v9 c c c | t161.5 'ce'4 t169.5 'ce' 'ce' 'ce' t170.5 'ce'4 t167 'ce' 'ce' 'ce'
-A  t170 'ceg'4 t166.5 'ceg' 'ceg' 'ceg' t159 'ceg'4 t144.8 'ceg' 'ceg' 'ceg' | t161.5 @61 v8 'ce>c'2 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4
-A  t158 r4 t164 c8 e8 t160 g8 c8 t153.49 e8 g8 | t163 'ce>c'2 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4
-A  t161.5 r4 t171 r4 t164 r4 t154.56 r4 | t161.5 @56 'eg>c'2 t164 'eg>c'4. 'eg>c'8 | t161.5 g2. t171 g4 | t161.5 'ceg'4.. 'eg>c'16 t164 r4 t171 r8. 'g>e'16
-A  t161.5 > e4 t171 d4 t164 < b4 t171 r4 | t158 r4 t171 r4 t164 'eg>c'4.. > 'ceg'16 | t161.5 'eg'2 t164 'df'4 t171 r4 | t161.5 r4 t167.5 r4 t159.5 r4 t163.5 r4
-A  t153.5 r4 t148.5 r4 t142.5 r4 t138 r4 | t150 r4 t155 r4 t158.5 r4 t164.5 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4
-A  t158 r4 t164 r4 t160 r4 t153.49 r4 | t163 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4
-A  t161.5 r4 t171 r4 t164 r4 t148.67 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 e4 t171 d4 t164 < b4 t171 r4 | t161.5 r4 t171 r4 t164 'eg>c'4.. 'g>e'16
-A  t161.5 > e4 t171 d4 t164 < b4 t171 r4 | t158 r4 t171 r4 t164 'eg>c'4.. > 'ceg'16 | t161.5 'eg'2 t164 'df'4 t171 r4 | t161.5 r4 t167.5 r4 t159.5 r4 t163.5 r4
-A  t153.5 r4 t148.5 r4 t142.5 r4 t138 r4 | t150 r4 t155 r4 t158.5 r4 t164.5 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4
-A  t158 r4 t164 r4 t160 r4 t153.49 r4 | t163 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t168.5 r4 t160.5 r4 t165.5 r4
-A  t158 r4 t161.5 r4 t156 r4 t124.49 r4 | t146 r4 t155 r4 t151.5 r4 t161.5 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4
-A  t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t158 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t153.27 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4
-A  t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4
-A  t155.5 r4 t163 r4 t157.5 r4 t153.27 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t153.27 r4
-A  t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4
-A  t155.5 r4 t163 r4 t157.5 r4 t153.27 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t156 r4 t163 r4 t157.5 r4 t163 r4
-A  t155.5 r4 t163 r4 t157.5 r4 t153.27 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4
-A  t155.5 r4 t163 r4 t157.5 r4 t147 r4 | t156 r4 t161.5 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4
-A  t158 r4 t164 r4 t160 r4 t153.49 r4 | t163 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t168.5 r4 t157.5 r4 t163.5 d8. e16
-A  t156 r4 t150.5 r4 t117.73 r4 t127 r4 | t140 r4 t150 r4 t154 r4 t157 r4 | t152 r4 t158 r4 t153 r4 t158 r4 | t152 r4 t158 r4 t153 r4 t158 r4
-A  t152 r4 t158 r4 t153 r4 t158 r4 | t152 r4 t158 r4 t153 r4 t158 r4 | t152 r4 t158 r4 t153 r4 t158 r4 | t152 r4 t157 r4 t151 r4 t147.57 r4
-A  t152.5 r4 t160 r4 t154 r4 t160 r4 | t152.5 r4 t160 r4 t154 r4 t160 r4 | t152.5 r4 t160 r4 t154 r4 t160 r4 | t152.5 r4 t160 r4 t154 r4 t160 r4
-A  t152.5 r4 t160 r4 t154 r4 t160 r4 | t152.5 r4 t160 r4 t154 r4 t161.5 r4 | t155 r4 t163 r4 t157.5 r4 t160.5 r4 | t154.5 r4 t158.5 r4 t153 r4 t148.68 r4
-A  t150 r4 t161.5 r4 t157 r4 t162 r4 | t158 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4
-A  t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t161 r4 | t153.5 r4 t158 r4 t153.5 r4 t158.5 r4
-A  t149 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4
-A  t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4
-A  t155.5 r4 t163 r4 t157.5 r4 t151 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4 | t155.5 r4 t163 r4 t157.5 r4 t163 r4
-A  t158.5 r4 t164.5 r4 t160.5 r4 t165.5 r4 | t161.5 r4 t166.5 r4 t164 r4 t168 r4 | t161.5 r4 t169 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t162 r4 t165.5 r4
-A  t155 r4 t161.5 r4 t150.5 r4 t134.33 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4
-A  t158 r4 t164 r4 t160 r4 t153.49 r4 | t163 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4
-A  t161.5 r4 t171 r4 t164 r4 t152.12 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4 | t161.5 v7 e4 t171 d4 t164 < b4 t171 r4 | t161.5 r4 t171 r4 t164 'eg>c'4.. 'g>e'16
-A  t161.5 > e4 t171 d4 t164 < b4 t171 r4 | t158 r4 t171 r4 t164 'eg>c'4.. > 'ceg'16 | t161.5 'eg'2 t164 'df'4 t171 r4 | t161.5 r4 t167.5 r4 t159.5 r4 t163.5 r4
-A  t157 r4 t159.5 r4 t155 r4 t151.12 r4 | t157 r4 t164 r4 t158.5 r4 t168.5 r4 | t161.5 r4 t171 r4 t164 r4 t171 v8 d4 | t161.5 c4. c16 c16 t164 d4 t171 < g8. r16
-A  t158 r4 t164 @61 v9 c8 e8 t160 g8 c8 t153.49 e8 g8 | t163 @56 v8 'c>ce'2 t164 r4 t171 r4 | t161.5 r4 t171 r4 t164 > 'df'4 t171 r4 | t161.5 r4 t171 r4 t164 r4 t171 r4
-A  t161.5 < g2. t179 c c c | t161.5 c2 t175 r4 t178.5 c c c | t161.5 c2 t173.5 r4 t176 v9 c c c | t161.5 'ce'4 t170.5 'ce' 'ce' 'ce' t161.5 'ce'4 t168 'ce' 'ce' 'ce'
-A  t159 'ceg'4 t165 'ceg' 'ceg' 'ceg' t158.5 'ceg'4 t137.99 'ceg' 'ceg' 'ceg' | t158 v8 'ce>c'2 r2 | r2. t146.47 r4 | t165.5 r1
-A  r2. t141.78 r4 | t172.5 r1 | r2. t164.66 r4 | t167 r2 t156.5 r4 t151.5 r4
-A  t171.5 r2. t152.01 r4 | t165 'ce>c'2 r2 | r2. t149.4 r4 | t169.5 r1
-A  r2. t151.22 r4 | t172.5 r1 | r2. t164.66 r4 | t168 r2 t163 r4 t145.24 r4
-A  t154.5 r2. t144.94 r4 | t166.5 'g>ce'2 r2 | r2 'g>d'4. v7 'eg>c'8 | t161.5 'g>c'4 'gb'4 'ga'4 t145.27 'gb'4
-A  t154.5 'eg>c'2 r4 t128.97 r8. 'g>ce'16 | t148 'g>ce'2 'g>ce'2 | t144 'g>ce'2..&16 'g>ce'16 | t141 'g>ce'2 'g>ce'2
-A  t135.5 'g>ce'2..&16 'ce>c'16 | t117.5 'ce>c'2 t108 'ce>c'2 | t94.5 'ce>c'1
-B  @56 v8 p77 q7 l4 r1 | r t171 r2. | r t171 r2. | r1
-B  r1 | r t171 r2. | r1 | r1
-B  r1 | r t171 r2. | r1 | r1
-B  r1 | r t171 r2. | r t171 r2. | r1
-B  r1 | r t171 r2. | r1 | r1
-B  r1 | r t171 r2. | r1 | r1
-B  r1 | r t171 r2 t171 r | o5 e t171 d t164 < b r | r t171 r 'eg>c'4.. r16
-B  g2. g | 'ceg'4.. 'g>ce'16 r t171 r | > c2. r | r1
+A  t240 @56 v9 p77 q7 l12 r2. t168.47 v8 o4 c c c | c2 r4 c c c | c2 r4 v9 c c c | 'ce'4 'ce' 'ce' 'ce' 'ce'4 'ce' 'ce' 'ce'
+A  'ceg'4 'ceg' 'ceg' 'ceg' 'ceg'4 t161.79 'ceg' 'ceg' 'ceg' | @61 v8 'ce>c'2 r4 t166.05 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 c8 e8 t162.1 g8 c8 e8 g8 | 'ce>c'2 r4 t165.97 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 t120.8 r4 t169.7 @56 c c c | c2 r4 c c c | c2 r4 v9 c c c | 'ce'4 'ce' 'ce' 'ce' 'ce'4 'ce' 'ce' 'ce'
+A  'ceg'4 'ceg' 'ceg' 'ceg' t154.72 'ceg'4 'ceg' 'ceg' 'ceg' | @61 v8 'ce>c'2 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 c8 e8 t162.1 g8 c8 e8 g8 | 'ce>c'2 r4 t165.98 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | @56 'eg>c'2 'eg>c'4. 'eg>c'8 | g2. g4 | 'ceg'4.. 'eg>c'16 r4 r8. 'g>e'16
+A  > e4 d4 < b4 r4 | r4 r4 'eg>c'4.. > 'ceg'16 | 'eg'2 'df'4 r4 | r4 r4 r4 r4
+A  t147.65 r4 r4 r4 r4 | r4 r4 t164.41 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | t165.54 r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | e4 d4 < b4 r4 | r4 r4 'eg>c'4.. 'g>e'16
+A  > e4 d4 < b4 r4 | r4 r4 'eg>c'4.. > 'ceg'16 | 'eg'2 'df'4 r4 | r4 r4 r4 r4
+A  t147.67 r4 r4 r4 r4 | r4 r4 t164.33 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 t156.08 r4 t124.49 r4 | t153.73 r4 r4 r4 r4 | r4 t159.31 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 t158.55 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 t166.04 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 t162.1 r4 r4 | r4 r4 r4 t165.37 r4 | r4 r4 r4 r4 | r4 r4 r4 d8. e16
+A  t153.19 r4 r4 t122.19 r4 r4 | t149.97 r4 r4 r4 r4 | t154.95 r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 t156.79 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 t159.24 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  t163.85 r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 t141.99 r4 r4 | t165.91 r4 r4 r4 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 t162.1 r4 r4 | r4 r4 r4 t165.91 r4 | r4 r4 r4 r4 | r4 r4 r4 r4
+A  r4 r4 r4 r4 | r4 r4 r4 r4 | v7 e4 d4 < b4 r4 | r4 r4 'eg>c'4.. 'g>e'16
+A  > e4 d4 < b4 r4 | r4 r4 'eg>c'4.. > 'ceg'16 | 'eg'2 'df'4 r4 | r4 r4 r4 r4
+A  t157.34 r4 r4 r4 r4 | r4 r4 r4 t165.83 r4 | r4 r4 r4 v8 d4 | c4. c16 c16 d4 < g8. r16
+A  r4 @61 v9 c8 e8 t162.1 g8 c8 e8 g8 | @56 v8 'c>ce'2 r4 t166.28 r4 | r4 r4 > 'df'4 r4 | r4 r4 r4 r4
+A  < g2. c c c | c2 t170.72 r4 c c c | c2 r4 v9 c c c | 'ce'4 'ce' 'ce' 'ce' t162.32 'ce'4 'ce' 'ce' 'ce'
+A  'ceg'4 'ceg' 'ceg' 'ceg' 'ceg'4 t137.98 'ceg' 'ceg' 'ceg' | t156.46 v8 'ce>c'2 r2 | r2. r4 | t165.5 r1
+A  r2. t141.79 r4 | t170.56 r1 | r2. r4 | r2 t153.98 r4 r4
+A  t171.5 r2. t163.25 r4 | 'ce>c'2 r2 | r2. t149.43 r4 | t168.73 r1
+A  r2. r4 | r1 | r2. r4 | r2 r4 t150.61 r4
+A  r2. r4 | t165.4 'g>ce'2 r2 | r2 'g>d'4. v7 'eg>c'8 | t161.5 'g>c'4 'gb'4 'ga'4 t152.08 'gb'4
+A  'eg>c'2 r4 t128.97 r8. 'g>ce'16 | t146.26 'g>ce'2 'g>ce'2 | 'g>ce'2..&16 'g>ce'16 | t139.12 'g>ce'2 'g>ce'2
+A  'g>ce'2..&16 'ce>c'16 | t117.5 'ce>c'2 t108 'ce>c'2 | t94.5 'ce>c'1
+B  @56 v8 p77 q7 l4 r1 | r r2. | r r2. | r1
+B  r1 | r r2. | r1 | r1
+B  r1 | r r2. | r1 | r1
+B  r1 | r r2. | r r2. | r1
+B  r1 | r t166.26 r2. | r1 | r1
+B  r1 | r r2. | r1 | r1
+B  r1 | r r2 r | o5 e d < b r | r r 'eg>c'4.. r16
+B  g2. g | 'ceg'4.. 'g>ce'16 r r | > c2. r | r1
 B  r1 | r1 | r1 | r1
 B  r @61 < c8 e8 g8 c8 e8 g8 | 'ce>c'2 r2 | r1 | r1
-B  r1 | @56 'eg>c'2 'eg>c'4. 'eg>c'8 | g2. g | 'ceg'4.. 'eg>c'16 r t171 r
-B  g2. g | 'ceg'4.. 'g>ce'16 r t171 r | > c2. r | r1
+B  r1 | @56 'eg>c'2 'eg>c'4. 'eg>c'8 | g2. g | 'ceg'4.. 'eg>c'16 r t165.87 r
+B  g2. g | 'ceg'4.. 'g>ce'16 r r | > c2. r | r1
 B  r1 | r1 | r1 | r1
 B  r @61 < c8 e8 g8 c8 e8 g8 | 'ce>c'2 r2 | r1 | r1
 B  r1 | r1 | r1 | r1
@@ -83,18 +83,18 @@ B  r1 | r1 | r1 | r1
 B  r2. c12 c12 c12 | c2 r c12 c12 c12 | c2 r c12 c12 c12 | c c12 c12 c12 c c12 c12 c12
 B  c c12 c12 c12 c c12 c12 c12 | @61 'ce>c'2 r2 | r1 | r1
 B  r c8 e8 g8 c8 e8 g8 | 'ce>c'2 r2 | r1 | r1
-B  r1 | @56 'eg>c'2 'eg>c'4. 'eg>c'8 | g2. g | 'ceg'4.. 'eg>c'16 r t171 r
-B  g2. g | 'ceg'4.. 'g>ce'16 r t171 r | > c2. r | r1
-B  r1 | < 'c>ce'2 r2 | r2 > 'df' r | r t171 r2&8. d16
-B  e r2. | r t171 r2. | r2. d | c4. < 'g>c'16 'g>c'16 'g>ce' < 'g>g>d'8. 'g>g>e'16
-B  'g>>d'2 t148.69 > 'c>c' r | r t171 r2. | r t171 r2. | r1
+B  r1 | @56 'eg>c'2 'eg>c'4. 'eg>c'8 | g2. g | 'ceg'4.. 'eg>c'16 r r
+B  g2. g | 'ceg'4.. 'g>ce'16 r r | > c2. r | r1
+B  r1 | < 'c>ce'2 r2 | r2 > 'df' r | r r2&8. d16
+B  e r2. | r r2. | r2. d | c4. < 'g>c'16 'g>c'16 'g>ce' < 'g>g>d'8. 'g>g>e'16
+B  'g>>d'2 > 'c>c' r | r r2. | r r2. | r1
 B  r1 | r1 | r1 | r1
 B  r1 | r1 | r1 | r1
 B  r1 | r1 | r1 | r1
 B  r1 | r1 | r1 | r1
-B  r1 | r2 'g>d'4. 'eg>c'8 | 'g>ce'2 r t158.1 r | r1
+B  r1 | r2 'g>d'4. 'eg>c'8 | 'g>ce'2 r r | r1
 B  r1 | r1 | r2. t115.07 r | r1
-B  r2 t130.5 r t100.4 r | r1 | r2 t75.5 r t53.5
+B  r2 t130.48 r t100.4 r | r1 | r2 t75.5 r t53.5
 C  @57 v8 p113 q7 l4 r2. @61 v3 o4 c12 c12 c12 | v2 c2 r v4 c12 c12 c12 | v3 c2 r v4 c12 v5 c12 c12 | 'ce' 'ce'12 'ce'12 'ce'12 'ce' 'ce'12 'ce'12 'ce'12
 C  'ceg' v6 'ceg'12 'ceg'12 'ceg'12 'ceg' 'ceg'12 'ceg'12 'ceg'12 | @57 v9 'ef+'2 v8 'd+f+'4. 'd+f+'8 | 'd+f+' 'eg' 'da'8 r8 'fa'8 r8 | 'ce'4. 'ce'16 'ce'16 < 'b>f' 'b>f'
 C  > 'ce'2 r2 | v9 'ef+'2 v8 'd+f+'4. 'd+f+'8 | 'd+f+' 'eg' 'da'8 r8 'fa'8 r8 | 'ce'4. 'ce'16 'ce'16 'ce' < 'b>f'
@@ -149,11 +149,11 @@ D  r1 | r1 | r1 | r1
 D  r1 | r1 | r1 | r1
 D  r1 | r1 | r1 | r1
 D  r1 | r1 | r o4 f2 r | r1
-D  r f2 r | e4.. r2&16 | r t171 r 'df' r | r1
+D  r f2 r | e4.. r2&16 | r r 'df' r | r1
 D  r1 | v7 'ef+'2 v6 'd+f+'4. 'd+f+'8 | 'd+f+' 'eg' r 'fa'8 r8 | r1
 D  r1 | r1 | r2 'fa'8 r8 'da'8 r8 | 'ce'4. 'ce'16 'ce'16 'ce' < 'b>f'
 D  'b>f'2 > 'ce' r | v8 'ce'2 'ce'4. 'ce'8 | 'ce' < b > d < 'b>f' | r1
-D  r > f2 r | e4.. r2&16 | r t171 r 'df' r | r1
+D  r > f2 r | e4.. r2&16 | r r 'df' r | r1
 D  r1 | 'ef+'2 v7 'd+f+'4. 'd+f+'8 | 'd+f+' 'eg' r 'fa'8 r8 | r1
 D  r1 | r1 | r 'ga+' r2 | r1
 D  r1 | r1 | r1 | r1
@@ -178,10 +178,10 @@ D  r2. @61 v1 c12 c12 c12 | v2 c2 r c12 v3 c12 c12 | c2 r v4 c12 v5 c12 c12 | c 
 D  c v6 c12 c12 c12 c c12 c12 c12 | @57 v9 'ef+'2 v8 'd+f+'4. 'd+f+'8 | 'd+f+' 'eg' 'da'8 r8 'fa'8 r8 | 'ce'4. 'ce'16 'ce'16 < 'b>f' 'b>f'
 D  > c r2. | r1 | r2 'da'8 r4. | r1
 D  r1 | r1 | r v7 f2 r | r1
-D  r f2 r | e4.. r2&16 | r t171 r 'df' r | r1
+D  r f2 r | e4.. r2&16 | r r 'df' r | r1
 D  r1 | v8 'ef+'2 'd+f+'4. 'd+f+'8 | 'd+f+' 'eg' r 'fa' | r1
 D  r1 | r1 | r 'ga+' r2 | r1
-D  r t171 r2. | r1 | r1 | r1
+D  r r2. | r1 | r1 | r1
 D  r1 | r1 | r1 | r1
 D  r1 | r1 | r1 | r1
 D  r1 | r1 | r1 | r1

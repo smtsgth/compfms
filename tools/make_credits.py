@@ -149,6 +149,7 @@ for e in index:
 o = ['# 外部から取り込んだ曲の出典\n',
      f'`songs/` の外部から取り込んだ曲 (全 {len(index)} 曲) の出典と権利についての一覧です。'
      'このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。\n',
+     'いずれも元のデータを MML に変換したもので、読みやすくするための手直し (小節の頭の揃え直し、細かいテンポ変更の整理など) を含む曲があります。\n',
      '## 出典\n', '| 出典 | 曲数 | 内容 | ライセンス・権利 |', '|---|---|---|---|']
 for k, (title, desc, url, rights) in SOURCES.items():
     o.append(f'| {("[" + title + "](" + url + ")") if url else title} | {counts[k]} | {desc} | {rights} |')

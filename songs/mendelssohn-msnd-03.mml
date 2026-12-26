@@ -1,40 +1,40 @@
 #meter 2/4
 #key 1   ; ト長調 / ホ短調
 ; 真夏の夜の夢 Op. 61 第 2 曲 情景と妖精の行進 (gifx.co の MIDI, © 2001 J. F. Lucarelli より)
-A  t121.8 @73 v5 p52 q7 l8 v6 o5 'a+>d' 'a>c'16 'ga+'16 t120.63 'a>c'16 'f+a'16 'ga+' | t125.74 'dg' < 'a+>d'16 r16 t66.5 r4 | t84.8 r4 t125.74 r4 | t121.8 r4 t80.06 r4
-A  t59 r4 t121.8 r4 | t120.63 r4 t125.74 r4 | t121.8 r4 t120.63 r4 | t125.74 r4 t121.8 r4
-A  t120.63 r4 t125.74 r4 | t60 r4 t79.32 r4 | t125.74 r4 t122.6 r4 | t121.43 r4 t125.74 r4
-A  t122.87 r4 t89.61 r4 | t70 r4 t122.87 r4 | t122.21 r4 t125.74 r4 | t121.8 r4 t120.63 r4
-A  t125.74 r4 t121.8 > 'g>g' 'c>c' | t89.61 'g>g'16 r8. t70 r4 | t121.8 r4 t120.63 r4 | t125.74 r4 t121.8 r4
-A  t120.63 r4 t125.74 r4 | t121.8 r4 t120.63 r4 | t125.74 r4 t121.8 r4 | t89.61 r4 t70 r4
-A  t121.8 r4 t120.63 r4 | t125.74 r4 t119.45 r4 | t114.71 r4 t117 r4 | r4 t144 r4
-A  t135 r v5 'gb'16 'f+a+'16 t144 'gb'16 'f+a+'16 'gb'16 'f+a+'16 | t135 'gb' 'eg' t144 'f+a' 'gb' | t135 'a>c' 'b>d' t144 > 'ce' < 'a>c' | t135 'gb' r t144 r4
-A  t135 r4 t144 r4 | t135 r4 t144 r4 | t135 r4 t144 r4 | t135 r4 t144 r4
-A  t135 r 'gb'16 'f+a+'16 t144 'gb'16 'f+a+'16 'gb'16 'f+a+'16 | t135 'gb' 'eg' t144 'f+a' 'gb' | t135 'a>c' 'b>d' t144 > 'ce' < 'a>c' | t135 'gb' r t144 r4
-A  t135 r4 t144 r4 | t135 r4 t144 r4 | t135 r4 t144 r4 | t120.5 r4 t144 b8. b16
-A  t135 'gb' r t144 'gb'8. 'gb'16 | t135 'f+a' r t144 'f+a'8. 'f+a'16 | t135 'ea' r t144 'ea'8. 'ea'16 | t135 'eg' r t144 'eg'8. 'eg'16
-A  t135 v6 'eg'16 'd+f+'16 v7 'eg'16 'd+f+'16 t144 'eg'16 'd+f+'16 v6 'eg'16 'd+f+'16 | t135 'eg' 'eg' t144 'd+f+' 'c+e' | t135 < 'b>d+' > 'd+f+' t144 'f+b' 'b>d+' | t135 > 'd+f+' r t144 v5 < b8. b16
-A  t135 'gb' r t144 'gb'8. 'gb'16 | t135 'f+a' r t144 'f+a'8. 'f+a'16 | t135 'ea' r t144 'ea'8. 'ea'16 | t135 'eg' r t144 'eg'8. 'eg'16
-A  t135 v6 'eg'16 'd+f+'16 v7 'eg'16 'd+f+'16 t144 'eg'16 'd+f+'16 v6 'eg'16 'd+f+'16 | t135 'eg' 'eg' t144 'd+f+' 'c+e' | t135 < 'b>d+' > 'd+f+' t144 'f+b' 'b>d+' | t140 > 'd+f+' r t147.5 r4
-A  t140 r4 t147.5 r4 | t140 r4 t147.5 r4 | t140 r4 t147.5 r4 | t140 r4 t147.5 < g8. g16
-A  t140 'g>c' 'b>d' t147.5 > 'ce' < 'fb' | t140 'g>c' 'b>d' t147.5 > 'ce' < 'fb' | t140 'g>c' 'b>d' t147.5 > 'ce' < 'fb' | t140 'g>c'16. r&32 t147.5 'b>e' 'g+b'
-A  t140 'a>c' 'ea'16. r32 t147.5 r4 | t140 r4 t147.5 'f+b' 'd+f+' | t140 'eg' < 'b>e'16. r32 t147.5 r4 | t140 r4 t147.5 > 'c+f+' < 'a+>c+'16. r32
-A  t140 r4 t147.5 > 'c+f+' < 'a+>c+'16. r32 | t140 r4 t147.5 > 'c+f+' < 'a+>c+'16. r32 | t140 r4 t147.5 r4 | t120 r4 t147.5 r v5 o6 'ce'
-A  t140 r < 'b>d+' t147.5 r 'a+>d' | t140 r 'a>c+' t147.5 r 'g+>c' | t140 r 'gb' t147.5 r v6 'f+a+' | t140 r v7 'fa' t138.2 r 'eg+'
-A  t140 v3 'eg'2& | 'eg'2& | 'eg'2& | 'eg'4. v5 > 'ce'
-A  t140 r < 'b>d+' t147.5 r 'a+>d' | t140 r 'a>c+' t147.5 r 'g+>c' | t140 r v4 'gb' t147.5 r 'f+a+' | t140 r v3 'fa' t138.2 r 'eg+'
-A  t140 'eg'2& | 'eg'2& | 'eg'2& | 'eg'2
-A  t140 v5 'eg'2& | 'eg'2& | 'eg'2& | 'eg'2
-A  t140 v7 'eg'2& | 'eg'2 | t141.5 v8 'g>c'2& | 'g>c'2
-A  t142.5 > 'ce'2& | 'ce'2& | 'ce'2 | t139 v6 < 'g>g'2&
-A  'g>g'2 | r4 t136 r4 | t135 r v7 'gb'16 'f+a+'16 t144 'gb'16 'f+a+'16 'gb'16 'f+a+'16 | t135 'gb' 'eg' t144 'f+a' 'gb'
-A  t135 'a>c' 'b>d' t144 > 'ce' < 'a>c' | t135 'gb' r t144 r4 | t135 r e16 d+16 t144 e16 d+16 e16 d+16 | t135 e e t144 e e
-A  t135 e e t144 e e | t135 e r t144 r4 | t135 r v6 'gb'16 'f+a+'16 t143.5 'gb'16 v5 'f+a+'16 'gb'16 'f+a+'16 | t135 'gb' r t143 r4
-A  t135 r4 t142 r4 | t135 r4 t140 r4 | t136.5 r v3 < 'b>e'16 > 'cd+'16 t135.5 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 | t134.5 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 t133.5 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16
-A  t132.5 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 t131 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 | t128.5 < 'b>e'16 > 'cd+'16 v2 < 'b>e'16 > 'cd+'16 t125.5 < 'b>e'16 > 'cd+'16 < 'b>e'16 v1 > 'cd+'16 | t55 < 'b>e' r t40 r4 | t140 r2
-A  r2 | r2 | r4.. v9 > 'b>d'32 > 'c+e'32 | 'df+' r t120 r4
-A  t60 r2 | t140 r2 | r2 | r2
-A  r4 t137.5 r4 | t131 b r t107.5 r4
+A  t122.68 @73 v5 p52 q7 l8 v6 o5 'a+>d' 'a>c'16 'ga+'16 'a>c'16 'f+a'16 'ga+' | 'dg' < 'a+>d'16 r16 t66.5 r4 | t84.81 r4 t123.74 r4 | r4 t80.06 r4
+A  t59 r4 t122.68 r4 | r4 r4 | r4 r4 | r4 r4
+A  r4 r4 | t60.01 r4 t79.32 r4 | t123.65 r4 r4 | r4 r4
+A  r4 t89.61 r4 | t70 r4 t122.94 r4 | r4 r4 | r4 r4
+A  r4 > 'g>g' 'c>c' | t89.62 'g>g'16 r8. t70 r4 | t122.6 r4 r4 | r4 r4
+A  r4 r4 | r4 r4 | r4 r4 | t89.58 r4 t70 r4
+A  t120.36 r4 r4 | r4 r4 | r4 t117 r4 | r4 t139.5 r4
+A  r v5 'gb'16 'f+a+'16 'gb'16 'f+a+'16 'gb'16 'f+a+'16 | 'gb' 'eg' 'f+a' 'gb' | 'a>c' 'b>d' > 'ce' < 'a>c' | 'gb' r r4
+A  r4 r4 | r4 r4 | r4 r4 | r4 r4
+A  r 'gb'16 'f+a+'16 'gb'16 'f+a+'16 'gb'16 'f+a+'16 | 'gb' 'eg' 'f+a' 'gb' | 'a>c' 'b>d' > 'ce' < 'a>c' | 'gb' r r4
+A  r4 r4 | r4 r4 | r4 r4 | t120.5 r4 t139.52 b8. b16
+A  'gb' r 'gb'8. 'gb'16 | 'f+a' r 'f+a'8. 'f+a'16 | 'ea' r 'ea'8. 'ea'16 | 'eg' r 'eg'8. 'eg'16
+A  v6 'eg'16 'd+f+'16 v7 'eg'16 'd+f+'16 'eg'16 'd+f+'16 v6 'eg'16 'd+f+'16 | 'eg' 'eg' 'd+f+' 'c+e' | < 'b>d+' > 'd+f+' 'f+b' 'b>d+' | > 'd+f+' r v5 < b8. b16
+A  'gb' r 'gb'8. 'gb'16 | 'f+a' r 'f+a'8. 'f+a'16 | 'ea' r 'ea'8. 'ea'16 | 'eg' r 'eg'8. 'eg'16
+A  v6 'eg'16 'd+f+'16 v7 'eg'16 'd+f+'16 'eg'16 'd+f+'16 v6 'eg'16 'd+f+'16 | 'eg' 'eg' 'd+f+' 'c+e' | < 'b>d+' > 'd+f+' 'f+b' 'b>d+' | > 'd+f+' r t143.77 r4
+A  r4 r4 | r4 r4 | r4 r4 | r4 < g8. g16
+A  'g>c' 'b>d' > 'ce' < 'fb' | 'g>c' 'b>d' > 'ce' < 'fb' | 'g>c' 'b>d' > 'ce' < 'fb' | 'g>c'16. r&32 'b>e' 'g+b'
+A  'a>c' 'ea'16. r32 r4 | r4 'f+b' 'd+f+' | 'eg' < 'b>e'16. r32 r4 | r4 > 'c+f+' < 'a+>c+'16. r32
+A  r4 > 'c+f+' < 'a+>c+'16. r32 | r4 > 'c+f+' < 'a+>c+'16. r32 | r4 r4 | t119.97 r4 t143.28 r v5 o6 'ce'
+A  r < 'b>d+' r 'a+>d' | r 'a>c+' r 'g+>c' | r 'gb' r v6 'f+a+' | r v7 'fa' r 'eg+'
+A  v3 'eg'2& | 'eg'2& | 'eg'2& | 'eg'4. v5 > 'ce'
+A  r < 'b>d+' r 'a+>d' | r 'a>c+' r 'g+>c' | r v4 'gb' r 'f+a+' | r v3 'fa' r 'eg+'
+A  'eg'2& | 'eg'2& | 'eg'2& | 'eg'2
+A  v5 'eg'2& | 'eg'2& | 'eg'2& | 'eg'2
+A  v7 'eg'2& | 'eg'2 | v8 'g>c'2& | 'g>c'2
+A  > 'ce'2& | 'ce'2& | 'ce'2 | v6 < 'g>g'2&
+A  'g>g'2 | r4 t138.71 r4 | r v7 'gb'16 'f+a+'16 'gb'16 'f+a+'16 'gb'16 'f+a+'16 | 'gb' 'eg' 'f+a' 'gb'
+A  'a>c' 'b>d' > 'ce' < 'a>c' | 'gb' r r4 | r e16 d+16 e16 d+16 e16 d+16 | e e e e
+A  e e e e | e r r4 | r v6 'gb'16 'f+a+'16 'gb'16 v5 'f+a+'16 'gb'16 'f+a+'16 | 'gb' r r4
+A  r4 r4 | r4 r4 | r v3 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 | t130.84 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16
+A  < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 | < 'b>e'16 > 'cd+'16 v2 < 'b>e'16 > 'cd+'16 < 'b>e'16 > 'cd+'16 < 'b>e'16 v1 > 'cd+'16 | t55 < 'b>e' r t40 r4 | t140 r2
+A  r2 | r2 | r4.. v9 > 'b>d'32 > 'c+e'32 | 'df+' r t120.02 r4
+A  t60 r2 | t138.66 r2 | r2 | r2
+A  r4 r4 | b r t107.5 r4
 B  @71 v5 p65 q7 l16 r2 | r2 | r8 o4 'a+>d'8 'a>c' 'ga+' 'a>c' 'f+a' | 'ga+'8 'a+>d'8 > 'dg' r8.
 B  r4 < 'f+a'4& | 'f+a'8 'ga+'4. | 'f+a'4. 'ga+'8& | 'ga+'4 'f+a'4&
 B  'f+a'2& | 'f+a'4 r4 | r2 | r2
@@ -55,12 +55,12 @@ B  r2 | r2 | r2 | r2
 B  r2 | r2 | r2 | r2
 B  r2 | r2 | r2 | r2
 B  r2 | r2 | r2 | r2
-B  r4 t147.5 r4 | t140 r4 t147.5 r4 | t140 r4 t147.5 r4 | t140 r4 t147.5 r4
+B  r4 r4 | r4 r4 | r4 r4 | r4 r4
 B  r2 | r2 | r2 | r2
-B  r4 t147.5 r4 | t140 r4 t147.5 r4 | t140 r4 t147.5 r4 | t140 r4 t147.5 r4
-B  r4 t147.5 r4 | t140 r4 t147.5 r4 | t140 r4 t147.5 r4 | t140 r4 t147.5 r4
-B  r4 t147.5 r4 | t140 r4 t147.5 r4 | r4 t147.5 r4 | t142 r4 t147.5 r4
-B  r4 t147.5 r4 | t143.5 r4 t147.5 r4 | t144.5 r4 t147.5 r4 | r4 t132.5 r4
+B  r4 r4 | r4 r4 | r4 r4 | r4 r4
+B  r4 r4 | r4 r4 | r4 r4 | r4 r4
+B  r4 r4 | r4 r4 | r4 t144.83 r4 | r4 r4
+B  r4 r4 | r4 r4 | r4 r4 | r4 t132.5 r4
 B  t82.35 r4 t70
 C  @48 v5 p12 q7 l16 r2 | r2 | r2 | r2
 C  r4 @45 o6 d8 < d8 | < d8 r4. | o6 d8 < d8 < d8 r8 | r4 o6 d8 < d8

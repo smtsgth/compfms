@@ -3,67 +3,67 @@
 ; 真夏の夜の夢 Op. 61 第 7 曲 夜想曲 (gifx.co の MIDI, © 2001 J. F. Lucarelli より)
 A  t240 @70 v6 p80 q7 l4 r2 t55 v5 o3 'eg+'8. 'eg+'16 | t59 'g+b'4. 'eg+'8 v6 'g+b'8 'b>d+'8 | t59 b2 > e& | e t64.5 r < 'a>e'
 A  t59 'g+>e'2 'g+b' | t59 'g+>c+' t64.5 'f+>c+' 'g+>c+' | t59 a t64.5 a4. 'b>c+'8 | t59 > c+4. < b8 a8 g+8
-A  t59 g+ t55.93 f+ t64.5 'd+a'8. 'd+a'16 | t59 'eg+'4. 'eg+'8 'g+b'8 'b>d+'8 | t59 > d+ t64.5 e d | t59 c+ t64.5 < 'b>e' 'a>e'
-A  t59 'g+>e'2 'g+b' | t59 'f+a+' t64.5 v7 'f+a+' 'f+a+' | t59 b2. | t57.5 v5 a2.
-A  t56.5 v6 'g+b'2 t65.5 v7 < 'b>b'8. v8 'b>b'16 | t63.5 b2. | t64.5 r t70 r2 | t64.5 r t70 v9 > 'eg+' v7 'eg'
-A  t64.5 e t58.95 d+ t70 < 'b>b'8. r16 | t64.5 v8 b2. | t64.5 r t70 r2 | t64.5 r t70 r v7 > 'ea'
-A  t64.5 v8 a2.& | a t70 a v9 a | t41 a2 t56 r | t58 v6 'eg+'4. 'eg+'8 'g+b'8 'b>d+'8
+A  t57.42 g+ f+ t62.56 'd+a'8. 'd+a'16 | 'eg+'4. 'eg+'8 'g+b'8 'b>d+'8 | > d+ e d | c+ < 'b>e' 'a>e'
+A  'g+>e'2 'g+b' | 'f+a+' v7 'f+a+' 'f+a+' | b2. | t57.5 v5 a2.
+A  v6 'g+b'2 t64.49 v7 < 'b>b'8. v8 'b>b'16 | b2. | r r2 | t64.52 r t70 v9 > 'eg+' v7 'eg'
+A  t64.5 e t58.95 d+ t70 < 'b>b'8. r16 | t64.5 v8 b2. | r r2 | t64.48 r t68.83 r v7 > 'ea'
+A  v8 a2.& | a t70 a v9 a | t41 a2 t56.98 r | v6 'eg+'4. 'eg+'8 'g+b'8 'b>d+'8
 A  t59 > d+ t64.5 e d | t59 c+ t64.5 < 'b>e' 'a>e' | t59 'g+>e'2 'g+b' | t59 'f+a+' t64.5 'f+a+' 'f+a+'
-A  t59 b2. | t58.5 a2. | t65 'g+b'2 r | t68.5 r t75.5 r2
-A  t73.5 r t78.5 r2 | t75 r t81.5 r2 | t69.5 r t61.03 r t67 r | t65 r t67 r2
-A  t65.5 r t67 r2 | t66 r t67 r2 | t61.5 r t65.5 r t69 r | t67.5 r t73.5 r2
-A  t72 r t77.5 r2 | t75.5 r t80.5 r2 | t72 r t61.03 r t67 r | t65 r t67 r2
-A  t65.5 r t67 r2 | t66 r t67 r2 | t61.5 r t65.5 r t67.5 r | t66.5 v7 f+2.
-A  t70.5 v9 f2. | t73 v10 d2. | t72 'c+b' t66.29 'c+g+' t71 c+ | t68.5 f+2.
-A  t72 f2. | t73.5 d2. | t72 v9 c+2 t67 r | t65 r t67 r2
-A  t65.5 r t67 r t64.65 r | t66 r t67 r2 | t65 r t65.5 r2 | t62 r t64 r2
-A  t63 r t63.5 r2 | t62.5 r t63.5 r t65.5 r | t61 r t66.5 r2 | t62.5 r t68 r2
-A  t64 r t70 r2 | t67 r t69 r2 | t66.5 r2 t65 r | r t63 r2
-A  t61.5 r t59.43 r t47.72 r | t56.97 v7 'eg+'4. 'eg+'8 t66.12 'g+b'8 'b>d+'8 | t64.43 b2 > e& | e t68.61 r < 'a>e'
-A  t64.43 'g+>e'2 'g+>e' | t64.43 'g+>c+' t68.61 'f+>c+' 'g+>c+' | t64.43 'a>c+'2&8 'b>c+'8 | t63.43 > c+4. < b8 a8 g+8
-A  t64.43 'f+a'2 t62.5 'd+a'8. 'd+a'16 | t64.43 'eg+'4. 'eg+'8 'g+b'8 'b>d+'8 | t64.43 > d+ t68.61 e 'df' | t64.43 r t68.61 r2
-A  t64.43 r t68.61 r2 | t64.43 r t68.61 r2 | t64.43 v8 e t68.61 d+4. r8 | t64.5 < 'b>d' t66.5 'b>d' 'b>d'
-A  t64.5 v9 'b>d' t68 'a>c+'4. > 'c+f+'8 | t68.5 'f+a' t71 'f+a' 'f+a' | a4. v8 g+8 t64 r | t60 r t63.5 r2
-A  t61.5 v6 d+ t65.5 e r | t63 < 'b>g+' t66.5 r2 | t63.5 r t67.5 r2 | t66.5 r t70.5 r2
-A  t68 r t65.36 r t67.5 r | t59.61 r t63.61 r2 | t59.61 r t63.61 r t59.59 r | t57.5 r t62.5 r2
-A  t58 b2 r | t59.5 v7 'g+b'2 v8 'ab' | t61.5 'g+b'2 'ab' | t68 'g+b' t72.5 v9 a2
-A  t65.5 'g+b' t63.5 r t62.5 r | t61.5 r t60 v8 > c+ t58 v7 < b | a v6 g+ v5 g | v7 'f+a'2.&
-A  'f+a'2 t51.5 v5 'f+a'8. 'f+a'16 | t56.5 'eg+'4. 'eg+'8 t66.5 'g+b'8 'b>e'8 | t63.5 r t58.5 r t67 'eg+'8. 'eg+'16 | t63.5 'g+b'4. 'eg+'8 'g+b'8 'b>e'8
-A  t60 'a>d+' t52.33 'g+>e' t62.5 r | t63.97 r2. | r2. | r2.
-A  r2. | t65 r2. | r2 t53.6 r | t62 v4 'g+b'2.&
+A  t59 b2. | t59.73 a2. | t65 'g+b'2 r | r t74.82 r2
+A  r t77.3 r2 | r t81.5 r2 | t69.5 r t61.03 r t66.54 r | r r2
+A  r r2 | r r2 | t63.45 r r t68.24 r | r t72.99 r2
+A  r t76.82 r2 | r t80.51 r2 | t72 r t61.03 r t66.54 r | r r2
+A  r r2 | r r2 | t63.44 r r t67 r | v7 f+2.
+A  v9 f2. | v10 d2. | t69.67 'c+b' 'c+g+' c+ | t68.51 f+2.
+A  f2. | d2. | t72.01 v9 c+2 r | r r2
+A  r r r | r r2 | r t65.52 r2 | t63.49 r r2
+A  r r2 | r r r | t60.97 r t66.5 r2 | t62.5 r t68 r2
+A  t64 r t68.98 r2 | r r2 | t65.75 r2 r | r t62.49 r2
+A  r t59.42 r t47.72 r | t56.97 v7 'eg+'4. 'eg+'8 t65.26 'g+b'8 'b>d+'8 | b2 > e& | e r < 'a>e'
+A  'g+>e'2 'g+>e' | t66.45 'g+>c+' 'f+>c+' 'g+>c+' | 'a>c+'2&8 'b>c+'8 | t63.43 > c+4. < b8 a8 g+8
+A  t64.33 'f+a'2 'd+a'8. 'd+a'16 | 'eg+'4. 'eg+'8 'g+b'8 'b>d+'8 | > d+ e 'df' | r r2
+A  t66.45 r r2 | r t67.73 r2 | v8 e d+4. r8 | t65.48 < 'b>d' 'b>d' 'b>d'
+A  v9 'b>d' t68.17 'a>c+'4. > 'c+f+'8 | 'f+a' t71 'f+a' 'f+a' | a4. v8 g+8 r | t60.01 r t62.82 r2
+A  v6 d+ t65.05 e r | < 'b>g+' r2 | r t67.17 r2 | r t69.65 r2
+A  r t66.41 r r | t59.61 r t63.61 r2 | t60.88 r r r | t57.5 r t62.5 r2
+A  t58 b2 r | v7 'g+b'2 v8 'ab' | 'g+b'2 'ab' | 'g+b' t72.5 v9 a2
+A  'g+b' r t61.32 r | r v8 > c+ t58 v7 < b | a v6 g+ v5 g | v7 'f+a'2.&
+A  'f+a'2 t51.5 v5 'f+a'8. 'f+a'16 | t56.5 'eg+'4. 'eg+'8 t64.96 'g+b'8 'b>e'8 | r t58.5 r t65.21 'eg+'8. 'eg+'16 | 'g+b'4. 'eg+'8 'g+b'8 'b>e'8
+A  t59.99 'a>d+' t52.33 'g+>e' t63.85 r | r2. | r2. | r2.
+A  r2. | t65.01 r2. | r2 t53.61 r | t61.79 v4 'g+b'2.&
 A  'g+b'2.& | 'g+b'2.& | 'g+b'2.& | 'g+b' t53.5 v2 'g+>e'8 r8 'g+>d+'8 r8
 A  'g>c+'8 r8 'g>c+'8 r4. | t52 'f+>c'8 r8 'f+>c'8 r8 t27.5 r | t40 v4 < 'e>b'2.& | 'e>b'
 B  @70 v7 p80 q7 l4 r2. | r t64.5 r2 | v6 o4 d+ t64.5 e d | t59 c+ < 'b>e' r
 B  r t64.5 r2 | r2. | > c+2&8 r8 | f+2 c+
-B  < b2 r | r t64.5 r2 | b2 > e& | e r2
-B  r t64.5 r2 | r2. | v8 e t64.5 v7 d+ t61.63 v6 d | v5 c+2 t58 < b
+B  < b2 r | r r2 | b2 > e& | e r2
+B  r r2 | r2. | v8 e v7 d+ t61.57 v6 d | v5 c+2 t57.24 < b
 B  r t51.21 r2 | v8 > g+4. e8 d+8 v9 e8 | 'c+e'4. < 'b>d+'8 'a>c+'8 'g+b'8 | 'f+a' r2
 B  v7 f+2 r8. v8 < 'b>b'16 | o4 g+4. e8 d+8 v9 e8 | 'c+e'4. < 'b>d+'8 'a>c+'8 'g+b'8 | 'f+a' v6 'f+a' r
-B  v8 b2 b8. b16 | t64.5 b r2 | r t29.71 r2 | r t62 r2
+B  v8 b2 b8. b16 | t64.49 b r2 | r t29.71 r2 | r t62 r2
 B  v6 b2 > e& | e r2 | r t64.5 r2 | r2.
-B  e t64.5 d+ t63 d | c+2 t54.43 < b | r t70.5 r2 | r2.
+B  e t63.74 d+ d | c+2 t54.42 < b | r t69.82 r2 | r2.
 B  r2. | r2. | r2. | r2.
 B  r2. | r2. | r2. | r2.
 B  r2. | r2. | r2. | r2.
-B  r2. | r2. | r2. | r t72 r2
-B  r t75 r2 | r t78 r v10 b | r2. | r t73.5 r2
-B  r t76 r2 | r t81 r > f+& | f+ t65.85 v9 f r | r2.
+B  r2. | r2. | r2. | r t71.49 r2
+B  r t74.33 r2 | r t77.99 r v10 b | r2. | r t72.99 r2
+B  r t75.15 r2 | r t81 r > f+& | f+ t66.15 v9 f r | r2.
 B  r2. | r2. | r2. | r2.
 B  r2. | r2. | r2. | r2.
 B  r2. | r2. | r2. | r2.
-B  r2. | r t61.87 r2 | v7 d+ t68.61 e d | t64.43 c+ < 'b>e' r
-B  r t68.61 r2 | r2. | r t68.61 r t66.92 r | > f+2 c+
-B  r t66.07 r2 | r t68.61 r2 | < b2 r | > 'c+e' < 'b>e' 'a+>e'
+B  r2. | r t61.87 r2 | v7 d+ t67.52 e d | c+ < 'b>e' r
+B  r r2 | r2. | r t67.75 r r | > f+2 c+
+B  r r2 | r t67.52 r2 | < b2 r | > 'c+e' < 'b>e' 'a+>e'
 B  'a>d+' 'g+>e'2 | 'f+a+' 'f+a+' v8 'f+a+' | f+2&8 'f+>d+'8 | r2.
 B  r2. | r2. | v9 > e2 v7 'c+f+'8 < 'a>c+'8 | v6 'g+b'4. 'eg+'8 'g+b'8 'b>d+'8
 B  b2 'b>e' | r 'a>f+' v7 'g+>f' | v8 'g+>f' v9 'a>f+' 'f+a' | v10 'a+>c+' v9 'g+b' 'ga+'
 B  'ga+' 'g+b' v7 'ab' | 'g+b'2 'ab' | 'g+b'2 'ab' | 'g+b'4. 'eg+'8 'g+b'8 'ab'8
-B  v6 a t62 v5 g+ v7 'ab' | r t64 r2 | r t66 r2 | r2 t64.75 v9 > c+
+B  v6 a t61.14 v5 g+ v7 'ab' | r t63.15 r2 | r t66.65 r2 | r2 t64.57 v9 > c+
 B  r f+ e | v8 d+ r2 | r2. | r2.
 B  r2. | r t61.5 r2 | v5 < 'a>d+' 'g+>e' r | r t67.5 r2
 B  r2. | r2. | r2. | r2.
 B  r2. | r2. | r2. | r2.
-B  r2. | r2. | t60 r t58 r t53.05 r | t43 r2.
+B  r2. | r2. | r t58.04 r t53.05 r | t43 r2.
 B  r2. | r2. | r2 t20
 C  @60 v5 p24 q7 l4 r2 v4 o3 b8. v5 b16 | > e4. < b8 > e8 f+8 | f+ g+ b | a g+ f+
 C  b2 g+ | e d+ e | e f+4. g+8 | a4. g+8 f+8 e8
@@ -71,7 +71,7 @@ C  e d+ < b8. b16 | > e4. < b8 > e8 f+8 | f+ g+ b | a g+ f+
 C  b2 g+ | v6 e d+ v7 e | e v6 f+4. g+8 | v4 a4. f+8 e8 d+8
 C  v5 e2 v7 < b8. v8 b16 | > b4. g+8 f+8 v9 g+8 | a4. g+8 f+8 e8 | d+ e v7 c+
 C  < a+ b b8. v8 b16 | > b4. g+8 f+8 v9 g+8 | b8 a g+8 f+8 e8 | v7 e8. v6 d+16 d+ v7 e
-C  v8 f t70 f+2& | f+8 < b8 > d+ v9 e | g+ v8 f+8 r8 v4 < b8. v5 b16 | > e4. < b8 > e8 f+8
+C  v8 f f+2& | f+8 < b8 > d+ v9 e | g+ v8 f+8 r8 v4 < b8. v5 b16 | > e4. < b8 > e8 f+8
 C  f+ g+ b | a g+ f+ | b2 g+ | e d+ e
 C  e f+4. g+8 | a4. f+8 e8 d+8 | e2 r | r2.
 C  r2. | r2. | r2. | r12 < g+12 g+12 g+12 g+12 g+12 g+12 g+12 g+12
@@ -119,7 +119,7 @@ D  'd+f+' 'd+f+' v4 'd+f+' 'd+f+' v3 'd+f+' 'd+f+' 'd+f+' 'd+f+' 'd+f+' | 'eg+'8
 D  b2. | > c+4 r2 | r2. | r4 t68.61 r2
 D  < b2.& | b2.& | b2 o5 d8 < b8 | r2 > f+8 e8
 D  f+8 d+8 g+8 e8 g+8 e8 | f+8 e8 f+4 r4 | f+8 e8 f+8 d+8 f+8 d+8 | g+8 d8 d4 r4
-D  v5 f+8 d+8 v6 f+8 c+8 v7 f+8 c+8 | f+8 c+8 v8 f+8 c+8 f+8 v9 c+8 | e8 c+8 t66.5 e4 r4 | v5 e8 < b8 > e4 r4
+D  v5 f+8 d+8 v6 f+8 c+8 v7 f+8 c+8 | f+8 c+8 v8 f+8 c+8 f+8 v9 c+8 | e8 c+8 t65.22 e4 r4 | v5 e8 < b8 > e4 r4
 D  r4 e8 < b8 > e8 < b8 | v6 > c+2.& | c+4 r2 | r2.
 D  r2. | v4 < g+4 'e>e'4 r8 > d+8 | e8 < b8 r4 d+4 | e4. 'eb'8 'e>e'8 'd+b'8
 D  d+4 'eb'4 d+4 | g+4 v5 'e>e'4 r8 v6 > d+8 | e8 < b8 r4 f+4 | g+4 v7 a2
@@ -132,11 +132,11 @@ E  @71 v4 p65 q7 l8 r2. | r2. | r2. | r2.
 E  r2. | r2. | r2. | r2.
 E  r2. | r2. | r2. | r2.
 E  r2. | r2. | r2. | r4 t63 r2
-E  r2. | r4 t70 r2 | r2. | r2.
-E  r2. | r4 t70 r2 | r2. | r2.
+E  r2. | r4 t68.82 r2 | r2. | r2.
+E  r2. | r4 t68.83 r2 | r2. | r2.
 E  r2. | r2. | r2. | r2.
 E  r2. | r2. | r2. | r2.
-E  r2. | r4 t61 r2 | r2. | r2.
+E  r2. | r4 r2 | r2. | r2.
 E  r2. | r2. | r2. | r2.
 E  r2. | r2. | r2. | r2.
 E  r2. | r2. | r2. | r2.

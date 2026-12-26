@@ -1,54 +1,54 @@
 #meter 3/4
 #key -3   ; 変ホ長調 / ハ短調
 ; ワルツ 第 18 番 変ホ長調 (遺作) (gifx.co の MIDI, アシュケナージの録音の採譜データ より)
-A  t42.32 @0 v10 p64 q7 l4. v4 o4 b-2. | t74.42 v3 e-8 t77.32 e-2&8 | t46.12 r8 t78.26 r8 t74.42 v4 c8 t79.01 v5 c8 t68.74 v6 c4 | t69.15 v4 'e->c' t83 v3 'e->c'
-A  t64.07 r8 t91.14 r8 t87.01 r8 t83.48 v7 'g>g'8.&48 r24 t77.11 v10 > g8 | t69.73 v9 g2. | t57.49 g2. | t76.49 r8 t71.82 r8 t46.12 r8 t66.44 r8 t72.27 r8 t49.74 r8
-A  t52.55 r8 t90.57 r8 t77.11 r8 t91.28 r8 t76.09 r8 t66.13 r8 | t86.36 g t90.71 v10 g | t82.76 g2. | t88.34 r8 t96.32 r8 t89.3 r8 t92.01 r8 t80.33 r8 t79.12 r8
-A  t79.12 r8 t61.02 g4&24 r12 t53.83 r8 t64.57 v9 g8 | t75.29 v8 g2. | t67.29 r8 t99.83 r8 t82.17 r8 t84.33 r8 t71.46 r8 t50.62 r8 | t56.03 r32 v7 g3&96 t83.12 r8 t59.02 r8 t62.61 r12 v6 f24&
-A  f8 t82.64 r8 t82.64 r8 t64.5 r8 t68.25 r8 t80.56 r8 | t83.6 r8 t82.64 r8 t75.89 r8 t87.94 r8 t66.9 r8 t59.94 r8 | t60.82 r8 t69.73 r8 t109.3 r8 t109.3 r8 t109.3 r8 t97.79 r8 | t89.72 r8 t112.06 r8 t92.01 r12 v10 < a24 t83.72 v11 b
-A  t89.03 b t92.46 b | t91.57 r8 t117.55 r8 t117.07 r16 v10 > c16 t91 v11 < b | t86.23 r8 t112.94 r8 t128 r8 t91.28 b | t86.88 b4&16 v10 b16 t92.9 v11 b
-A  t103.23 r8 t111.84 r8 t80.79 r8 t80.45 b | t84.21 r8 t65.31 r8 t84.58 r8 t71.64 r8 t73.47 r8 t47.1 r8 | t61.87 v7 b-4.. r16 t71.82 v6 b-4 | t60.41 r8 t60.41 r8 t78.26 r8 t87.94 r8 t83.6 r8 t77.73 r8
-A  t96.16 v4 b-2. | t99.31 r8 t95.84 r8 t94.43 r8 t92.01 r8 t71.91 r8 t66.28 r8 | t89.44 'b->g'2. | t49.53 v9 > g t86.1 r8 t73.1 r8 t53.88 r24 g12&
-A  g32 r16. t96.32 r16 f4..&32 v8 f16. | t51.43 r8 t52.89 r8 t52.89 r8 t57.72 r8 t72 r8 t72 r8 | t48.28 r8 t42.84 r24 v7 f%22 e-4..&32 | t57.69 r8 t57.69 r8 t56.2 r8 t56.2 r8 t56.2 r8 t56.2 r8
+A  t42.32 @0 v10 p64 q7 l4. v4 o4 b-2. | t74.61 v3 e-8 e-2&8 | r8 t77.18 r8 v4 c8 v5 c8 t68.73 v6 c4 | t73.13 v4 'e->c' t83 v3 'e->c'
+A  r8 t87.1 r8 r8 v7 'g>g'8.&48 r24 t73.23 v10 > g8 | v9 g2. | g2. | r8 r8 t46.12 r8 t69.23 r8 r8 t51.11 r8
+A  r8 t85.79 r8 r8 r8 t70.76 r8 r8 | t86.83 g v10 g | t84.53 g2. | t91.39 r8 r8 r8 r8 t79.52 r8 r8
+A  r8 t61.54 g4&24 r12 t53.83 r8 t64.57 v9 g8 | t75.29 v8 g2. | t67.29 r8 t99.84 r8 t83.24 r8 r8 t71.45 r8 t53.19 r8 | r32 v7 g3&96 t83.12 r8 t61.36 r8 r12 v6 f24&
+A  f8 t82.65 r8 r8 t66.32 r8 r8 t81.94 r8 | r8 r8 r8 r8 t63.23 r8 r8 | t60.81 r8 t69.73 r8 t106.18 r8 r8 r8 r8 | t96.97 r8 r8 r12 v10 < a24 t90.42 v11 b
+A  b t92.42 b | r8 t117.31 r8 r16 v10 > c16 t93.66 v11 < b | r8 t120 r8 r8 t95.01 b | b4&16 v10 b16 v11 b
+A  r8 r8 t80.62 r8 b | r8 t65.31 r8 t84.58 r8 t72.54 r8 r8 t47.1 r8 | t61.87 v7 b-4.. r16 v6 b-4 | t60.41 r8 r8 t81.67 r8 r8 r8 r8
+A  t93.27 v4 b-2. | t95.32 r8 r8 r8 r8 t68.98 r8 r8 | t96.25 'b->g'2. | t49.53 v9 > g r8 t73.09 r8 t53.88 r24 g12&
+A  g32 r16. t91.04 r16 f4..&32 v8 f16. | r8 r8 t55.19 r8 r8 t72.01 r8 r8 | t48.28 r8 t43.52 r24 v7 f%22 e-4..&32 | t56.63 r8 r8 r8 r8 r8 r8
 A  r16.
-B  @0 v5 p64 q7 l8 r t52.46 r t64.43 r t76.9 v3 o4 e-4 t55.01 'e->c' | b-2. | r4. v5 g4. | r t80.79 g t70.5 v4 'cg'2
-B  r4 v7 d v6 d t54.6 v7 d4 | r t103.78 r t80 c t89.58 v6 c t65.98 v5 c4 | r t77.52 r t56.25 r t70.85 r t84.46 r t73.47 r | v4 d4. r4.
-B  r4. e-4 v5 'e->c' | v6 b-2. | r t86.36 r t99.14 r t95.52 r t69.73 r t68.41 r | v7 'b->g'2.
-B  r4 t61.8 r t61.8 r4. | r t93.96 r16 v9 > f2&16 | r2. | r t75.1 r16 v7 f8.. r8.. v3 < 'da-'
-B  t62.61 r v2 'g>g'2&8 | r2. | r2. | r2 t98.29 r t114.06 r
-B  r t116.84 r t104.35 r4 t94.27 r t91.43 r | r2 t99.48 r t99.31 r | r2 t90.85 r t115.9 r | r t112.28 r t96.64 r4 t104.92 r t104.54 r
-B  r2 t103.23 r t78.47 r | r2. | r t52.77 r t52.77 r t65.23 r4 t71.82 r | r4. v6 > e-4.
-B  r t96.48 r t85.21 r t96.81 r t92.75 r t69.9 r | r2&8. v7 a-16 | r t104.16 r t83.48 r t88.07 r t81.82 r t56.2 r | r t86.49 r t85.33 r2
-B  t62.41 r4 t90.28 r t87.01 r t68.09 r t48.73 r | r2. | r4 t42.84 r t44.96 r t47.66 r t47.66
-C  @0 v4 p64 q7 l8 r4. v7 o5 e-4. | r4 t72.27 r t63.23 r t61.15 r t45.43 r | r2&8 t51.94 v3 < 'db' | r v6 > e-2&8
+B  @0 v5 p64 q7 l8 r t52.46 r t64.43 r t73.19 v3 o4 e-4 t55.01 'e->c' | b-2. | r4. v5 g4. | r g v4 'cg'2
+B  r4 v7 d v6 d t54.6 v7 d4 | r t103.78 r t84.52 c v6 c t65.98 v5 c4 | r t77.51 r t56.25 r t75.12 r r r | v4 d4. r4.
+B  r4. e-4 v5 'e->c' | v6 b-2. | r r t97.29 r r t69.06 r r | v7 'b->g'2.
+B  r4 r r4. | r t96.48 r16 v9 > f2&16 | r2. | r t73.05 r16 v7 f8.. r8.. v3 < 'da-'
+B  r v2 'g>g'2&8 | r2. | r2. | r2 r t104.87 r
+B  r r r4 r r | r2 r r | r2 r r | r t103.33 r r4 r r
+B  r2 t103.23 r t81.24 r | r2. | r t52.77 r r t69.48 r4 r | r4. v6 > e-4.
+B  r r r r r t69.9 r | r2&8. v7 a-16 | r r t84.37 r r r t56.21 r | r t85.97 r r2
+B  t62.41 r4 r r t68.1 r t50.96 r | r2. | r4 r r t47.67 r
+C  @0 v4 p64 q7 l8 r4. v7 o5 e-4. | r4 r t62.18 r r t45.77 r | r2&8 t51.94 v3 < 'db' | r v6 > e-2&8
 C  r2&12 v5 < 'g>d'6 | r4. v6 'f>e-'4. | r2. | r2.
-C  r4. v8 > e-4. | r t92.01 r t82.52 r4 t83.36 r t57.72 r | r2. | r2.
+C  r4. v8 > e-4. | r r r4 r t57.71 r | r2. | r2.
 C  r2&12 v5 < 'f>c'6 | r32 v4 > c2&8.. | r2. | r32 c2&8..
 C  r2. | v5 < b-2. | r4 v11 d2 | v10 g4. v8 < 'b>dga' r4
 C  r2. | r2. | r2. | r2&8. v9 > a16
 C  r4&16 v10 a16. r3&96 | r2. | r2. | r2.
 C  v4 e- v5 e-2&8 | r4. v7 e-4 v4 'e->c' | r v5 e-2&8 | r4. 'f>cg'4 r
 C  r4 v4 f4 'fb-'4 | r4&32 v3 e-8.. v1 'e-b-'4 | v4 > 'cg'4&32 r16. < b-4.
-D  @0 v7 p64 q7 l8 r2 t69.82 r8. v6 o5 f16 | v8 g4. v9 g4. | v8 g2. | g2.
+D  @0 v7 p64 q7 l8 r2 r8. v6 o5 f16 | v8 g4. v9 g4. | v8 g2. | g2.
 D  v9 g4. r4. | r8. v10 f4. f8. | r2. | r2.
 D  r2&8. v8 f16 | r2. | r2&8. v9 a-16 | r2.
-D  r2. | r4 t107.06 r t98.13 e-4. | r2. | r4 t71.11 r v8 e-4.
+D  r2. | r4 r e-4. | r2. | r4 r v8 e-4.
 D  r2. | r2. | r2. | r v5 < e-4&32 r8.. v6 < 'b>dg'
 D  v10 > 'ce-g' v7 'ce-g' 'ce-'&32 r16. < 'b>dg' v8 'b>dg' | v10 > 'ce-g' v8 'ce-g' 'ce-g' < b24 v1 b12 v7 'b>dg' v8 'b>dg' | v10 > 'ce-g' v8 'ce-g' 'ce-'&32 r16. v7 < 'b>dg' 'b>dg' | v10 > 'ce-g' v7 'ce-g' 'ce-'&32 r16. < 'b>dg' 'b>dg'
 D  v10 > 'ce-g' v8 c v6 c&32 r16. < 'b>dg' 'b>dg' | v4 'b>dg' 'b>dg'16. v3 'b>dg'&32 v4 'b>da-' r v1 'b>da-' | v5 > d v4 d4 r32 v1 d3&96 | e-4. v3 e-4 v4 'e->c'
 D  r2. | r2. | r2. | r2&8 'f>c'
 D  r32 v6 > 'cg'2&8.. | r2. | r8.&48 v4 < a-4&24 r4 | v1 'g>g'2.
-E  @0 v4 p64 q7 l8 r2. | r2. | r2&8. v7 o5 a-16 | r2 t65.49 r t65.49 r
+E  @0 v4 p64 q7 l8 r2. | r2. | r2&8. v7 o5 a-16 | r2 t65.01 r r
 E  r2. | r2&16. < d&32 | r4 v8 d v6 'db'4. | r4. b-4.
 E  v7 b-2. | v5 e- e-2&8 | r4. v8 e-4 v7 'e->c' | r e-2&8
-E  r4.&24 'f>g'6 r6 | r4 v5 f4 t88.62 'fb-'4 | r4. v3 e-4 v4 'e-b-'& | 'e-b-'32 r16. c v6 'ca-' r v4 b-4
+E  r4.&24 'f>g'6 r6 | r4 v5 f4 'fb-'4 | r4. v3 e-4 v4 'e-b-'& | 'e-b-'32 r16. c v6 'ca-' r v4 b-4
 E  r2&8 e- | e- v5 e-4 v6 e-4.& | e- r v10 < b r16. v7 b&32 v8 b | v10 > 'ce-' v7 c v6 c&32 r16. < 'b>dg' r
 E  r4 v8 > g v7 < 'b>dg' r4 | r4. v8 > 'dg'16 r4&16 | r4 g v9 < 'b>dg' r4 | r4 v5 > g v9 < 'b>dg' r4
 E  r v7 > g4 v10 < 'b>dg' r4 | r2 v4 'b>da-' r | r8.&48 v5 > 'ca-'6 v1 a-4. | v4 'gb-'2.
 E  r2&8 v2 c | r2 v6 d-4 | v4 d-2&8 v5 d- | r4 v4 c c v5 c4
 E  r v4 d4 v5 'da-'4 v4 'da-' | 'g>g'2. | r2&24 v5 > f8.&48
 F  @0 v6 p64 q7 l4 r2. | r2. | r2. | r2.
-F  r2. | r2&8 t56.75 o5 c8 | r2. | r2.
+F  r2. | r2&8 t57.12 o5 c8 | r2. | r2.
 F  r2. | r2&8 v7 < c8 | r2 v8 d- | v7 d-2&8 v9 d-8
 F  r3 v7 c12 v6 c12 c | r8 v5 d v7 'da-' t53.19 v6 'da-'8 | 'g>g'2. | r2.
 F  r2. | r2. | r2. | r2.

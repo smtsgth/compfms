@@ -1,32 +1,32 @@
 #meter 2/2
 #key 5   ; ロ長調 / 嬰ト短調
 ; 真夏の夜の夢 Op. 61 第 11 曲 道化師の踊り (gifx.co の MIDI, © 2001 J. F. Lucarelli より)
-A  t264 @60 v6 p24 q7 l2 o3 b1 | t264 b t285 b | t264 b t285 b | t264 b t285 b
-A  t264 b t285 b | t264 b t285 b | t264 > e2. t260 < b4 | t264 > e2. < b4
-A  t264 b4 r4 t285 r | t264 r t285 r | t264 r t285 r | t264 r t206 r4 t285 r4
-A  t264 b t285 b | t264 b t285 b | t264 > e2. t260 < b4 | t264 > e2. < b4
-A  t264 b4 r4 t285 r | t264 r t285 r | t264 r t285 r | t270 r t200 r4 t284 r4
-A  t264 r t285 r | t264 r t285 r | t264 r t285 r | t264 r t285 r
-A  t264 r t285 r | t264 r t285 r | t264 r t285 > f+ | t270 < b1
-A  t264 r t285 r | t264 r t285 r | t264 r t285 r | t264 r t285 r
-A  t264 r t285 r | t264 r t285 r | t264 r t285 > f+ | t270 < b1
-A  t253 r t265 r | t253 r t265 r | t253 r t265 r | t253 r t265 r
-A  t253 r t265 r | t253 r t265 r | t253 r t265 r | t253 r t214 r4 t265 r4
-A  t253 r t265 r | t253 r t265 r | t253 r t265 r | t253 r t265 r
-A  t253 r t265 r | t253 r t265 r | t248 r t265 r | t248 r t215 r4 t285 r4
-A  t264 b t285 b | t264 b t285 b | t264 > e2. t260 < b4 | t264 > e2. < b4
-A  t264 b4 r4 t285 r | t264 r t285 r | t264 r t285 r | t270 r t200 r4 t285 r4
-A  t264 b t285 b | t264 b t285 b | t264 > e2. t260 < b4 | t264 > e2. < b4
-A  t264 b4 r4 t285 r | t264 r t285 r | t264 r t280 r | t260 r t200 r4 t272 > f+4
-A  t264 < b t285 r | t264 r t285 b | t264 a+ t285 r | t264 r t285 a+
-A  t264 g+ t285 r | t264 r t285 g+ | t275 > f+4 f+4 f+4 f+4 | t253 f+2. t284 f+4
-A  t253 < b t285 r | t253 r t285 b | t253 a+ t285 r | t253 r t285 a+
-A  t253 g+ t285 r | t253 r t285 g+ | t273 > f+4 f+4 f+4 f+4 | t253 f+1
-A  t253 r t261 r | t253 r t261 r | t253 r t261 r | t250 r t261 r
-A  t250 r t261 r | t250 < b1 | t250 > f+1 | t250 b1
-A  t250 r t261 r | t250 r t261 r | t250 r t261 r | t250 r t261 r
-A  t250 r t261 r | t250 < b1 | t250 > f+1 | t240 b1
-A  t257 r t245 r4 t265 r4 | t258 r t237 r4 t246 r4 | t217 f+4 t232 r4 t180 r
+A  t272.55 @60 v6 p24 q7 l2 o3 b1 | b b | b b | b b
+A  b b | b b | > e2. < b4 | > e2. < b4
+A  b4 r4 r | r r | r r | r t205.98 r4 t271.85 r4
+A  b b | b b | > e2. < b4 | > e2. < b4
+A  b4 r4 r | r r | r t277.3 r | r t200.01 r4 t274.14 r4
+A  r r | r r | r r | r r
+A  r r | r r | r > f+ | < b1
+A  r r | r r | r r | r r
+A  r r | r r | r > f+ | < b1
+A  r r | r r | r r | r r
+A  r r | r r | r r | r t236.79 r4 r4
+A  t257.75 r r | r r | r r | r r
+A  r r | r r | r r | r t215.09 r4 t271.85 r4
+A  b b | b b | > e2. < b4 | > e2. < b4
+A  b4 r4 r | r r | r t277.3 r | r t200.01 r4 t271.56 r4
+A  b b | b b | > e2. < b4 | > e2. < b4
+A  b4 r4 r | r r | r r | r t200.04 r4 t274.15 > f+4
+A  < b r | r b | a+ r | r a+
+A  g+ r | r g+ | > f+4 f+4 f+4 f+4 | t252.56 f+2. f+4
+A  < b t268.75 r | r b | a+ r | r a+
+A  g+ r | r g+ | > f+4 f+4 f+4 f+4 | f+1
+A  r r | r r | r r | r r
+A  r r | < b1 | > f+1 | b1
+A  r t254.61 r | r r | r r | r r
+A  r r | < b1 | > f+1 | b1
+A  r r4 r4 | r r4 r4 | t224.24 f+4 r4 t180 r
 B  @60 v6 p28 q7 l2 o2 b1 | b b | b b | b b
 B  b b | b b | > e2. < b4 | > e2. < b4
 B  b4 r2. | r1 | r1 | r1
@@ -75,31 +75,31 @@ C  g+ > a+ | g+ < g+ | f+4 f+4 f+4 f+4 | b2. > f+4
 C  < b o4 c+ | < b < b | a+ > b | a+ < a+
 C  g+ > a+ | g+ < g+ | f+4 f+4 f+4 f+4 | b1
 C  f+1 | b1 | > f+1 | b1
-C  r1 | r t261 r | r t261 r | r t261 r4 t220 r4
+C  r1 | r r | r r | r r4 t239.13 r4
 C  < f+1 | b1 | > f+1 | b1
-C  r1 | r t261 r | r t261 r | r t200 r4 t271 r4
+C  r1 | r r | r r | r t199.97 r4 t254.5 r4
 C  r1 | r1 | < b4
-D  @47 v8 p107 q7 l2 o2 b t285 r | b b | b b | b b
-D  b b | b b | > e t285 r4 < b4 | > e t285 r4 < b4
+D  @47 v8 p107 q7 l2 o2 b r | b b | b b | b b
+D  b b | b b | > e r4 < b4 | > e r4 < b4
 D  b4 r2. | r1 | r1 | r1
-D  b b | b b | > e t285 r4 < b4 | > e t285 r4 < b4
+D  b b | b b | > e r4 < b4 | > e r4 < b4
 D  b4 r2. | r1 | r1 | r1
 D  r1 | r1 | r1 | r1
-D  r1 | r1 | r > e | < b t200 r4 t285 r4
+D  r1 | r1 | r > e | < b t199.97 r4 t274.17 r4
 D  r1 | r1 | r1 | r1
-D  r1 | r1 | r > e | < b t200 r4 t285 r4
-D  r1 | r1 | r1 | r1
-D  r1 | r1 | r1 | r1
+D  r1 | r1 | r > e | < b t199.97 r4 t259.24 r4
 D  r1 | r1 | r1 | r1
 D  r1 | r1 | r1 | r1
-D  b b | b b | > e t285 r4 < b4 | > e t285 r4 < b4
+D  r1 | r1 | r1 | r1
+D  r1 | r1 | r1 | r1
+D  b b | b b | > e r4 < b4 | > e r4 < b4
 D  b4 r2. | r1 | r1 | r1
-D  b b | b b | > e t285 r4 < b4 | > e t285 r4 < b4
+D  b b | b b | > e r4 < b4 | > e r4 < b4
 D  b4 r2. | r1 | r1 | r1
 D  b b | b b | b b | b b
-D  b b | b b | b4 > e4 < b4 > e4 | < b4 r4 t226 r
+D  b b | b b | b4 > e4 < b4 > e4 | < b4 r4 r
 D  b b | b b | b b | b b
-D  b b | b b | b4 > e4 < b4 > e4 | < b4 r4 t200 r4 t272 r4
+D  b b | b b | b4 > e4 < b4 > e4 | < b4 r4 t199.93 r4 t256.28 r4
 D  r1 | r1 | r1 | r1
 D  r1 | r1 | r1 | r1
 D  r1 | r1 | r1 | r1
@@ -236,9 +236,9 @@ I  r1 | r1 | f+1 | b1
 I  r1 | r1 | r1 | r1
 I  r2. v8 > b8 > c+8 | d+ d+8 c+8 < b v7 < b8 > c+8 | d+ d+8 c+8 < b
 J  @73 v6 p52 q7 l4 r1 | r1 | r1 | r2. o5 'b>d+'8 > 'c+e'8
-J  'd+f+' 'd+f+' < 'b>d+' 'b>d+' | > 'd+f+' 'd+f+' < 'b>d+' t260 'b>d+' | r1 | r2. f+
+J  'd+f+' 'd+f+' < 'b>d+' 'b>d+' | > 'd+f+' 'd+f+' < 'b>d+' 'b>d+' | r1 | r2. f+
 J  b > c+ d+ e | f+2. d+ | < b2. g+ | > c+2. < 'b>d+'8 > 'c+e'8
-J  'd+f+' 'd+f+' < 'b>d+' 'b>d+' | > 'd+f+' 'd+f+' < 'b>d+' t260 'b>d+' | r1 | r2. f+
+J  'd+f+' 'd+f+' < 'b>d+' 'b>d+' | > 'd+f+' 'd+f+' < 'b>d+' 'b>d+' | r1 | r2. f+
 J  b > c+ d+ e | f+2. d+ | < b2. g+ | > c+1
 J  r1 | r1 | r1 | r1
 J  r1 | r1 | r1 | r1
@@ -248,9 +248,9 @@ J  r1 | r1 | r1 | r1
 J  r1 | r1 | r1 | r1
 J  r1 | r1 | r1 | r1
 J  r1 | r1 | r1 | r2. < 'b>d+'8 > 'c+e'8
-J  'd+f+' 'd+f+' < 'b>d+' 'b>d+' | > 'd+f+' 'd+f+' < 'b>d+' t260 'b>d+' | r1 | r2. f+
+J  'd+f+' 'd+f+' < 'b>d+' 'b>d+' | > 'd+f+' 'd+f+' < 'b>d+' 'b>d+' | r1 | r2. f+
 J  b > c+ d+ e | f+2. d+ | < b2. g+ | > c+2. < 'b>d+'8 > 'c+e'8
-J  'd+f+' 'd+f+' < 'b>d+' 'b>d+' | > 'd+f+' 'd+f+' < 'b>d+' t260 'b>d+' | r1 | r2. f+
+J  'd+f+' 'd+f+' < 'b>d+' 'b>d+' | > 'd+f+' 'd+f+' < 'b>d+' 'b>d+' | r1 | r2. f+
 J  b > c+ d+ e | f+2. d+ | < b2. g+ | > c+2. < 'd+b'8 'e>c+'8
 J  'f+>d+' 'f+>d+' 'd+b' 'd+b' | 'f+>d+' 'f+>d+' 'd+b' 'd+b' | 'f+>d+' 'f+>d+' 'd+b' 'd+b' | 'f+>d+' 'f+>d+' 'd+b' 'd+b'
 J  'f+>d+' 'f+>d+' 'd+b' 'd+b' | 'f+>d+' 'f+>d+' 'd+b' 'd+b' | 'b>d+' 'a+>c+' 'g+b' 'a+>c+' | 'b>d+'2 > 'd+f+' < 'd+b'8 'e>c+'8

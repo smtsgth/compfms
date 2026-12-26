@@ -1,7 +1,7 @@
 #meter 9/8
 #key 0   ; ハ長調 / イ短調
 ; ワルキューレの騎行 (midi.kaigakan.akazunoma.com の MIDI より)
-A  t160 @48 v12 p64 q7 l16 r1 v11 o2 'b>b'32 v10 o4 c+32 v11 d32 v12 e32 | f+8 r1 | r1&8 | r1 v9 < b32 v10 > c+32 v11 d32 v12 e32
+A  t159.97 @48 v12 p64 q7 l16 r1 v11 o2 'b>b'32 v10 o4 c+32 v11 d32 v12 e32 | f+8 r1 | r1&8 | r1 v9 < b32 v10 > c+32 v11 d32 v12 e32
 A  v11 f+8 r2.. v10 < b32 > c+32 v12 d32 v11 e32 | f+8 r2.. v9 < b32 v11 > c+32 d32 v12 e32 | f+8 r2.. v9 < b32 v11 > c+32 d32 e32 | v12 f+8 r2.. v10 < b32 > c+32 v12 d32 e32
 A  f+8 r2.. v11 f+32 v12 e32 v13 d32 c+32 | v12 < b8 r4.. v8 > f+ v7 d8 r8 v12 f+ v11 d32 v13 < b16. r | v10 b8 r2 v7 > d8 r8. v11 d32 v13 < b16. r | v10 b8 r2 v7 > d8 r8. v10 d32 v12 < b%22 r24
 A  v10 b8 r2 v7 > d8 r8. v10 d32 v12 < b16. r | v10 b8 r2 v7 > d8 r6 v10 d%10 v12 < b%22 r24 | v10 b8 r2 v7 > d8 r8. v10 d32 v13 < b16. r | v10 a8 r2.. v13 a8
@@ -24,8 +24,8 @@ A  v12 b4. v13 > d+8 r < b v12 > d+8 r4. | r1&8 | r1&8 | v10 f8 r2 v12 c8 v14 e8
 A  r2&8 v13 c8 v14 e8 r4 | r1&8 | r1&8 | r4&16 v7 g r2 v8 g8. r
 A  v9 d+8 r8. v7 g r4. d+8 r4 | v9 e8 r8. v7 g r4. e8 v9 g8. r | e3&96 r8&32 v10 c c r8 v8 e16. r4&32 | r1&8
 A  r1&8 | r1&8 | r8 v13 f+ v12 f+ v13 e v11 e v12 d+ v11 d+ v13 c+ v12 c+ < b v11 b v13 a+ v11 a+ r4 | r1&8
-A  t160 r12 t159 r12 t158 r12 t157 r16. t156 r32 @44 v12 b b t154 v13 a+ v12 a+ v13 g+ t152 v11 g+ t151 r16. t150 r16. t149 r t148 r16. t147 r32 | r t146 r16. t145 r t144 r16. t143 r16. t142 r t141 r16. t140 r16. t139 r t138 r16. t137 r v12 a a t135 v13 g+ t134 v12 g+ | f+ v11 f+32. r64 t132 r t131 r16. t130 r16. t129 r t128 r16. t127 r16. t126 r12 t125 r&96 t124 r16. t123 r12 t122 r12 t121 r12 | t120 v12 f+ v11 f+ v10 f+32. r8.&64 v12 f+ v11 f+ v10 f+ r8. v12 f+ f+ v10 f+ r8 t120 r32 t121 r32
-A  t122 r32 t123 r32 t124 r32 t125 r32 t126 r32 t127 r32 t128 r48 t129 r24 t130 r32 t131 r96 t132 r48 t133 r32 t134 r32 t135 r32 t136 r32 t137 r32 t138 r32 t139 r32 t140 r32 t141 r32 t142 r32 t143 r32 t144 r32 t145 r48 t146 r24 t147 r32 t148 r96 t149 r24 t150 r24 t152 r24 t153 r48 t154 r32 t155 r32 t156 r32 t157 r32 t158 r32 t159 r32 | t160 r1&8
+A  r12 r12 r12 r16. r32 @44 v12 b b v13 a+ v12 a+ v13 g+ v11 g+ t143.93 r16. r16. r r16. r32 | r r16. r r16. r16. r r16. r16. r r16. r v12 a a v13 g+ v12 g+ | f+ v11 f+32. r64 r r16. r16. r r16. r16. r12 r&96 r16. r12 t121.6 r12 r12 | v12 f+ v11 f+ v10 f+32. r8.&64 v12 f+ v11 f+ v10 f+ r8. v12 f+ f+ v10 f+ r8 r32 r32
+A  r32 r32 r32 r32 r32 r32 r48 r24 r32 r96 r48 r32 t145.97 r32 r32 r32 r32 r32 r32 r32 r32 r32 r32 r32 r48 r24 r32 r96 r24 r24 r24 r48 r32 r32 r32 r32 r32 r32 | t160 r1&8
 B  @48 v12 p64 q7 l32 r1&8 | r1&8 | r1&8 | r1&8
 B  r1&8 | r1&8 | r1&8 | r1&8
 B  r1&8 | r1 o4 f+ v11 e d v10 c+ | r2&16 v8 f+32. r4&64 v11 f+16 r16 v12 f+ v11 e d v10 c+ | r2&16 v8 f+32. r4&64 v12 f+16 r16 f+ v11 e d v10 c+
@@ -49,7 +49,7 @@ B  r1 g8 | r1&8 | r1&8 | a4. v12 > c8. < g16 r4. v13 e16 r16
 B  v12 a4. > c8. < g16 r4. v13 e8 | r1&8 | r1&8 | r1&8
 B  r4. v9 g8 r2&8 | r4. v8 g8 r2&8 | r4. v11 g8 r2&8 | r1&8
 B  r1&8 | r1&8 | r2.. v12 g+16 g+16 v13 f+16 v12 f+16 | r1&8
-B  r4.&24 t155 r6&96 t153 r8&32 @44 f+16 v11 f+16 v13 e32. r8.&64 | r2..&32 t136 r8.. | r t133
+B  r4.&24 r6&96 r8&32 @44 f+16 v11 f+16 v13 e32. r8.&64 | r2..&32 t129.34 r8.. | r
 C  @48 v12 p64 q7 l16 r1&8 | r1&8 | r1&8 | r1&8
 C  r1&8 | r1&8 | r1&8 | r1&8
 C  r1&8 | r1&8 | r1&8 | r1&8

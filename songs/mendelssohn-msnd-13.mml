@@ -1,21 +1,21 @@
 #meter 4/4
 #key 0   ; ハ長調 / イ短調
 ; 真夏の夜の夢 Op. 61 第 12 曲 結婚行進曲の再現 (gifx.co の MIDI, © 2001 J. F. Lucarelli より)
-A  t163 @73 v6 p52 q7 l4 o6 c2 t164 < b4. f+8 | t161.5 a t171 g t164 f8 r8 t171 d8 r8 | t161.5 c24 d24 c24 d24 c24 d24 t171 c24 d24 c24 < b16 > c16 t164 e t171 d8. e16 | t161.5 d2 t164 c t154.56 r
-A  t161.5 v7 > c2 t164 c4. c8 | t161.5 e t171 d t164 < b t171 g | t161.5 g4.. > c16 t164 c4.. e16 | t161.5 e t171 d t164 < b t171 g
-A  t158 g4.. > e16 t164 e4.. g16 | t161.5 g2 t164 f t171 e | t161.5 d t167.5 c+8. e16 t159.5 d t163.5 < a8. > c16 | t153.5 < b t148.5 g t142.5 a t138 b
-A  t163 v6 > c2 t164 < b4. f+8 | t161.5 a t171 g t164 f8 r8 t171 d8 r8 | t161.5 c24 d24 c24 d24 c24 d24 t171 c24 d24 c24 < b16 > c16 t164 e t171 d8. e16 | t161.5 d2 t164 c t154.56 r
-A  t158.5 v3 > c2 t162 c4. c8 | t158.5 e t168.5 d t162 < b t168.5 g | t158.5 g4.. > c16 t162 c4.. e16 | t158.5 e t168.5 d t162 < b t168.5 g
-A  t158.5 r t168.5 r t162 r t168.5 r | t158.5 r t168.5 r t162 r t168.5 r | t161.5 r t167.5 r t159.5 r t163.5 r | t153.5 r t147 v1 g t136.5 v2 a t130.5 b
-A  t143 'f+>c'2 t138.5 'f+b'4. f+8 | t128.88 v1 e2 t135.46 r t142 r | t128.88 r t133 r t135.46 r t142 r | t128.88 r t133 r t133.62 r t138 r
-A  t123.19 r2 t98.5 r2
-B  @73 v2 p52 q7 l4 r t171 r2 t171 r | r1 | r1 | r t171 r2.
-B  r t171 r2 t171 r | r1 | r t171 r2 t171 r | r1
-B  r t171 r2 t171 r | r t171 r2. | r1 | r1
-B  r t171 r2 t171 r | r1 | r1 | r t171 r2.
-B  r t168.5 r2 t168.5 r | r1 | r t168.5 r2 t168.5 r | r1
+A  t165.97 @73 v6 p52 q7 l4 o6 c2 < b4. f+8 | a g f8 r8 d8 r8 | c24 d24 c24 d24 c24 d24 c24 d24 c24 < b16 > c16 e d8. e16 | d2 c r
+A  v7 > c2 c4. c8 | e d < b g | g4.. > c16 c4.. e16 | e d < b g
+A  g4.. > e16 e4.. g16 | g2 f e | d c+8. e16 d < a8. > c16 | t148.06 < b g a t137.99 b
+A  t166.6 v6 > c2 < b4. f+8 | a g f8 r8 d8 r8 | c24 d24 c24 d24 c24 d24 c24 d24 c24 < b16 > c16 e d8. e16 | d2 c t162.65 r
+A  v3 > c2 c4. c8 | e d < b g | g4.. > c16 c4.. e16 | e d < b g
+A  r r r r | r r r r | r r r r | t145.3 r v1 g v2 a t136.47 b
+A  'f+>c'2 'f+b'4. f+8 | t134.21 v1 e2 r r | r r r r | r r r r
+A  t123.18 r2 t98.5 r2
+B  @73 v2 p52 q7 l4 r r2 r | r1 | r1 | r r2.
+B  r r2 r | r1 | r r2 r | r1
+B  r r2 r | r r2. | r1 | r1
+B  r r2 r | r1 | r1 | r r2.
+B  r r2 r | r1 | r t164.3 r2 r | r1
 B  r1 | r1 | r1 | r1
-B  r t149.5 r2 t146 r | o5 a t133 g
+B  r t144.52 r2 r | o5 a g
 C  @68 v6 p72 q7 l4 o6 c2 < b4. f+8 | a g f8 r8 d8 r8 | d32 c32 d32 c32 d32 c32 d32 c32 d32 c32 d32 c32 < b16 > c16 e d8. e16 | d2 c r
 C  c2 c4. c8 | e d < b g | g4.. > c16 c4.. e16 | e d < b g
 C  g4.. > e16 e4.. g16 | v7 g2 f e | d c+8. e16 d < a8. > c16 | < b > g a b

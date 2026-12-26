@@ -143,6 +143,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `spago.yaml` / `package.json` | PureScript (spago) と npm の設定 |
 | `icons/` | ファビコン (`favicon.svg` と 16・32・180px の PNG)、楽器アイコンの画像 (`instruments/`、色付き、128px の SVG と PNG) |
 | `tools/make-icons.js` | 上の PNG・楽器アイコンの画像を作る開発用スクリプト (Playwright を使う) |
+| `tools/simplify_tempo.mjs` | 演奏を記録した MIDI から作った曲の、細かく刻まれたテンポ変更をまとめる。音の時刻のずれは既定で 0.03 秒以内 (`node tools/simplify_tempo.mjs [--tolerance 秒] songs/曲.mml …`。1 曲に 1 回だけ使う) |
 | `tools/gen_data.mjs` | `src/Songs/`・`src/Icons.json`・`src/Presets.json`・`src/UiText.json` を、ビルドのときにアプリに取り込める形にまとめる |
 
 ## 内蔵曲・音色・表示文字列・色・アイコンの直し方

@@ -16,14 +16,14 @@ A  v10 e4. v8 c8 | v10 < b8 v11 a4. | t135 v8 f+ g a a a a a a | f+ g a a a a a 
 A  a b > c c c c c c | < a b > c c c c c c | < 'a>c' 'b>d' > 'ce' 'ce' < 'a>c' 'b>d' > 'ce' 'ce' | < 'a>c' 'b>d' > 'ce' 'ce' < 'a>c' v9 'b>d' > 'ce' 'ce'
 A  f+ f+ e e f+ f+ e e | f+ f+ e e f+ f+ e e | g g e e g g e e | g g e e g g e e
 A  < b b > c+ c+ d+ d+ e e | f f f+ f+ v10 d+ d+ < b b | o5 e v12 e e e e e e e | e e e e e e e e
-A  e e e e e e e e | < b v9 < b b b b b b b | t130 v12 > b v10 < b b b b b b b | v12 > g v10 g g g g g a a
+A  e e e e e e e e | < b v9 < b b b b b b b | t129.71 v12 > b v10 < b b b b b b b | v12 > g v10 g g g g g a a
 A  v11 g v10 g g g g g f+ f+ | r2 | v12 e v11 e e e e e d d | v12 c v11 c c c c c < b b
 A  v12 a v11 > a a a a a g g | v12 f+ v11 f+ f+ f+ f+ f+ e e | v12 d v11 d d d d d c c | v12 < b v10 b b b b b a a
 A  'eg'2 | v7 g8 v9 b8 b a g8 | v12 'eg'2 | v7 g8 v9 a+8 a+ a g8
-A  t125 v7 e t121.64 g t121.57 e t121.5 g t121.43 e t121.36 g t121.29 e t121.22 g | t121.15 e t121.08 g t121.01 e t120.94 g t120.87 e t120.79 g t120.72 e t120.65 g | t120.58 v8 d t120.51 g t120.44 d t120.37 g t120.3 v7 d t120.23 g t120.16 d t120.09 v6 g | t120.02 d t119.95 v5 g t119.88 d t119.81 g t119.74 d t119.66 g t119.59 d t119.52 g
-A  t119.45 d t119.38 f t119.31 d t119.24 f t119.17 d t119.1 f t119.03 d t118.96 f | t118.89 f t118.82 a t118.75 f t118.68 a t118.61 f t118.54 a t118.46 f t118.39 a | t118.32 v2 d t118.25 f t118.18 d t118.11 f t118.04 d t117.97 f t117.9 d t117.83 f | t117.76 f t117.69 a t117.62 f t117.55 a t117.48 f t117.41 a t117.33 f t117.26 a
-A  t117.19 d t117.12 f t117.05 d t116.98 f t116.91 d t116.84 f t116.77 d t116.7 f | t116.63 e t116.56 a t116.49 e t116.42 a t116.35 e t116.28 a t116.2 e t116.13 a | t116.06 d+ t115.99 g t115.92 d+ t115.85 g t115.78 e t115.71 g t115.64 e t115.57 g | t115.5 d+ t115.43 g t115.36 d+ t115.29 g t115.22 e t115.15 g t115.07 e t115 g
-A  t114.93 d+ t114.86 g t114.79 d+ t114.72 g t114.65 e t114.58 g t114.51 e t114.44 g | t114.37 d+ t114.3 g t114.23 d+ t114.16 g t114.09 e t114.02 g t113.95 e t113.87 g | t113.8 v1 a+8 t113.66 r32 t113.65 r96 t113.63 r48 t113.59 r48 t113.57 r96 t113.55 r4&32 | r2
+A  v7 e g e g t119.43 e g e g | e g e g e g e g | v8 d g d g v7 d g d v6 g | d v5 g d g d g d g
+A  d f d f d f d f | f a f a f a f a | v2 d f d f d f d f | f a f a f a f a
+A  d f d f d f d f | e a e a e a e a | d+ g d+ g e g e g | d+ g d+ g e g e g
+A  d+ g d+ g e g e g | d+ g d+ g e g e g | v1 a+8 r32 r96 r48 r48 r96 t113.55 r4&32 | r2
 A  r2 | r2 | r2 | r2
 A  r2 | r2 | d a+ d a+ d a+ d a+ | d a d a d a d a
 A  d a+ d a+ d a+ d a+ | d a d a d a+ d a+ | d a+ d a+ d a+ d a+ | d a d a d a d a
@@ -55,14 +55,14 @@ A  v10 b8 v11 > d+4. | v10 e4. v8 c8 | v10 < b8 v11 a4. | t135 v8 f+ g a a a a a
 A  f+ g a a a a a a | a b > c c c c c c | < a b > c c c c c c | < 'a>c' 'b>d' > 'ce' 'ce' < 'a>c' 'b>d' > 'ce' 'ce'
 A  < 'a>c' 'b>d' > 'ce' 'ce' < 'a>c' v9 'b>d' > 'ce' 'ce' | f+ f+ e e f+ f+ e e | f+ f+ e e f+ f+ e e | g g e e g g e e
 A  g g e e g g e e | < b b > c+ c+ d+ d+ e e | f f f+ f+ v10 d+ d+ < b b | o5 e v12 e e e e e e e
-A  e e e e e e e e | e e e e e e e e | < b v9 < b b b b b b b | t130 v12 > b v10 < b b b b b b b
+A  e e e e e e e e | e e e e e e e e | < b v9 < b b b b b b b | t129.71 v12 > b v10 < b b b b b b b
 A  v12 > g v10 g g g g g a a | v11 g v10 g g g g g f+ f+ | r2 | v12 e v11 e e e e e d d
 A  v12 c v11 c c c c c < b b | v12 a v11 > a a a a a g g | v12 f+ v11 f+ f+ f+ f+ f+ e e | v12 d v11 d d d d d c c
 A  v12 < b v10 b b b b b a a | 'eg'2 | v7 g8 v9 b8 b a g8 | v12 'eg'2
-A  v7 g8 v9 a+8 a+ a g8 | t125 v7 e t121.64 g t121.57 e t121.5 g t121.43 e t121.36 g t121.29 e t121.22 g | t121.15 e t121.08 g t121.01 e t120.94 g t120.87 e t120.79 g t120.72 e t120.65 g | t120.58 v8 d t120.51 g t120.44 d t120.37 g t120.3 v7 d t120.23 g t120.16 d t120.09 v6 g
-A  t120.02 d t119.95 v5 g t119.88 d t119.81 g t119.74 d t119.66 g t119.59 d t119.52 g | t119.45 d t119.38 f t119.31 d t119.24 f t119.17 d t119.1 f t119.03 d t118.96 f | t118.89 f t118.82 a t118.75 f t118.68 a t118.61 f t118.54 a t118.46 f t118.39 a | t118.32 v2 d t118.25 f t118.18 d t118.11 f t118.04 d t117.97 f t117.9 d t117.83 f
-A  t117.76 f t117.69 a t117.62 f t117.55 a t117.48 f t117.41 a t117.33 f t117.26 a | t117.19 d t117.12 f t117.05 d t116.98 f t116.91 d t116.84 f t116.77 d t116.7 f | t116.63 e t116.56 a t116.49 e t116.42 a t116.35 e t116.28 a t116.2 e t116.13 a | t116.06 d+ t115.99 g t115.92 d+ t115.85 g t115.78 e t115.71 g t115.64 e t115.57 g
-A  t115.5 d+ t115.43 g t115.36 d+ t115.29 g t115.22 e t115.15 g t115.07 e t115 g | t114.93 d+ t114.86 g t114.79 d+ t114.72 g t114.65 e t114.58 g t114.51 e t114.44 g | t114.37 d+ t114.3 g t114.23 d+ t114.16 g t114.09 e t114.02 g t113.95 e t113.87 g | t113.8 v1 a+8 t113.66 r32 t113.65 r96 t113.63 r48 t113.59 r48 t113.57 r96 t113.55 r4&32
+A  v7 g8 v9 a+8 a+ a g8 | v7 e g e g t119.43 e g e g | e g e g e g e g | v8 d g d g v7 d g d v6 g
+A  d v5 g d g d g d g | d f d f d f d f | f a f a f a f a | v2 d f d f d f d f
+A  f a f a f a f a | d f d f d f d f | e a e a e a e a | d+ g d+ g e g e g
+A  d+ g d+ g e g e g | d+ g d+ g e g e g | d+ g d+ g e g e g | v1 a+8 r32 r96 r48 r48 r96 t113.55 r4&32
 A  r2 | r2 | r2 | r2
 A  r2 | r2 | r2 | d a+ d a+ d a+ d a+
 A  d a d a d a d a | d a+ d a+ d a+ d a+ | d a d a d a+ d a+ | d a+ d a+ d a+ d a+
@@ -152,12 +152,12 @@ A  > 'eg' 'eg' 'eg' 'eg' 'eg' 'eg' 'd+f+' 'd+f+' | 'eg' 'eg' 'eg' 'eg' 'eg' 'eg'
 A  'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 | v11 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 | 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 | 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32
 A  < 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 'eg'32 | v10 'eg' 'eg' 'eg' 'eg' 'eg' 'eg' 'eg' 'eg' | 'eg' 'eg' 'eg' 'eg' 'eg' 'eg' 'eg' 'eg' | 'eg' 'eg' 'eg' 'eg' 'eg' 'eg' 'eg' 'eg'
 A  'eg'8 r8 'b>g'8 r8 | r4 'b>g'8. 'b>g' | 'b>g'8 r4. | 'b>g'8 r4.
-A  t80 'b>g'2 | t50 r2
+A  t79.99 'b>g'2 | t50 r2
 B  @48 v10 p127 q7 m30 l8 v2 o3 e4 v1 d4 | c4 < b4 | a4 e32 r16. a32 r16. | e32 r4..&32
 B  r2 | r2 | r2 | r2
 B  r4.&32 v9 d16 d+32 | < a32 r4. > d16 d+32 | < a32 r4. > d16 d+32 | < a32 r > d16 d+32 < a32 r > d16 d+32
 B  < a4 v7 > c v8 < d+ | v5 f+4 v3 f v5 d+ | a+ a+ a+ v6 a+ | v5 a+32 r4..&32
-B  v2 a+ a+ a+ a+ | a+32 r4..&32 | t33 v10 b32 r8.. b32 r8.. | b32 r8.. > c32 r8..
+B  v2 a+ a+ a+ a+ | a+32 r4..&32 | v10 b32 r8.. b32 r8.. | b32 r8.. > c32 r8..
 B  v11 c16 > g16 e16 c16 < a+16 g16 e24 c+24 < a+24 | v12 b32 r16. v10 b32 r3&96 | r2 | @45 v2 > e4 r4
 B  r2 | v1 c4 r4 | e4 r4 | e4 r < b
 B  v2 > e4 r v1 < b | v2 > e4 r v1 < b | v2 > e4 r4 | v1 e4 r4
@@ -172,10 +172,10 @@ B  v10 g4 v8 e v10 c | < b v11 e4. | v8 e4 r < b | v10 > e4 r v8 < b
 B  v10 > e4 r v8 e | r2 | v10 < a4 r4 | r4. v8 a
 B  v10 > d4 r4 | r4. v8 d | v10 < g4 r4 | r4. v8 g
 B  v11 > c+2 | r2 | v10 c+2 | r2
-B  @45 v5 > c+4 r32 t121.41 r96 t121.39 r24 t121.34 r96 t121.32 r16 t121.27 r96 t121.25 r24 t121.2 r96 t121.18 r32 | c4 r32 t120.85 r96 t120.83 r24 t120.78 r96 t120.76 r16 t120.71 r96 t120.69 r24 t120.64 r96 t120.62 r32 | v6 < b4 r32 t120.28 r96 t120.27 r24 t120.21 r96 t120.19 r16 t120.14 r96 t120.12 r24 t120.07 r96 t120.05 r32 | v4 a4 r32 t119.72 r96 t119.7 r24 t119.65 r96 t119.63 r16 t119.58 r96 t119.56 r24 t119.51 r96 t119.49 r32
-B  g+4 r32 t119.15 r96 t119.14 r24 t119.08 r96 t119.06 r16 t119.01 r96 t118.99 r24 t118.94 r96 t118.92 r32 | a4 r32 t118.59 r96 t118.57 r24 t118.52 r96 t118.5 r16 t118.45 r96 t118.43 r24 t118.38 r96 t118.36 r32 | v1 g+4 r32 t118.02 r96 t118.01 r24 t117.95 r96 t117.93 r16 t117.88 r96 t117.86 r24 t117.81 r96 t117.79 r32 | a4 r32 t117.46 r96 t117.44 r24 t117.39 r96 t117.37 r16 t117.32 r96 t117.3 r24 t117.25 r96 t117.23 r32
-B  b4 r32 t116.89 r96 t116.88 r24 t116.82 r96 t116.8 r16 t116.75 r96 t116.73 r24 t116.68 r96 t116.66 r32 | > c4 r32 t116.33 r96 t116.31 r24 t116.26 r96 t116.24 r16 t116.19 r96 t116.17 r24 t116.12 r96 t116.1 r32 | c+4 r32 t115.76 r96 t115.75 r24 t115.69 r96 t115.68 r16 t115.62 r96 t115.6 r24 t115.55 r96 t115.53 r32 | r32 t115.48 r96 t115.46 r24 t115.41 r96 t115.39 r16 t115.34 r96 t115.32 r24 t115.27 r96 t115.25 r16 t115.2 r96 t115.18 r24 t115.13 r96 t115.11 r16 t115.06 r96 t115.04 r24 t114.99 r96 t114.97 r32
-B  r32 t114.92 r96 t114.9 r24 t114.85 r96 t114.83 r16 t114.77 r96 t114.76 r24 t114.7 r96 t114.69 r16 t114.63 r96 t114.62 r24 t114.56 r96 t114.55 r16 t114.49 r96 t114.47 r24 t114.42 r96 t114.4 r32 | r32 t114.35 r96 t114.33 r24 t114.28 r96 t114.26 r16 t114.21 r96 t114.19 r24 t114.14 r96 t114.12 r16 t114.07 r96 t114.05 r24 t114 r96 t113.98 r16 t113.93 r96 t113.91 r24 t113.86 r96 t113.84 r32 | d r4. | r2
+B  @45 v5 > c+4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | c4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | v6 < b4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | v4 a4 r32 r96 r24 r96 r16 r96 r24 r96 r32
+B  g+4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | a4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | v1 g+4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | a4 r32 r96 t115.5 r24 r96 r16 r96 r24 r96 r32
+B  b4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | > c4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | c+4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | r32 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r32
+B  r32 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r32 | r32 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r32 | d r4. | r2
 B  r2 | r2 | r2 | r2
 B  r2 | r2 | r2 | r2
 B  r2 | r2 | r2 | r2
@@ -211,10 +211,10 @@ B  v12 b > e4. | v10 g4 v8 e v10 c | < b v11 e4. | v8 e4 r < b
 B  v10 > e4 r v8 < b | v10 > e4 r v8 e | r2 | v10 < a4 r4
 B  r4. v8 a | v10 > d4 r4 | r4. v8 d | v10 < g4 r4
 B  r4. v8 g | v11 > c+2 | r2 | v10 c+2
-B  r2 | @45 v5 > c+4 r32 t121.41 r96 t121.39 r24 t121.34 r96 t121.32 r16 t121.27 r96 t121.25 r24 t121.2 r96 t121.18 r32 | c4 r32 t120.85 r96 t120.83 r24 t120.78 r96 t120.76 r16 t120.71 r96 t120.69 r24 t120.64 r96 t120.62 r32 | v6 < b4 r32 t120.28 r96 t120.27 r24 t120.21 r96 t120.19 r16 t120.14 r96 t120.12 r24 t120.07 r96 t120.05 r32
-B  v4 a4 r32 t119.72 r96 t119.7 r24 t119.65 r96 t119.63 r16 t119.58 r96 t119.56 r24 t119.51 r96 t119.49 r32 | g+4 r32 t119.15 r96 t119.14 r24 t119.08 r96 t119.06 r16 t119.01 r96 t118.99 r24 t118.94 r96 t118.92 r32 | a4 r32 t118.59 r96 t118.57 r24 t118.52 r96 t118.5 r16 t118.45 r96 t118.43 r24 t118.38 r96 t118.36 r32 | v1 g+4 r32 t118.02 r96 t118.01 r24 t117.95 r96 t117.93 r16 t117.88 r96 t117.86 r24 t117.81 r96 t117.79 r32
-B  a4 r32 t117.46 r96 t117.44 r24 t117.39 r96 t117.37 r16 t117.32 r96 t117.3 r24 t117.25 r96 t117.23 r32 | b4 r32 t116.89 r96 t116.88 r24 t116.82 r96 t116.8 r16 t116.75 r96 t116.73 r24 t116.68 r96 t116.66 r32 | > c4 r32 t116.33 r96 t116.31 r24 t116.26 r96 t116.24 r16 t116.19 r96 t116.17 r24 t116.12 r96 t116.1 r32 | c+4 r32 t115.76 r96 t115.75 r24 t115.69 r96 t115.68 r16 t115.62 r96 t115.6 r24 t115.55 r96 t115.53 r32
-B  r32 t115.48 r96 t115.46 r24 t115.41 r96 t115.39 r16 t115.34 r96 t115.32 r24 t115.27 r96 t115.25 r16 t115.2 r96 t115.18 r24 t115.13 r96 t115.11 r16 t115.06 r96 t115.04 r24 t114.99 r96 t114.97 r32 | r32 t114.92 r96 t114.9 r24 t114.85 r96 t114.83 r16 t114.77 r96 t114.76 r24 t114.7 r96 t114.69 r16 t114.63 r96 t114.62 r24 t114.56 r96 t114.55 r16 t114.49 r96 t114.47 r24 t114.42 r96 t114.4 r32 | r32 t114.35 r96 t114.33 r24 t114.28 r96 t114.26 r16 t114.21 r96 t114.19 r24 t114.14 r96 t114.12 r16 t114.07 r96 t114.05 r24 t114 r96 t113.98 r16 t113.93 r96 t113.91 r24 t113.86 r96 t113.84 r32 | d r4.
+B  r2 | @45 v5 > c+4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | c4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | v6 < b4 r32 r96 r24 r96 r16 r96 r24 r96 r32
+B  v4 a4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | g+4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | a4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | v1 g+4 r32 r96 r24 r96 r16 r96 r24 r96 r32
+B  a4 r32 r96 t115.5 r24 r96 r16 r96 r24 r96 r32 | b4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | > c4 r32 r96 r24 r96 r16 r96 r24 r96 r32 | c+4 r32 r96 r24 r96 r16 r96 r24 r96 r32
+B  r32 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r32 | r32 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r32 | r32 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r16 r96 r24 r96 r32 | d r4.
 B  r2 | r2 | r2 | r2
 B  r2 | r2 | r2 | r2
 B  r2 | r2 | r2 | r2
@@ -324,10 +324,10 @@ C  @73 v10 p30 o6 e2& | e2 | r2 | r2
 C  r2 | r2 | r2 | r2
 C  r2 | r2 | r2 | r2
 C  r2 | r2 | r2 | r2
-C  r t121.69 r96 t121.68 r24 t121.62 r96 t121.61 r16 t121.55 r96 t121.54 r24 t121.48 r96 t121.47 r4&32 | r t121.13 r96 t121.11 r24 t121.06 r96 t121.04 r16 t120.99 r96 t120.97 r24 t120.92 r96 t120.9 r4&32 | r t120.57 r96 t120.55 r24 t120.49 r96 t120.48 r16 t120.42 r96 t120.41 r24 t120.35 r96 t120.34 r4&32 | r t120 r96 t119.98 r24 t119.93 r96 t119.91 r16 t119.86 r96 t119.84 r24 t119.79 r96 t119.77 r4&32
-C  r t119.44 r96 t119.42 r24 t119.36 r96 t119.35 r16 t119.29 r96 t119.28 r24 t119.22 r96 t119.21 r4&32 | r t118.87 r96 t118.85 r24 t118.8 r96 t118.78 r16 t118.73 r96 t118.71 r24 t118.66 r96 t118.64 r4&32 | r t118.31 r96 t118.29 r24 t118.23 r96 t118.22 r16 t118.16 r96 t118.15 r24 t118.09 r96 t118.08 r4&32 | r t117.74 r96 t117.72 r24 t117.67 r96 t117.65 r16 t117.6 r96 t117.58 r24 t117.53 r96 t117.51 r4&32
-C  r t117.18 r96 t117.16 r24 t117.11 r96 t117.09 r16 t117.03 r96 t117.02 r24 t116.96 r96 t116.95 r4&32 | r t116.61 r96 t116.59 r24 t116.54 r96 t116.52 r16 t116.47 r96 t116.45 r24 t116.4 r96 t116.38 r4&32 | r t116.05 r96 t116.03 r24 t115.98 r96 t115.96 r16 t115.9 r96 t115.89 r24 t115.83 r96 t115.82 r4&32 | r2
-C  r2 | r2 | r t113.79 r96 t113.77 r48 t113.73 r48 t113.72 r96 t113.7 r4.&32 | r2
+C  r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32
+C  r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32
+C  r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r2
+C  r2 | r2 | r r96 r48 r48 r96 r4.&32 | r2
 C  r2 | r2 | r2 | r2
 C  r2 | r2 | r2 | r2
 C  r2 | r2 | r2 | r2
@@ -363,10 +363,10 @@ C  r24 e r16. e24 e12 e24 e12 e12 | @73 v10 p30 o6 e2& | e2 | r2
 C  r2 | r2 | r2 | r2
 C  r2 | r2 | r2 | r2
 C  r2 | r2 | r2 | r2
-C  r2 | r t121.69 r96 t121.68 r24 t121.62 r96 t121.61 r16 t121.55 r96 t121.54 r24 t121.48 r96 t121.47 r4&32 | r t121.13 r96 t121.11 r24 t121.06 r96 t121.04 r16 t120.99 r96 t120.97 r24 t120.92 r96 t120.9 r4&32 | r t120.57 r96 t120.55 r24 t120.49 r96 t120.48 r16 t120.42 r96 t120.41 r24 t120.35 r96 t120.34 r4&32
-C  r t120 r96 t119.98 r24 t119.93 r96 t119.91 r16 t119.86 r96 t119.84 r24 t119.79 r96 t119.77 r4&32 | r t119.44 r96 t119.42 r24 t119.36 r96 t119.35 r16 t119.29 r96 t119.28 r24 t119.22 r96 t119.21 r4&32 | r t118.87 r96 t118.85 r24 t118.8 r96 t118.78 r16 t118.73 r96 t118.71 r24 t118.66 r96 t118.64 r4&32 | r t118.31 r96 t118.29 r24 t118.23 r96 t118.22 r16 t118.16 r96 t118.15 r24 t118.09 r96 t118.08 r4&32
-C  r t117.74 r96 t117.72 r24 t117.67 r96 t117.65 r16 t117.6 r96 t117.58 r24 t117.53 r96 t117.51 r4&32 | r t117.18 r96 t117.16 r24 t117.11 r96 t117.09 r16 t117.03 r96 t117.02 r24 t116.96 r96 t116.95 r4&32 | r t116.61 r96 t116.59 r24 t116.54 r96 t116.52 r16 t116.47 r96 t116.45 r24 t116.4 r96 t116.38 r4&32 | r t116.05 r96 t116.03 r24 t115.98 r96 t115.96 r16 t115.9 r96 t115.89 r24 t115.83 r96 t115.82 r4&32
-C  r2 | r2 | r2 | r t113.79 r96 t113.77 r48 t113.73 r48 t113.72 r96 t113.7 r4.&32
+C  r2 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32
+C  r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32
+C  r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32 | r r96 r24 r96 r16 r96 r24 r96 r4&32
+C  r2 | r2 | r2 | r r96 r48 r48 r96 r4.&32
 C  r2 | r2 | r2 | r2
 C  r2 | r2 | r2 | r2
 C  r2 | r2 | r2 | r2
