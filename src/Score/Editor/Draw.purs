@@ -218,15 +218,14 @@ drawTopBand c s v { bar, t0, t1, end } = do
       D.setFill c (if toN b * bar < end then colBarNum else colBarNumPast)
       D.fillText c (show (b + 1)) (xOf v (toN b * bar) + 4.0) (header / 2.0 + 1.0)
     D.setFill c colCursor
-    D.setFont c (monoFont "bold 13px") -- 速さは小節番号より小さく
+    D.setFont c (monoFont "bold 11px") -- 小数まで書いても 1 小節に収まりやすいように、小節番号より小さく
     for_ s.tempos \tp -> unless (tp.tick < t0 - 200.0 || tp.tick > t1) do
       -- 変わる位置に書く。小節番号に重ならないように、小節の頭の近くなら番号の右へ、
       -- 小節の終わりの近くなら次の小節線の手前へ寄せる。
-      -- 幅を取らないように、小数は四捨五入する (正確な値は「テンポ変更…」と MML で分かる)
       let
-        text = "♩=" <> fmtNum (N.round tp.bpm)
+        text = "♩=" <> fmtNum tp.bpm
         b = Int.floor (tp.tick / bar)
-        numberEnd = xOf v (toN b * bar) + 4.0 + barDigitWidth * toN (SCU.length (show (b + 1))) + 6.0
+        numberEnd = xOf v (toN b * bar) + 4.0 + barDigitWidth * toN (SCU.length (show (b + 1))) + 4.0
       width <- D.measureText c text
       D.fillText c text (max numberEnd (min (xOf v tp.tick + 2.0) (xOf v (toN (b + 1) * bar) - width))) (header / 2.0 + 1.0)
 
