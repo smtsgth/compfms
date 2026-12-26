@@ -11,6 +11,7 @@ import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe, isJust, isNothing, maybe)
 import Data.Number as N
 import Data.Set as Set
+import Data.String.CodeUnits as SCU
 import Data.String.Regex (replace) as Re
 import Data.String.Regex.Flags (noFlags) as Re
 import Data.String.Regex.Unsafe (unsafeRegex) as Re
@@ -196,6 +197,10 @@ drawRubber c rb = do
   D.fillRect c x y w h
   D.strokeRect c (x + 0.5) (y + 0.5) w h
 
+-- | 小節番号の 1 桁の幅 (px)。drawTopBand の番号の文字の大きさに合わせる
+barDigitWidth :: Number
+barDigitWidth = 9.0
+
 -- | 上の帯: 小節番号・テンポ
 drawTopBand :: D.Ctx -> Score -> View -> { bar :: Number, t0 :: Number, t1 :: Number, end :: Number } -> Effect Unit
 drawTopBand c s v { bar, t0, t1, end } = do
@@ -213,9 +218,17 @@ drawTopBand c s v { bar, t0, t1, end } = do
       D.setFill c (if toN b * bar < end then colBarNum else colBarNumPast)
       D.fillText c (show (b + 1)) (xOf v (toN b * bar) + 4.0) (header / 2.0 + 1.0)
     D.setFill c colCursor
-    D.setFont c (monoFont "bold 20px") -- 速さは少し大きく
+    D.setFont c (monoFont "bold 13px") -- 速さは小節番号より小さく
     for_ s.tempos \tp -> unless (tp.tick < t0 - 200.0 || tp.tick > t1) do
-      D.fillText c ("♩=" <> fmtNum tp.bpm) (xOf v tp.tick + 40.0) (header / 2.0 + 1.0)
+      -- 変わる位置に書く。小節番号に重ならないように、小節の頭の近くなら番号の右へ、
+      -- 小節の終わりの近くなら次の小節線の手前へ寄せる。
+      -- 幅を取らないように、小数は四捨五入する (正確な値は「テンポ変更…」と MML で分かる)
+      let
+        text = "♩=" <> fmtNum (N.round tp.bpm)
+        b = Int.floor (tp.tick / bar)
+        numberEnd = xOf v (toN b * bar) + 4.0 + barDigitWidth * toN (SCU.length (show (b + 1))) + 6.0
+      width <- D.measureText c text
+      D.fillText c text (max numberEnd (min (xOf v tp.tick + 2.0) (xOf v (toN (b + 1) * bar) - width))) (header / 2.0 + 1.0)
 
 -- | 行の左端 (パート名・音部記号・調号・拍子) を描く
 drawGutter :: D.Ctx -> St -> View -> Int -> Effect Unit
