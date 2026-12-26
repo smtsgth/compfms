@@ -507,6 +507,9 @@ input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px soli
 .score-body.parts-open { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; align-items: start; }
 .score-body.parts-open .parts-col { position: static; width: auto; max-height: none; overflow: visible; box-shadow: none; }
 @media (max-width: 1000px) { .score-body.parts-open { grid-template-columns: 1fr; } }
+/* 右の小地図 (縦のミニマップ) を隠したとき (index.html の scVMapOn)。楽譜と下のミニマップを幅いっぱいにする */
+.score-main.no-vmap { grid-template-columns: minmax(0, 1fr); }
+.score-main.no-vmap .vmap, .score-main.no-vmap .score-map-corner { display: none; }
 .kico{vertical-align:-2px;margin-right:2px}
 
 /* 楽譜の記号ボタン: 下に割り当てキーのアイコン */

@@ -191,6 +191,7 @@
         <label class="inline">小節数 <input type="number" id="scBars" min="1" max="999" value="8" class="num"></label>
         <label class="inline">拡大 <input type="range" id="scZoom" min="0.3" max="3" step="0.05" value="1"></label>
         <label class="check"><input type="checkbox" id="scFollow" checked> 再生位置を追う</label>
+        <label class="check" title="楽譜の右のパート一覧 (ミニマップ) を出す / 隠す"><input type="checkbox" id="scVMapOn" checked> 右の小地図</label>
         <span id="scStatus" class="hint mono"></span>
       </div>
       <div class="score-body">
@@ -246,7 +247,7 @@
             <tr><th>ドラッグ</th><td>選択モード: 範囲選択。Shift+クリックで選択に追加</td></tr>
             <tr><th>C D E F G A B</th><td>カーソル位置に音符を入力 (直前の音に近いオクターブ、調号どおりの高さ)。Shift で半音上げる。リズムパートでは B S H O C Y T M L P W K F G U N X Q でドラム (Shift を押しながらで直前の打撃に重ねる)</td></tr>
             <tr><th>H / 和音</th><td>和音入力の切り替え。オンのときはクリックした位置の音に重ね、キー入力では直前の和音の一番上の音の上に重ねる (Alt を押しながらでも同じ)</td></tr>
-            <tr><th>ミニマップ</th><td>右はパートの一覧、下は曲全体。枠が今見えている範囲で、クリック・ドラッグでそこへ移動</td></tr>
+            <tr><th>ミニマップ</th><td>右はパートの一覧、下は曲全体。枠が今見えている範囲で、クリック・ドラッグでそこへ移動。右は「右の小地図」のチェックを外すと隠れ、楽譜が広くなる</td></tr>
             <tr><th>タッチ操作</th><td>タップで入力・選択、1 本指でスクロール、選択した音符をなぞって移動、2 本指で拡大縮小</td></tr>
             <tr><th>1〜6 . /</th><td>音符の長さ (全〜32 分)、付点、3 連符。音符を選択中なら選択した音符の長さを変える</td></tr>
             <tr><th>R</th><td>休符 (カーソル位置の音を消して進む)</td></tr>
@@ -417,7 +418,7 @@
 
   <!-- PureScript (src/) から作った本体。作り直すには npm run build -->
   <script src="dist/app.js"></script>
-  <!-- 小さな補助の script その 1: 曲の出典ダイアログの開閉と、パートの一覧の折りたたみ (状態は localStorage の fmPartsOpen に覚える) -->
+  <!-- 小さな補助の script その 1: 曲の出典ダイアログの開閉と、パートの一覧の折りたたみ、右の小地図の表示 (状態は localStorage の fmPartsOpen と fmVMap に覚える) -->
   <script>
     (function () {
       var d = document.getElementById("creditsDlg");
@@ -437,6 +438,17 @@
       }
       try { fold(localStorage.getItem("fmPartsOpen") !== "1"); } catch (e) {}
       tg.addEventListener("click", function () { fold(!col.classList.contains("collapsed")); });
+      // 楽譜の右の小地図 (縦のミニマップ) の表示。隠すと楽譜がその分広くなる (楽譜は大きさの変化に合わせて自動で描き直される)
+      var vm = document.getElementById("scVMapOn");
+      function showMap(on) {
+        vm.checked = on;
+        document.querySelector(".score-main").classList.toggle("no-vmap", !on);
+      }
+      try { showMap(localStorage.getItem("fmVMap") !== "0"); } catch (e) {}
+      vm.addEventListener("change", function () {
+        showMap(vm.checked);
+        try { localStorage.setItem("fmVMap", vm.checked ? "1" : "0"); } catch (e) {}
+      });
     })();
   </script>
 <script>
