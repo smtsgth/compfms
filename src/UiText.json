@@ -6,7 +6,10 @@
     "confirmDiscardForFile": "編集中の曲を破棄してファイルを読み込みます。よろしいですか?",
     "midiReadFailed": "MIDI ファイルを読み込めませんでした: {error}",
     "midiConvertedTitle": "{title} (MIDI ファイルから変換)",
-    "midiWarning": "MIDI 読み込み: {message}"
+    "midiWarning": "MIDI 読み込み: {message}",
+    "musicXmlReadFailed": "MusicXML ファイルを読み込めませんでした: {error}",
+    "musicXmlConvertedTitle": "{title} (MusicXML ファイルから変換)",
+    "musicXmlWarning": "MusicXML 読み込み: {message}"
   },
 
   "soundFont": {
@@ -196,6 +199,12 @@
     "drumsDropped": "対応するドラムのない打楽器 {count} 音を省きました",
     "leadingBarsTrimmed": "先頭の音のない {count} 小節を詰めました",
     "noNotes": "音符がありません"
+  },
+
+  "musicXml": {
+    "broken": "ファイルが壊れているか、MusicXML ではありません",
+    "notMusicXml": "MusicXML の楽譜 (score-partwise / score-timewise) ではありません",
+    "graceDropped": "装飾音 {count} 音を省きました"
   },
 
   "mml": {

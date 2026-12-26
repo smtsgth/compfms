@@ -27,6 +27,7 @@ import Data.String.Regex.Unsafe (unsafeRegex) as Re
 import Effect (Effect, foreachE)
 import Effect.Ref as Ref
 import Midi as Midi
+import MusicXml as MX
 import Mml as Mml
 import Presets (Patch, drumFirst, extFirst, maxNote, presetBank)
 import Score.Model as SM
@@ -234,8 +235,8 @@ setupSongSelect env lib songSel mml = do
     Ref.write editingValue env.lastSel
     markEdited env
 
--- | MML / MIDI ファイルの保存と読み込み。MML は改行を CRLF にそろえて保存し、
--- | MIDI に書き出すときに MML のエラーがあれば画面に出す
+-- | MML / MIDI / MusicXML ファイルの保存と読み込み。MML は改行を CRLF にそろえて保存し、
+-- | MIDI と MusicXML に書き出すときに MML のエラーがあれば画面に出す
 setupSongFiles :: Env -> D.Element -> D.Element -> Effect Unit
 setupSongFiles env songSel mml = do
   -- 保存するファイルの名前 (曲を選んでいればその曲名、そうでなければ song)
@@ -256,6 +257,13 @@ setupSongFiles env songSel mml = do
     let r = Midi.fromMML text (gmOf bank)
     showErrors r.errors
     D.downloadBytes (b <> ".mid") r.bytes "audio/midi"
+  D.on' "#btnSaveXml" "click" do
+    b <- baseName
+    text <- D.getValue mml
+    bank <- Ref.read env.bank
+    let r = MX.fromMML text { title: b, gmOf: gmOf bank, patchName: \i -> maybe "" _.name (A.index bank i) }
+    showErrors r.errors
+    D.downloadText (b <> ".musicxml") r.text "application/vnd.recordare.musicxml+xml"
   fileMml <- D.qs "#fileMml"
   D.on fileMml "change" \e -> do
     let files = D.evFiles e
@@ -265,15 +273,25 @@ setupSongFiles env songSel mml = do
       ok <- if dirty then D.confirm Txt.app.confirmDiscardForFile else pure true
       when ok $ D.readFileBytes f (openFile env (D.fileName f))
 
--- | 読み込んだファイルを MML 欄に入れる。MIDI は楽譜モデルを経て MML に変換する。
--- | 拡張子か先頭の 4 バイト (MThd・RIFF) で MIDI と判定し、それ以外は UTF-8 の MML とみなす。
+-- | 読み込んだファイルを MML 欄に入れる。MIDI と MusicXML は楽譜モデルを経て MML に変換する。
+-- | 拡張子か先頭の内容 (MIDI は MThd・RIFF) で種類を判定し、どちらでもなければ UTF-8 の MML とみなす。
 -- | 読み込んだ曲は「編集中の曲」の扱いにする
 openFile :: Env -> String -> Array Int -> Effect Unit
 openFile env name bytes =
-  if isMidi then case Midi.toScore bytes { maxParts: Mml.maxTracks, keepLeadingRest: false } of
+  if isXml then MX.readTree bytes case _ of
+    Nothing -> xmlFailed Txt.musicXml.broken
+    Just tree -> case MX.toScore tree { maxParts: Mml.maxTracks } of
+      Left err -> xmlFailed err
+      Right { score, title, warnings } -> do
+        -- 曲名は MML のコメント行に入れるので、改行を含めない
+        let song = Re.replace (Re.unsafeRegex "\\s+" Re.global) " " (fromMaybe fileTitle title)
+        setSongText env (SM.exportMML score (Txt.app.musicXmlConvertedTitle { title: song }))
+        unless (A.null warnings) $ showErrors (map (\message -> Txt.app.musicXmlWarning { message }) warnings)
+        edited
+  else if isMidi then case Midi.toScore bytes { maxParts: Mml.maxTracks, keepLeadingRest: false } of
     Left err -> showErrors [ Txt.app.midiReadFailed { error: err } ]
     Right { score, warnings } -> do
-      let title = Re.replace (Re.unsafeRegex "\\.[^.]+$" Re.noFlags) "" name
+      let title = fileTitle
       setSongText env (SM.exportMML score (Txt.app.midiConvertedTitle { title }))
       unless (A.null warnings) $ showErrors (map (\message -> Txt.app.midiWarning { message }) warnings)
       edited
@@ -281,6 +299,9 @@ openFile env name bytes =
     setSongText env (D.decodeUtf8 bytes)
     edited
   where
+  fileTitle = Re.replace (Re.unsafeRegex "\\.[^.]+$" Re.noFlags) "" name
+  xmlFailed error = showErrors [ Txt.app.musicXmlReadFailed { error } ]
+  isXml = Re.test (Re.unsafeRegex "\\.(musicxml|xml|mxl)$" Re.ignoreCase) name || MX.looksLikeXml bytes
   sig = fromCharCodes (A.take 4 bytes)
   isMidi = Re.test (Re.unsafeRegex "\\.(mid|midi|rmi|smf)$" Re.ignoreCase) name || sig == "MThd" || sig == "RIFF"
   edited = do

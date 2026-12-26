@@ -21,6 +21,14 @@ module Midi
   , fromMML
   , drumToGM
   , gmToDrum
+  -- MusicXML の読み書き (src/MusicXml.purs) と共有する部品
+  , limitLanes
+  , maxMidiChord
+  , mostCommon
+  , partNames
+  , shiftTempos
+  , velOf
+  , volOf
   ) where
 
 import Prelude
@@ -607,7 +615,7 @@ splitVoices notes = foldl add { rhythm: Nothing, droppedDrums: 0, lanes: [] } or
       { tick: s, len: min (e - s) tpq, drum: Mml.drumIndex k, vol: n.vol }
 
 -- | パートが多すぎるときは、音の少ないレーンから落とす (残すレーンは元の順)。dropped は落とした音の数
-limitLanes :: Int -> Array (Array QNote) -> { lanes :: Array (Array QNote), dropped :: Int }
+limitLanes :: forall a. Int -> Array (Array a) -> { lanes :: Array (Array a), dropped :: Int }
 limitLanes maxParts lanes =
   if A.length lanes <= maxParts then { lanes, dropped: 0 }
   else

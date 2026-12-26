@@ -56,11 +56,12 @@
           <label class="check"><input type="checkbox" id="chkLoop" checked> ループ</label>
           <label class="inline" title="演奏で同時に鳴らすメロディの音数の上限。重いときは小さくします。超えると、一番古く鳴り始めた音から消えます (WAV 書き出しには影響しません)">同時発音数 <select id="polyLimit"><option value="224">制限なし</option><option value="128">128</option><option value="96">96</option><option value="64">64</option><option value="48">48</option><option value="32">32</option><option value="16">16</option></select></label>
           <span id="position" class="mono pos">0:00.0 / 0:00.0</span>
-          <!-- ファイルの入出力: MML・MIDI を開く、MML・MIDI・WAV に保存する -->
+          <!-- ファイルの入出力: MML・MIDI・MusicXML を開く、MML・MIDI・MusicXML・WAV に保存する -->
           <span class="files">
-            <label class="filebtn" title="MML ファイルまたは MIDI ファイル (.mid) を開く">開く (MML / MIDI)<input type="file" id="fileMml" accept=".mml,.txt,.mid,.midi,.rmi,text/plain,audio/midi,audio/x-midi" hidden></label>
+            <label class="filebtn" title="MML ファイル、MIDI ファイル (.mid)、MusicXML ファイル (.musicxml / .xml / .mxl) を開く">開く (MML / MIDI / MusicXML)<input type="file" id="fileMml" accept=".mml,.txt,.mid,.midi,.rmi,.musicxml,.xml,.mxl,text/plain,audio/midi,audio/x-midi" hidden></label>
             <button id="btnSaveMml" title="MML をファイルに保存">MML 保存</button>
             <button id="btnSaveMidi" title="スタンダード MIDI ファイル (.mid) に書き出す">MIDI 保存</button>
+            <button id="btnSaveXml" title="MusicXML ファイル (.musicxml) に書き出す。MuseScore・Finale・Sibelius などの楽譜ソフトで開けます">MusicXML 保存</button>
             <button id="btnWav">WAV 書き出し</button>
           </span>
         </div>
@@ -241,7 +242,7 @@
       <details class="help">
         <summary>楽譜の使い方</summary>
         <div class="help-body">
-          <p>サンプル曲や MML 欄の曲、読み込んだ MIDI ファイルがそのまま楽譜になり、楽譜を編集すると MML 欄が書き換わります (繰り返し記号などは展開された形になります)。編集中の曲はブラウザに自動保存され、「MML 保存」「MIDI 保存」でファイルにも保存できます。各パートは同じ時刻に始まる音を和音として重ねられます (和音の音は長さがそろいます)。違うリズムを重ねたいときはパートを分けてください (メロディ 32 パート + リズム 1 パート)。調号は表示と入力に使われ、音の高さは変わりません。</p>
+          <p>サンプル曲や MML 欄の曲、読み込んだ MIDI・MusicXML ファイルがそのまま楽譜になり、楽譜を編集すると MML 欄が書き換わります (繰り返し記号などは展開された形になります)。編集中の曲はブラウザに自動保存され、「MML 保存」「MIDI 保存」でファイルにも保存できます。各パートは同じ時刻に始まる音を和音として重ねられます (和音の音は長さがそろいます)。違うリズムを重ねたいときはパートを分けてください (メロディ 32 パート + リズム 1 パート)。調号は表示と入力に使われ、音の高さは変わりません。</p>
           <table>
             <tr><th>クリック</th><td>入力モード: 音符を置く (置いてそのまま上下にドラッグで音程調整)。音符をドラッグで移動、右クリックで削除</td></tr>
             <tr><th>ドラッグ</th><td>選択モード: 範囲選択。Shift+クリックで選択に追加</td></tr>
