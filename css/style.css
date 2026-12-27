@@ -90,6 +90,13 @@
   --roll-bg: #151a22;
   --roll-octave: #232a35;             /* オクターブの区切り (C の左) */
 }
+/*
+ * 【このファイルの並び】
+ * ここから下は、画面の部品ごとの指定。1 つの部品の指定は 1 か所にまとめ、後ろで上書きしない。
+ * 画面の幅で変わる指定だけは、最後の「画面の幅ごとの調整」に集める (後に書いたほうが優先されるので、最後に置く)。
+ */
+
+/* ================================================================== 全体 */
 
 /* 幅・高さに枠線と余白を含める (計算しやすくするため) */
 * { box-sizing: border-box; }
@@ -100,6 +107,8 @@ body {
   color: var(--text);
   font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
 }
+/* hidden 属性は、他の display 指定より優先して必ず隠す (そのため、部品ごとに [hidden] の指定を書かなくてよい) */
+[hidden] { display: none !important; }
 
 /* 等幅フォント (MML・数値の表示) */
 .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, "BIZ UDGothic", monospace; }
@@ -121,7 +130,6 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.primary:hover:not(:disabled) { background: #0f766e; border-color: #0f766e; }
 button.primary.active { background: #115e59; color: #fff; }
 select, input[type="text"] { background: #fff; }
-.panel { box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); }
 input[type="text"] { cursor: text; width: 11em; }
 input[type="range"] { accent-color: var(--accent); }
 
@@ -144,10 +152,9 @@ input[type="range"] { accent-color: var(--accent); }
 
 /* 4 つのパネルを縦に並べる (1 列の grid)。幅の上限をつけて、広い画面で間延びしないようにする */
 main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 1400px; margin: 0 auto; }
-.panel { min-width: 0; }
 
 /* パネル (白い角丸の箱)。panel-head は見出しとツールバーの並び (幅が足りなければ折り返す) */
-.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.panel { min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); }
 .panel-head { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 12px; }
 .panel-head h2 { margin: 0; font-size: 15px; color: var(--accent); }
 .transport, .patch-tools, .kbd-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -162,10 +169,34 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .togglebtn:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pos { color: var(--dim); min-width: 12em; }
 .hint { color: var(--dim); font-size: 12px; }
+/* 1 つにつながったボタン群。.on は選ばれている状態 */
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; min-width: 34px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on, button.toggle.on { background: var(--accent); border-color: var(--accent); color: #fff; position: relative; }
+/* 数値の入力欄 */
+input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font: inherit; }
+/* 割り当てキーの絵 (楽譜の記号ボタンの下と、鍵盤の上) */
+kbd.kc { font: 600 10px/1 ui-monospace, Consolas, monospace; color: var(--dim); background: #fff; border: 1px solid #c3cad3; border-bottom-width: 2px; border-radius: 4px; padding: 1px 4px; min-width: 14px; text-align: center; }
+button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
+/* 楽器のアイコン */
+.patch-icon { display: inline-flex; align-items: center; color: var(--accent); }
+
+/* ================================================================== 再生 */
 
 /* 同時発音数のスライダーと、その右の値 */
 #polyLimit { width: 120px; }
 #polyLimitV { min-width: 4.5em; } /* 「制限なし」と数字で幅が変わらないように */
+.files { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.files .inline { white-space: nowrap; }
+/* 保存のボタン: 「保存」の見出しと形式のボタンを、1 つの枠につなげる。狭い画面では枠の中で折り返す
+   (線は枠の地の色を 1px の隙間から見せて引くので、折り返しても途切れない) */
+.savegroup { display: inline-flex; flex-wrap: wrap; gap: 1px; max-width: 100%; border: 1px solid var(--border); border-radius: 6px; background: var(--border); overflow: hidden; }
+.savegroup > * { flex: 1 0 auto; }
+.savelabel { display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; font-size: 13px; color: var(--dim); background: var(--panel); }
+.savegroup button { border: none; border-radius: 0; }
+.savegroup button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* 曲リスト一覧 (.plist は曲リスト 1 つ。.on は順に再生する対象)。見出しを押すと .plsongs が開閉する。
    一番上の見出し (h3) を押すと、一覧の全体が開閉する */
@@ -173,8 +204,6 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .playlists h3 { margin: 0 0 6px; font-size: 13px; color: var(--dim); }
 .playlists h3 .pltoggle { width: 100%; padding: 2px 4px; font: inherit; color: inherit; }
 #playLists { display: grid; gap: 6px; }
-/* display: grid を付けると hidden だけでは隠れないので、隠すときの指定も書く */
-#playLists[hidden] { display: none; }
 #playLists .empty { margin: 0; color: var(--dim); font-size: 13px; }
 .plist { border: 1px solid var(--border); border-radius: 8px; background: var(--field); min-width: 0; }
 .plist.on { border-color: var(--accent); }
@@ -183,14 +212,12 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .pltoggle::before { content: "▸"; display: inline-block; width: 1.2em; color: var(--dim); }
 .pltoggle[aria-expanded="true"]::before { content: "▾"; }
 .pltarget { flex: none; font-size: 11px; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 6px; }
+.plhead .mini { flex: none; padding: 2px 10px; font-size: 13px; }
 .plhead select.mini { width: auto; max-width: 104px; }
-@media (max-width: 700px) { .plhead { flex-wrap: wrap; justify-content: flex-end; } .plhead .pltoggle { flex: 1 1 100%; } } /* リストの名前を 1 行目、ほかを 2 行目に */
 /* 一括出力の進み具合 */
 .listexport { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; }
-.listexport[hidden] { display: none; }
 .listexport span { min-width: 0; overflow-wrap: anywhere; }
 .listexport .mini { flex: none; }
-.plhead .mini { flex: none; padding: 2px 10px; font-size: 13px; }
 .plsongs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); align-content: start; max-height: 260px; overflow-y: auto; border-top: 1px solid var(--border); padding: 4px 6px; }
 .plsong { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; width: 100%; text-align: left; border-color: transparent; background: none; padding: 3px 8px; font-size: 13px; overflow-wrap: anywhere; }
 .plsong.cur { background: var(--accent-soft); font-weight: 600; }
@@ -199,8 +226,7 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
    数字は幅のそろった字形にして、縦に並んだときに桁がそろうようにする */
 .len { flex: none; font-size: 12px; font-weight: 400; color: var(--dim); font-variant-numeric: tabular-nums; }
 .by { grid-column: 1 / -1; font-size: 11px; font-weight: 400; color: var(--dim); }
-
-/* 再生 */
+/* MML の欄 (左) と、オシロスコープ・パートの状態 (右) */
 .player-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
 /* MML のテキスト欄 */
 #mml {
@@ -219,12 +245,11 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 #mml:focus { outline: 1px solid var(--accent); }
 .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 #scope { width: 100%; height: 110px; background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
-.tracks { display: flex; flex-direction: column; gap: 4px; }
+.tracks { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
 /* プレイヤーのパート状態の行 (パート名・アイコン・音色・音名・メーターの 5 列) */
 .trow { display: grid; grid-template-columns: 22px 18px 1fr 44px 70px; align-items: center; gap: 8px; font-size: 12px; }
 .ticon { display: flex; align-items: center; color: #4a5568; }
 .ficon { display: block; flex: none; }
-.patch-icon { display: inline-flex; align-items: center; color: var(--accent); }
 .tname { color: var(--chip-text); font-weight: 700; text-align: center; border-radius: 4px; }
 .tpatch { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tmeter { height: 6px; background: #e4e8ee; border-radius: 3px; overflow: hidden; }
@@ -249,10 +274,10 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .help th { text-align: left; padding: 3px 14px 3px 0; color: var(--text); font-family: ui-monospace, Consolas, monospace; font-weight: 600; white-space: nowrap; vertical-align: top; }
 .help td { padding: 3px 0; }
 code { background: #eef1f5; padding: 0 4px; border-radius: 3px; color: var(--text); }
+/* ================================================================== 音色編集 */
 
-/* 音色エディタ */
 .global { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; margin-bottom: 14px; }
-.alg-box { display: flex; flex-direction: column; gap: 6px; }
+.alg-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 /* アルゴリズム図 (SVG)。.wire は線、.out は出力への線、.fb はフィードバックの線、.obox はオペレータの箱 (.car はキャリア、.noise はノイズ波形) */
 .alg-svg { width: 270px; height: 140px; background: var(--field); border: 1px solid var(--border); border-radius: 8px; padding: 4px; }
 .alg-svg .wire { fill: none; stroke: #8a94a3; stroke-width: 1.4; }
@@ -261,6 +286,7 @@ code { background: #eef1f5; padding: 0 4px; border-radius: 3px; color: var(--tex
 .alg-svg .arrow { fill: #8a94a3; }
 .alg-svg .obox { fill: #fdf0dc; stroke: var(--accent2); stroke-width: 1.2; }
 .alg-svg .obox.car { fill: var(--accent-soft); stroke: var(--accent); }
+.alg-svg .obox.noise { stroke-dasharray: 3 2; }
 .alg-svg .olabel { fill: var(--text); font-size: 12px; text-anchor: middle; font-weight: 700; }
 .alg-svg .outlabel { fill: var(--accent); font-size: 10px; font-weight: 700; }
 .alg-svg .fblabel { fill: var(--accent2); font-size: 9px; }
@@ -272,13 +298,14 @@ code { background: #eef1f5; padding: 0 4px; border-radius: 3px; color: var(--tex
 .pval { text-align: right; cursor: text; user-select: none; font-size: 15px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .punit { color: var(--dim); font-size: 11px; }
 .prow input[type="range"] { width: 100%; min-width: 0; }
-.alg-box { min-width: 0; }
 
 /* オペレータ 4 つを横に並べる。.op はオペレータ 1 つの枠 (上の線が、モジュレータはオレンジ・キャリアは緑) */
 .ops { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .op { background: var(--panel2); border: 1px solid var(--border); border-top: 3px solid var(--accent2); border-radius: 8px; padding: 8px 10px; }
 .op.carrier { border-top-color: var(--accent); }
 .op .prow { grid-template-columns: 34px 1fr 40px; }
+.op .prow.wave { grid-template-columns: 34px 1fr; margin-bottom: 4px; }
+.op .prow.wave select { padding: 2px 6px; font-size: 12px; }
 .ophead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .opname { font-weight: 700; }
 .oprole { font-size: 11px; color: var(--accent2); flex: 1; }
@@ -288,50 +315,46 @@ code { background: #eef1f5; padding: 0 4px; border-radius: 3px; color: var(--tex
 canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(--border); border-radius: 4px; margin-bottom: 6px; display: block; }
 .note { color: var(--dim); font-size: 12px; margin: 10px 0 0; }
 
-.alg-svg .obox.noise { stroke-dasharray: 3 2; }
-.op .prow.wave { grid-template-columns: 34px 1fr; margin-bottom: 4px; }
-.op .prow.wave select { padding: 2px 6px; font-size: 12px; }
 #patchSelect { max-width: 240px; }
+/* ================================================================== 楽譜 */
 
-/* ドラムパッド */
-/* ドラムパッド (9 列の格子)。.lit は鳴っているとき */
-.pads { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
-.pad { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 2px; user-select: none; touch-action: none; }
-.pad b { font-size: 15px; color: #d53f8c; }
-.pad span { font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; max-width: 100%; }
-.pad.lit { background: #fde2ef; border-color: #d53f8c; }
-
-/* 鍵盤 */
-.kbd-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-/* 鍵盤。白鍵・黒鍵は position:absolute で、位置と幅は JS が % で指定する。最小幅より狭い画面では、横にスクロールする */
-.keyboard { position: relative; height: 130px; min-width: 640px; user-select: none; touch-action: none; }
-.key { position: absolute; top: 0; cursor: pointer; }
-.key.white { height: 100%; background: #fff; border: 1px solid #b9c0cb; border-radius: 0 0 5px 5px; z-index: 1; }
-.key.white span { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 10px; color: #6b7280; }
-.key.black { height: 60%; background: #2d3340; border: 1px solid #1a1e26; border-radius: 0 0 4px 4px; z-index: 2; }
-.key.lit { background: var(--lit, var(--accent)); }
-.key.white.lit span { color: #fff; }
-
-/* 楽譜エディタ */
-/* 楽譜エディタのツールバー。.seg は 1 つにつながったボタン群、.on は選ばれている状態 */
-.score-tools { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }
+/* ツールバー。記号のボタンは、下に割り当てキーの絵が付く (.hask) */
+.score-tools { display: flex; align-items: stretch; gap: 5px; flex-wrap: wrap; }
 .score-tools2 { margin-bottom: 10px; }
-.score-tools .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
-.seg { display: inline-flex; }
-.seg button { border-radius: 0; margin-left: -1px; min-width: 34px; }
-.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
-.seg button:last-child { border-radius: 0 6px 6px 0; }
+.score-tools .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; align-self: center; }
+.score-tools button { padding: 3px 6px; }
+.score-tools .seg button { display: inline-flex; min-width: 30px; }
+.score-tools button.hask { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-bottom: 3px; }
+.kico { vertical-align: -2px; margin-right: 2px; } /* ボタンの文字と並べる小さなアイコン */
 #scLens button { font-family: "Segoe UI Symbol", "Noto Music", "Apple Symbols", serif; font-size: 25px; line-height: 1; padding: 2px 4px 3px; min-width: 34px; }
-.seg button.on, button.toggle.on { background: var(--accent); border-color: var(--accent); color: #fff; position: relative; }
-input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font: inherit; }
-/* 楽譜エディタの本体 (この指定は、下の「パートの一覧と設定は楽譜の左上に重ねる」で上書きされる) */
-.score-body { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; }
-.parts-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.parts-head { display: flex; align-items: center; gap: 6px; }
-.parts-head .grow { flex: 1; }
+/* 移調の欄 (楽譜のツールバーの下に開く)。ボタンの ▸ ▾ は開閉の状態 */
+#scTranspose::after { content: " ▸"; white-space: pre; }
+#scTranspose[aria-expanded="true"]::after { content: " ▾"; }
+.trpanel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 10px; padding: 10px 12px; background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
+.trpanel p { flex: 1 0 100%; margin: 0; }
+.trrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.trnum { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.trnum input.num { text-align: center; }
+.trmsg { color: var(--danger); }
+.trmsg:empty { display: none; }
+.trmsg.ok { color: var(--accent); }
+/* 本体: パートの一覧と設定 (.parts-col) と、楽譜 (.score-main)。
+   一覧を閉じているとき (.collapsed) は、開くボタンだけを楽譜のすぐ上に置く (小節番号や五線に重ねない)。
+   開いたとき (.parts-open) は楽譜の左側に並べ、楽譜はその分だけ右にずれる */
+.score-body { position: relative; }
+.score-body.parts-open { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; align-items: start; }
+.parts-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.parts-col:not(.collapsed) { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 6px; }
+.parts-col.collapsed { margin-bottom: 6px; }
+.parts-col.collapsed > :not(.parts-head), .parts-col.collapsed .parts-head button:not(#scInspToggle) { display: none; }
+.parts-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+.parts-head b, .parts-head button, .parts-head .hint { white-space: nowrap; }
 .parts-head button { padding: 2px 8px; }
+.parts-head .grow { flex: 1 0 100%; height: 0; } /* ここで行を変える */
+#scInspToggle { padding: 2px 8px; min-height: 0; font-size: 12.5px; font-weight: 700; background: rgba(255, 255, 255, 0.92); }
+#scAddPart, #scAddDrum { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; }
 /* パートの一覧 (.prt は 1 行。.cur が選択中)。.inspector は選んだパートの設定欄、.irow はその 1 行 */
-.parts-list { display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 4px; background: var(--field); }
+.parts-list { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 4px; background: var(--field); }
 .prt { display: grid; grid-template-columns: 30px 20px 1fr auto; gap: 6px; align-items: center; padding: 2px 4px; border-radius: 5px; cursor: pointer; font-size: 12px; }
 .prt:hover { background: var(--panel2); }
 .prt.cur { background: var(--accent-soft); outline: 1px solid var(--accent); }
@@ -345,11 +368,24 @@ input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px soli
 .irow input[type="range"] { width: 100%; min-width: 0; }
 .irow span { color: var(--text); text-align: right; }
 .irow.btns { display: flex; gap: 6px; }
-.irow.btns button { padding: 3px 8px; font-size: 12px; }
+.irow.btns button { padding: 3px 8px; font-size: 12px; }/* 音色の行 (アイコン付き) と、音部記号の行 (ボタンの組) */
+.irow.patchrow { grid-template-columns: 68px 26px 1fr; }
+.irow.patchrow select { grid-column: 3; }
+.irow.patchrow .patch-icon { justify-content: center; }
+.irow.clefrow { grid-template-columns: 58px 1fr; }
+.irow.clefrow .seg { text-align: left; }
+.irow.clefrow .seg button { text-align: center; padding: 3px 8px; font-size: 12px; }
+.irow.clefrow .seg button[data-clef="treble"], .irow.clefrow .seg button[data-clef="bass"] { font-size: 20px; line-height: 1.1; padding: 1px 12px; }
 /* 楽譜 + 右の縦ミニマップ + 下の横ミニマップの格子 */
 .score-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 64px; grid-template-rows: auto 56px; gap: 6px; }
+/* 右の小地図 (縦のミニマップ) を隠したとき (index.html の scVMapOn)。楽譜と下のミニマップを幅いっぱいにする */
+.score-main.no-vmap { grid-template-columns: minmax(0, 1fr); }
+.score-main.no-vmap .vmap, .score-main.no-vmap .score-map-corner { display: none; }
 /* 楽譜は画面の下まで (つまみで高さを変えられる) */
 .score-scroll { position: relative; height: calc(100vh - 200px); height: calc(100dvh - 200px); min-height: 280px; resize: vertical; overflow: scroll; background: var(--score-bg); border: 1px solid var(--border); border-radius: 8px; outline: none; }
+.score-scroll:focus-visible, .score-scroll:focus { border-color: var(--accent); }
+.score-inner { position: relative; }
+.score-inner canvas { position: sticky; left: 0; top: 0; display: block; touch-action: none; }
 /* スクロールバーを常に太く表示 */
 .score-scroll::-webkit-scrollbar { width: 16px; height: 16px; }
 .score-scroll::-webkit-scrollbar-track { background: #eef1f5; }
@@ -364,40 +400,114 @@ input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px soli
 .score-map { position: relative; min-width: 0; min-height: 0; background: var(--score-gutter); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; cursor: pointer; touch-action: none; }
 .score-map canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
 .score-map-corner { min-width: 0; }
-.score-scroll:focus-visible, .score-scroll:focus { border-color: var(--accent); }
-.score-inner { position: relative; }
-.score-inner canvas { position: sticky; left: 0; top: 0; display: block; touch-action: none; }
-.files { display: inline-flex; gap: 8px; flex-wrap: wrap; }
-.files .inline { white-space: nowrap; }
-/* 保存のボタン: 「保存」の見出しと形式のボタンを、1 つの枠につなげる。狭い画面では枠の中で折り返す
-   (線は枠の地の色を 1px の隙間から見せて引くので、折り返しても途切れない) */
-.savegroup { display: inline-flex; flex-wrap: wrap; gap: 1px; max-width: 100%; border: 1px solid var(--border); border-radius: 6px; background: var(--border); overflow: hidden; }
-.savegroup > * { flex: 1 0 auto; }
-.savelabel { display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; font-size: 13px; color: var(--dim); background: var(--panel); }
-.savegroup button { border: none; border-radius: 0; }
-@media (max-width: 700px) { .savegroup button { padding: 6px 7px; font-size: 14px; } .savelabel { padding: 0 6px; } } /* スマホの幅でも 1 行に収める */
-.savegroup button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.tracks { max-height: 300px; overflow-y: auto; }
+
+/* ================================================================== 鍵盤 */
+
+/* ドラムパッド (9 列の格子)。1 行目にキーの文字とアイコン、2 行目に名前。.lit は鳴っているとき */
+.pads { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.pad { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 6px; padding: 6px 2px; user-select: none; touch-action: none; }
+.pad b { font-size: 15px; color: #d53f8c; }
+.pad .padico { display: block; width: 24px; height: 24px; line-height: 0; }
+.pad .padico svg { width: 24px; height: 24px; }
+.pad span { flex: 1 0 100%; text-align: center; font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; max-width: 100%; }
+.pad.lit { background: #fde2ef; border-color: #d53f8c; }
+
+/* 鍵盤とピアノロールは kbd-inner の幅いっぱいに置く。最小幅より狭い画面では、横にスクロールする */
+.kbd-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.kbd-inner { position: relative; min-width: 640px; }
+/* 落下式ピアノロール (canvas)。鍵盤と同じ幅で、鍵盤の真上に置く */
+.kbd-fall { display: block; width: 100%; height: 150px; background: var(--roll-bg); border-radius: 6px 6px 0 0; }
+.kbd-keys { position: relative; }
+/* 割り当てキーの絵の土台。鍵盤に重ねて置き、絵ごとの位置は JS が決める (下の鍵を押せるように、ポインタは素通しする) */
+.kbd-hints { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.kbd-hints kbd.kh { position: absolute; transform: translateX(-50%); }
+/* 白鍵・黒鍵は position:absolute で、位置と幅は JS が % で指定する */
+.keyboard { position: relative; height: 130px; user-select: none; touch-action: none; }
+.key { position: absolute; top: 0; cursor: pointer; }
+.key.white { height: 100%; background: #fff; border: 1px solid #b9c0cb; border-radius: 0 0 5px 5px; z-index: 1; }
+.key.white span { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 10px; color: #6b7280; }
+.key.black { height: 60%; background: #2d3340; border: 1px solid #1a1e26; border-radius: 0 0 4px 4px; z-index: 2; }
+.key.lit { background: var(--lit, var(--accent)); }
+.key.white.lit span { color: #fff; }
+/* ================================================================== ダイアログ (曲の選択・楽器の選択・曲の出典) */
+
+/* 画面全体を暗くして、中央に箱を出す。タブの行は縮ませず、一覧だけをスクロールさせる (曲が多い組でも下段のタブが隠れない) */
+.dlg { position: fixed; inset: 0; z-index: 50; background: rgba(20, 28, 38, 0.45); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.dlg-box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; width: min(920px, 100%); height: min(88vh, 760px); max-height: 88vh; display: flex; flex-direction: column; gap: 10px; padding: 14px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
+.dlg-head { flex: none; display: flex; align-items: center; gap: 10px; }
+.dlg-head input { flex: 1; min-width: 0; }
+.patch-top { display: flex; align-items: flex-start; gap: 8px; }
+.patch-top .tabs { flex: 1; min-width: 0; }
+.xbtn { flex: none; width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+
+/* タブ。.cats は上段 (作曲者)、.subtabs は下段 (グループ)。
+   ボタンはラベルの途中で折り返さない (入りきらないときはボタンごと次の行へ) */
+.tabs { flex: none; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; max-height: 30vh; overflow-y: auto; }
+.tabs.cats { max-height: 20vh; gap: 4px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+.tabs.subtabs { max-height: 18vh; }
+.tabs button { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tabs .tab { padding: 4px 10px; border-radius: 14px; font-size: 13px; }
+.tabs .cat { padding: 3px 9px; border-radius: 14px; font-size: 12.5px; font-weight: 500; }
+.tabs .tab.on, .tabs .cat.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tabs .cat.on { font-weight: 600; }
+.tabs.subtabs .tab.on { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+
+/* 曲の一覧 (格子)。列の幅は、曲名の長さに合わせて JS が決める。.pl は曲リストのタブ (1 列) */
+.songlist { flex: 1 1 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; align-content: start; min-height: 120px; }
+.songlist.pl { grid-template-columns: 1fr; }
+.songlist .empty { color: var(--dim); grid-column: 1 / -1; }
+.songlist .songrow { display: flex; gap: 4px; align-items: stretch; }
+/* 曲のボタン: 1 行目に曲名と長さ、その下に作曲者と読み (.len と .by の指定は「曲リスト一覧」の所) */
+.songlist .song { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline; gap: 1px 8px; text-align: left; background: var(--field); overflow-wrap: anywhere; }
+.songlist .song.cur { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.songlist .songrow .song { flex: 1; min-width: 0; }
+.songlist .song .yomi { grid-column: 1 / -1; font-size: 11px; font-weight: 400; color: var(--dim); line-height: 1.35; }
+.dlg.noyomi .yomi { display: none; }
+/* 曲の右の小さなボタン (＋ ▲ ▼ ✕)。.in は曲リストに入っている曲 */
+.songlist button.mini { padding: 2px 8px; font-size: 12px; border-radius: 6px; flex: 0 0 auto; }
+.songlist button.mini.in { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+/* 曲リストの行: 番号と、並べ替えのつまみ。.drag は動かしている行、.over は移す先 */
+.songlist .plrow .num { flex: 0 0 28px; align-self: center; text-align: right; color: var(--dim); font-size: 12px; }
+.songlist .plrow .grip { flex: 0 0 22px; align-self: center; text-align: center; cursor: grab; color: var(--dim); font-size: 18px; line-height: 1; touch-action: none; user-select: none; }
+.songlist .plrow.drag { opacity: 0.55; }
+.songlist .plrow.over { box-shadow: 0 -3px 0 0 var(--accent); }
+/* 一覧の上の操作の行 */
+.songlist .pltools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.songlist .pltools button.mini { padding: 4px 12px; font-size: 13px; }
+.songlist .pltools select { padding: 3px 8px; font-size: 13px; max-width: 100%; min-width: 0; flex: 1 1 140px; }
+
+/* 楽器の選択 (.patchlist は .songlist と一緒に付けるので、違う所だけを書く) */
+.dlg-box.patchbox { height: auto; max-height: min(88vh, 640px); width: min(760px, 100%); }
+.patchlist { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); min-height: 0; flex: 0 1 auto; }
+.songlist .song.patchbtn { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+.patchbtn .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 曲の出典 (本文はスクロール) */
+.dlg-box.credits { height: auto; max-width: 640px; }
+.credits-body { overflow-y: auto; font-size: 14px; line-height: 1.6; }
+.credits-body h3 { margin: 10px 0 2px; font-size: 14px; color: var(--accent); }
+.credits-body p { margin: 0 0 6px; }
+
+/* ================================================================== 画面の幅ごとの調整 */
 
 /* 画面が狭いとき (〜1000px): 楽譜とパート一覧・プレイヤーの MML と状態を 1 列にし、オペレータは 2 列、ドラムパッドは 6 列にする。
  * スコープとパートの状態は横に並べる */
 @media (max-width: 1000px) {
-  .score-body { grid-template-columns: 1fr; }
   .player-body { grid-template-columns: 1fr; }
-  .ops { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pads { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  /* パート一覧と設定は横に並べる */
-  .parts-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-  .parts-head { grid-column: 1 / -1; }
-  .parts-list { max-height: 190px; }
   .side { flex-direction: row; }
   #scope { width: 45%; height: 96px; flex: none; }
   .tracks { flex: 1; max-height: 160px; }
+  .ops { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .score-body.parts-open { grid-template-columns: 1fr; }
+  .parts-col { align-items: start; }
+  .pads { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* スマートフォン */
+/* スマートフォン (〜700px)。並びは上の部品の順 */
 @media (max-width: 700px) {
+  /* 全体: 指で押しやすいように、ボタンを高くする */
   body { font-size: 15px; }
+  button, select, .filebtn, .togglebtn { min-height: 38px; padding: 6px 10px; }
   .top { padding: 8px 12px; gap: 8px; }
   .brand h1 { font-size: 18px; }
   .brand .sub { display: none; }
@@ -406,193 +516,45 @@ input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px soli
   main { padding: 8px 6px 24px; gap: 10px; }
   .panel { padding: 10px 8px; border-radius: 8px; }
   .panel-head { gap: 8px; margin-bottom: 8px; }
-  button, select, .filebtn, .togglebtn { min-height: 38px; padding: 6px 10px; }
   .seg button { min-width: 40px; }
-  #scLens button { padding: 3px 5px; min-width: 38px; font-size: 26px; }
+  /* 再生 */
   .transport { width: 100%; }
   .transport select { flex: 1 1 100%; min-width: 0; }
   .pos { min-width: 0; }
+  .savegroup button { padding: 6px 7px; font-size: 14px; } /* 保存のボタンを 1 行に収める */
+  .savelabel { padding: 0 6px; }
+  .plhead { flex-wrap: wrap; justify-content: flex-end; } /* リストの名前を 1 行目、ほかを 2 行目に */
+  .plhead .pltoggle { flex: 1 1 100%; }
   #mml { min-height: 200px; font-size: 12.5px; }
   .side { flex-direction: column; }
   #scope { width: 100%; height: 80px; }
-  .score-tools { gap: 6px; }
-  .score-tools .sep { display: none; }
-  .score-tools2 { font-size: 13px; }
-  #scStatus { flex-basis: 100%; }
-  .parts-col { grid-template-columns: 1fr; }
-  .score-main { order: -1; }
-  .parts-list { max-height: 150px; }
-  .score-scroll { height: calc(100vh - 170px); height: calc(100dvh - 170px); min-height: 260px; resize: none; }
-  .score-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
-  .score-main { grid-template-columns: minmax(0, 1fr) 44px; grid-template-rows: auto 44px; gap: 4px; }
   .help { font-size: 13px; }
   .help-body { overflow-x: auto; }
-  .ops { grid-template-columns: 1fr; }
-  .gparams { min-width: 0; flex: 1 1 100%; max-width: none; }
-  .global { gap: 10px; }
-  .prow { grid-template-columns: 64px minmax(0, 1fr) 50px 26px; }
-  .alg-svg { width: 100%; max-width: 320px; }
-  .pads { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-  .pad { padding: 6px 0; }
-  .kbd-tools .hint { display: none; }
-  .keyboard { height: 150px; min-width: 760px; }
+  /* 音色編集 */
   #patchSelect { max-width: 100%; flex: 1 1 100%; }
   .patch-tools input[type="text"] { flex: 1; }
-}
-/* hidden 属性は、他の display 指定より優先して必ず隠す */
-[hidden] { display: none !important; }
-
-/* 曲選択画面 */
-/* ダイアログの共通の見た目 (画面全体を暗くして、中央に箱を出す)。.tabs はタブの並び、.songlist は曲・音色の一覧 (格子) */
-.dlg { position: fixed; inset: 0; z-index: 50; background: rgba(20, 28, 38, 0.45); display: flex; align-items: center; justify-content: center; padding: 12px; }
-.dlg-box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; width: min(920px, 100%); max-height: 88vh; display: flex; flex-direction: column; gap: 10px; padding: 14px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
-.dlg-head { display: flex; align-items: center; gap: 10px; }
-.dlg-head input { flex: 1; min-width: 0; }
-.tabs { display: flex; flex-wrap: wrap; gap: 5px; max-height: 30vh; overflow-y: auto; }
-.tabs .tab { padding: 4px 10px; border-radius: 14px; font-size: 13px; }
-.tabs .tab.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.songlist { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; align-content: start; min-height: 120px; }
-.songlist .song { text-align: left; background: var(--field); }
-.songlist .song.cur { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
-.songlist .empty { color: var(--dim); grid-column: 1 / -1; }
-.tabs.cats { max-height: none; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
-.tabs .cat { padding: 5px 12px; font-weight: 600; }
-.tabs .cat.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.tabs.subtabs .tab.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 600; }
-.songlist .song { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline; gap: 1px 8px; }
-.songlist .song .yomi { grid-column: 1 / -1; font-size: 11px; font-weight: 400; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* タブの行は縮ませず、曲の一覧だけをスクロールさせる (曲が多い組でも下段のタブが隠れない) */
-.dlg-head, .tabs { flex: 0 0 auto; }
-.tabs.cats { max-height: 26vh; }
-.tabs.subtabs { max-height: 18vh; }
-.songlist { flex: 1 1 0; min-height: 120px; }
-.tabs .cat { padding: 3px 9px; font-size: 12.5px; font-weight: 500; border-radius: 14px; }
-.tabs.cats { max-height: 20vh; gap: 4px; }
-.tabs.cats .cat.on { font-weight: 600; }
-.dlg-box { height: min(88vh, 760px); }
-
-/* 曲リスト */
-.songlist .songrow { display: flex; gap: 4px; align-items: stretch; }
-.songlist .songrow .song { flex: 1; min-width: 0; }
-.songlist button.mini { padding: 2px 8px; font-size: 12px; border-radius: 6px; flex: 0 0 auto; }
-.songlist button.mini.in { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.songlist.pl { grid-template-columns: 1fr; }
-.songlist .plrow .num { flex: 0 0 28px; align-self: center; text-align: right; color: var(--dim); font-size: 12px; }
-.songlist .clear { justify-self: start; }
-.songlist .plrow .grip { flex: 0 0 22px; align-self: center; text-align: center; cursor: grab; color: var(--dim); font-size: 18px; line-height: 1; touch-action: none; user-select: none; }
-.songlist .plrow.drag { opacity: 0.55; }
-.songlist .plrow.over { box-shadow: 0 -3px 0 0 var(--accent); }
-.songlist .pltools { display: flex; gap: 8px; }
-.songlist .pltools button.mini { padding: 4px 12px; font-size: 13px; }
-.songlist .song .yomi { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.35; }
-.songlist .song { overflow-wrap: anywhere; }
-.dlg.noyomi .yomi { display: none; }
-.dlg-head .togglebtn { white-space: nowrap; }
-.songlist .pltools { grid-column: 1 / -1; }
-.songlist .pltools select { padding: 3px 8px; font-size: 13px; max-width: 100%; min-width: 0; flex: 1 1 140px; }
-.songlist .pltools { flex-wrap: wrap; align-items: center; }
-/* タブのボタンはラベルの途中で折り返さない (入りきらないときはボタンごと次の行へ) */
-.tabs button { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.tabs { align-content: flex-start; }
-@media (max-width: 700px) {
+  .global { gap: 10px; }
+  .gparams { min-width: 0; flex: 1 1 100%; max-width: none; }
+  .prow { grid-template-columns: 64px minmax(0, 1fr) 50px 26px; }
+  .alg-svg { width: 100%; max-width: 320px; }
+  .ops { grid-template-columns: 1fr; }
+  /* 楽譜 */
+  .score-tools .sep { display: none; }
+  .score-tools2 { font-size: 13px; }
+  #scLens button { padding: 3px 5px; min-width: 38px; font-size: 26px; }
+  #scStatus { flex-basis: 100%; }
+  #scInspToggle { min-height: 30px; }
+  .parts-list { max-height: 150px; }
+  .score-main { order: -1; grid-template-columns: minmax(0, 1fr) 44px; grid-template-rows: auto 44px; gap: 4px; }
+  .score-scroll { height: calc(100vh - 170px); height: calc(100dvh - 170px); min-height: 260px; resize: none; }
+  .score-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
+  /* 鍵盤 */
+  .kbd-tools .hint { display: none; }
+  .pads { gap: 4px; }
+  .pad { padding: 6px 0; }
+  .kbd-inner { min-width: 760px; }
+  .kbd-fall { height: 110px; }
+  .keyboard { height: 150px; }
+  /* ダイアログ */
   .tabs button { min-height: 0; }
-  .tabs .tab { padding: 4px 10px; }
-  .tabs .cat { padding: 3px 9px; }
 }
-.dlg[hidden] { display: none; }
-.dlg-box.credits { height: auto; max-width: 640px; }
-/* 曲の出典ダイアログ (本文はスクロール) */
-.credits-body { overflow-y: auto; font-size: 14px; line-height: 1.6; }
-.credits-body h3 { margin: 10px 0 2px; font-size: 14px; color: var(--accent); }
-.credits-body p { margin: 0 0 6px; }
-@media (max-width: 700px) { .master { flex-wrap: wrap; } }
-/*
- * 以降は後から足した調整。同じセレクタを上で指定していても、あとに書いたほうが優先されるので、上書きになっている所がある
- * (例: .score-body、.parts-col、.tabs.cats の高さ)。直すときは、全体を検索して最後の指定を直す
- */
-.inspector.collapsed { display: none; }
-.irow.patchrow { grid-template-columns: 68px 26px 1fr; }
-.irow.patchrow select { grid-column: 3; }
-.irow.patchrow .patch-icon { justify-content: center; }
-.dlg-box.patchbox { height: auto; max-height: min(88vh, 640px); width: min(760px, 100%); }
-.patchlist { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); min-height: 0; flex: 0 1 auto; }
-.songlist .song.patchbtn { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 6px 10px; }
-.patchbtn .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.irow.patchrow select { cursor: pointer; }
-.irow.clefrow { grid-template-columns: 58px 1fr; } .irow.clefrow .seg button { text-align: center; padding: 3px 8px; font-size: 12px; } .irow.clefrow .seg { text-align: left; }
-.parts-head { flex-wrap: wrap; row-gap: 4px; } .parts-head b, .parts-head button, .parts-head .hint { white-space: nowrap; }
-.parts-col.collapsed > :not(.parts-head) { display: none; }
-.parts-col.collapsed .parts-head button:not(#scInspToggle) { display: none; }
-#scInspToggle { font-weight: 700; }
-
-/* パートの一覧と設定は楽譜の左上に重ねる (ボタンは楽譜の左上、開くと楽譜の左側に出る) */
-.score-body { display: block; position: relative; }
-.parts-col, .parts-col.collapsed { display: flex; flex-direction: column; grid-template-columns: none; position: absolute; top: 4px; left: 4px; z-index: 6; width: min(250px, calc(100% - 8px)); max-height: calc(100% - 8px); overflow-y: auto; gap: 6px; }
-.parts-col:not(.collapsed) { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22); }
-/* 閉じているときは、ボタンだけを楽譜のすぐ上に置く (小節番号や五線に重ねない) */
-.parts-col.collapsed { position: static; width: auto; overflow: visible; margin-bottom: 6px; }
-.parts-head { grid-column: auto; }
-#scInspToggle { padding: 2px 8px; min-height: 0; font-size: 12.5px; background: rgba(255, 255, 255, 0.92); }
-.parts-col .parts-list { max-height: 220px; }
-@media (max-width: 700px) { #scInspToggle { min-height: 30px; } .parts-col .parts-list { max-height: 150px; } }
-.parts-head .grow { flex: 1 0 100%; height: 0; }
-.parts-head #scAddPart, .parts-head #scAddDrum { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; }
-.parts-head #scAddPart .patch-icon, .parts-head #scAddDrum .patch-icon { display: inline-flex; }
-
-/* 開いたときは楽譜の左側に並べる (楽譜はその分だけ右にずれる)。狭い画面では楽譜の上に出す */
-.score-body.parts-open { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; align-items: start; }
-.score-body.parts-open .parts-col { position: static; width: auto; max-height: none; overflow: visible; box-shadow: none; }
-@media (max-width: 1000px) { .score-body.parts-open { grid-template-columns: 1fr; } }
-/* 右の小地図 (縦のミニマップ) を隠したとき (index.html の scVMapOn)。楽譜と下のミニマップを幅いっぱいにする */
-.score-main.no-vmap { grid-template-columns: minmax(0, 1fr); }
-.score-main.no-vmap .vmap, .score-main.no-vmap .score-map-corner { display: none; }
-.kico{vertical-align:-2px;margin-right:2px}
-
-/* 楽譜の記号ボタン: 下に割り当てキーのアイコン */
-.score-tools { align-items: stretch; gap: 5px; }
-.score-tools button { padding: 3px 6px; }
-.score-tools .seg button { min-width: 30px; }
-.score-tools .sep { align-self: center; }
-.score-tools button.hask { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-bottom: 3px; }
-.score-tools .seg { display: inline-flex; align-items: stretch; }
-.score-tools .seg button { display: inline-flex; }
-kbd.kc { font: 600 10px/1 ui-monospace, Consolas, monospace; color: var(--dim); background: #fff; border: 1px solid #c3cad3; border-bottom-width: 2px; border-radius: 4px; padding: 1px 4px; min-width: 14px; text-align: center; }
-button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
-
-/* 鍵盤の上下の割り当てキー・パッドのアイコン */
-/* 鍵盤の上下のキー表示の土台 (kbd-inner が実際の幅。ヒントは鍵盤に重ねて絶対配置する) */
-.kbd-inner { position: relative; min-width: 640px; }
-.kbd-inner .keyboard { min-width: 0; }
-.kbd-hints { position: relative; height: 34px; }
-.kbd-hints kbd.kh { position: absolute; transform: translateX(-50%); }
-#kbdHintsTop kbd.kh[style*="top: 17px"] { top: 17px; }
-.pad .padico { display: block; width: 24px; height: 24px; line-height: 0; }
-.pad .padico svg { width: 24px; height: 24px; }
-@media (max-width: 700px) { .kbd-inner { min-width: 760px; } }
-.pad { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 6px; }
-.pad span { flex: 1 0 100%; text-align: center; }
-.kbd-hints:empty { height: 6px; }
-.irow.clefrow .seg button[data-clef="treble"], .irow.clefrow .seg button[data-clef="bass"] { font-size: 20px; line-height: 1.1; padding: 1px 12px; }
-.kbd-hints, .kbd-hints:empty { position: absolute; left: 0; right: 0; top: 0; bottom: 0; height: auto; pointer-events: none; z-index: 5; }
-.kbd-hints kbd.kh { top: auto; }
-.patch-top { display: flex; align-items: flex-start; gap: 8px; }
-.patch-top .tabs { flex: 1; min-width: 0; }
-.xbtn { flex: none; width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-/* 移調の欄 (楽譜のツールバーの下に開く)。ボタンの ▸ ▾ は開閉の状態 */
-#scTranspose::after { content: " ▸"; white-space: pre; }
-#scTranspose[aria-expanded="true"]::after { content: " ▾"; }
-.trpanel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 10px; padding: 10px 12px; background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
-.trpanel p { flex: 1 0 100%; margin: 0; }
-.trrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.trnum { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.trnum input.num { text-align: center; }
-.trmsg { color: var(--danger); }
-.trmsg:empty { display: none; }
-.trmsg.ok { color: var(--accent); }
-
-/* 落下式ピアノロール */
-.kbd-keys { position: relative; }
-/* 落下式ピアノロール (canvas)。鍵盤と同じ幅で、鍵盤の真上に置く */
-.kbd-fall { display: block; width: 100%; height: 150px; background: var(--roll-bg); border-radius: 6px 6px 0 0; }
-.kbd-fall[hidden] { display: none; }
-@media (max-width: 700px) { .kbd-fall { height: 110px; } }
