@@ -229,11 +229,13 @@ async function testSongs({ Mml, Songs }, update) {
   })));
   const results = Object.assign({}, ...parts);
   const now = Object.fromEntries(files.map((f) => [f, results[f].hashes]));
-  // 一覧に載せる長さ (秒)。ファイルのない曲 ("make" の曲) は、アプリが組み立てた MML から求める
+  // 一覧に載せる長さ (秒)。曲の要約値と一緒に求めてあるので、読み直さずに済む。
+  // ファイルのない曲 ("make" の曲) は、アプリが組み立てた MML から求める
   const secondsOf = (dir, s) => (s.file ? results[dir + s.file].seconds : lengthOf(Mml.compile(Songs.sampleSongs.find((x) => x.name === s.name).mml)));
   if (update) {
     // 1 曲 1 行にして、どの曲の記録が変わったかを差分で見やすくする
     writeFileSync(root + RECORD, '{\n' + files.sort().map((f) => `${JSON.stringify(f)}: ${JSON.stringify(now[f])}`).join(',\n') + '\n}\n');
+    // 長さは一覧そのものに書き足す。ほかの項目と並び順は変えない
     for (const { songs, dir } of lists) for (const s of songs) s.seconds = secondsOf(dir, s);
     // 全曲版の一覧は読み込みが速いように詰めて、内蔵曲の一覧は手で直すので 1 曲 1 行で書く
     const line = (s) => '  {' + Object.entries(s).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(', ') + '}';
@@ -255,7 +257,8 @@ async function testSongs({ Mml, Songs }, update) {
   ];
 }
 
-// 曲の長さ (秒。四捨五入)
+// 曲の長さ (秒。四捨五入)。最後の音符や休符の終わりまでで、音が消えていく余韻は含まない (再生位置の表示と同じ数え方)。
+// 一覧に書くときと、別のスレッドで曲を調べるときの両方で使い、丸め方をそろえる
 function lengthOf(song) {
   return Math.round(song.duration);
 }

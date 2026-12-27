@@ -163,6 +163,7 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .pos { color: var(--dim); min-width: 12em; }
 .hint { color: var(--dim); font-size: 12px; }
 
+/* 同時発音数のスライダーと、その右の値 */
 #polyLimit { width: 120px; }
 #polyLimitV { min-width: 4.5em; } /* 「制限なし」と数字で幅が変わらないように */
 
@@ -172,6 +173,7 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .playlists h3 { margin: 0 0 6px; font-size: 13px; color: var(--dim); }
 .playlists h3 .pltoggle { width: 100%; padding: 2px 4px; font: inherit; color: inherit; }
 #playLists { display: grid; gap: 6px; }
+/* display: grid を付けると hidden だけでは隠れないので、隠すときの指定も書く */
 #playLists[hidden] { display: none; }
 #playLists .empty { margin: 0; color: var(--dim); font-size: 13px; }
 .plist { border: 1px solid var(--border); border-radius: 8px; background: var(--field); min-width: 0; }
@@ -192,7 +194,9 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .plsongs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); align-content: start; max-height: 260px; overflow-y: auto; border-top: 1px solid var(--border); padding: 4px 6px; }
 .plsong { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; width: 100%; text-align: left; border-color: transparent; background: none; padding: 3px 8px; font-size: 13px; overflow-wrap: anywhere; }
 .plsong.cur { background: var(--accent-soft); font-weight: 600; }
-/* 曲の長さと作曲者 (曲リスト一覧と曲選択画面で共通)。長さは曲名の行の右端、作曲者は曲名の下 */
+/* 曲の長さと作曲者 (曲リスト一覧と曲選択画面で共通)。長さは曲名の行の右端、作曲者は曲名の下。
+   どちらも、2 列の格子 (曲名の列と、長さの幅だけの列) にしたボタン (.plsong と .songlist .song) の中に置く。
+   数字は幅のそろった字形にして、縦に並んだときに桁がそろうようにする */
 .len { flex: none; font-size: 12px; font-weight: 400; color: var(--dim); font-variant-numeric: tabular-nums; }
 .by { grid-column: 1 / -1; font-size: 11px; font-weight: 400; color: var(--dim); }
 

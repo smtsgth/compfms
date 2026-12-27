@@ -74,6 +74,7 @@ setupRollControls = do
   -- 高さの初期値は CSS のまま (画面の幅で違う) なので、つまみをそれに合わせる
   h <- D.clientHeight canvas
   when (h > 0.0) $ D.setValue height (show (Int.round h))
+  -- 覚えた値がなければ applyHeight は呼ばれず、高さは CSS のまま (画面の幅を変えると、高さも変わる)
   D.rememberedSlider fps "fm.rollFps" applyFps
   D.rememberedSlider height "fm.rollHeight" applyHeight
 

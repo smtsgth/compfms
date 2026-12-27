@@ -16,6 +16,7 @@ import Presets (drumFirst, extFirst, familySize, presetBank)
 import UiText as Txt
 
 -- | 内蔵曲 1 曲 (分類・曲名・MML・曲名の読み・作曲者・長さ (秒。分からなければ 0))
+-- | 長さは一覧に書いてある値で、ここでは計算しない (起動のたびに全曲を読み解くと遅いため)
 type SongEntry = { group :: String, name :: String, mml :: String, reading :: String, composer :: String, seconds :: Int }
 
 -- | まとめた一覧の 1 曲。make が "" でなければ、mml の代わりにその名前の曲を組み立てる

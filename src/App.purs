@@ -176,6 +176,8 @@ setupSongList songSel pk = do
   groups <- Ref.new (Map.empty :: Map.Map String D.Element) -- 選択欄のグループ名 → <optgroup>
   let
     -- 1 曲を選択欄と曲選択画面の両方に足す。<optgroup> はグループ名ごとに 1 つ作る
+    -- number は曲の番号。曲の型は、内蔵の曲 (SongEntry) と全曲版 (LibSong) で違うので、
+    -- 共通の項目を持つレコードなら何でも受け取れるようにしてある (r は、使わない残りの項目)
     add :: forall r. Int -> { composer :: String, group :: String, name :: String, reading :: String, seconds :: Int | r } -> Effect Unit
     add number { composer, group, name, reading, seconds } = do
       g <- Map.lookup group <$> Ref.read groups >>= case _ of

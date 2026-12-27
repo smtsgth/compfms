@@ -54,12 +54,14 @@
           <button id="btnNext" title="曲リストの次の曲">⏭</button>
           <label class="togglebtn" title="曲リストの順に、曲が終わると次の曲へ進みます"><input type="checkbox" id="chkList"><svg data-icon="playlist"></svg>リスト再生</label>
           <label class="togglebtn"><input type="checkbox" id="chkLoop" checked><svg data-icon="loop"></svg>ループ</label>
+          <!-- 同時発音数: 右端の 224 はメロディのボイスの総数 (Synth/Types.purs の melodicVoices) で、「制限なし」と表示する。総数を変えたら、ここも直す -->
           <label class="inline" title="演奏で同時に鳴らすメロディの音数の上限。重いときは小さくします。超えると、一番古く鳴り始めた音から消えます (WAV 書き出しには影響しません)">同時発音数 <input type="range" id="polyLimit" min="8" max="224" step="8" value="224"><span id="polyLimitV" class="mono">制限なし</span></label>
           <span id="position" class="mono pos">0:00.0 / 0:00.0</span>
           <!-- ファイルの入出力: MML・MIDI・MusicXML を開く、MML・MIDI・MusicXML・WAV に保存する -->
           <span class="files">
             <label class="filebtn" title="MML ファイル、MIDI ファイル (.mid)、MusicXML ファイル (.musicxml / .xml / .mxl) を開く">開く (MML / MIDI / MusicXML)<input type="file" id="fileMml" accept=".mml,.txt,.mid,.midi,.rmi,.musicxml,.xml,.mxl,text/plain,audio/midi,audio/x-midi" hidden></label>
-            <!-- 保存のボタンは、見出しを付けて 1 つにつなげ、各ボタンには形式の名前だけを書く -->
+            <!-- 保存のボタンは、見出しを付けて 1 つにつなげ、各ボタンには形式の名前だけを書く
+                 (読み上げでも「保存」の組だと分かるように、見出しを aria-labelledby で結び付ける) -->
             <span class="savegroup" role="group" aria-labelledby="saveLabel">
               <span id="saveLabel" class="savelabel">保存</span>
               <button id="btnSaveMml" title="MML をファイルに保存">MML</button>

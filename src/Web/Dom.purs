@@ -276,7 +276,9 @@ textElement tag cls text = do
   pure el
 
 -- | 時間のかかる処理の間、ボタンを押せなくして、文字を text に変える。
--- | 返すのは元に戻す処理で、成功しても失敗しても、終わったら必ず呼ぶ
+-- | 返すのは元に戻す処理で、成功しても失敗しても、終わったら必ず呼ぶ。
+-- | 元の文字はボタンから読んで覚えておくので、HTML を直しても、ここを直さなくてよい。
+-- | 文字だけのボタンに使う (中にアイコンがあると、文字を入れ替えたときに消える)
 busy :: Element -> String -> Effect (Effect Unit)
 busy button text = do
   label <- textOf button
@@ -320,6 +322,7 @@ dismissible dlg button = do
   onWindow "keydown" \e -> when (evKey e == "Escape") (setHidden dlg true)
 
 -- | 覚えてある入切 (localStorage のキー key。"1" が入、"0" が切)。まだ何も覚えていなければ initial
+-- | (何も覚えていないことと「切」は区別する。初めて開いた人には initial を見せるため)
 recall :: String -> Boolean -> Effect Boolean
 recall key initial = maybe initial (_ == "1") <<< toMaybe <$> lsGet key
 
@@ -329,6 +332,9 @@ remember key value = void (lsSet key (if value then "1" else "0"))
 
 -- | 開閉するボタン: 押すたびに開閉し、状態を key に覚える。show は開閉に合わせて画面を変える処理。
 -- | 初めに 1 回、覚えてある状態 (なければ initial) に合わせる。開閉の印の ▸ ▾ は、aria-expanded を見て CSS か show が出す
+-- |
+-- | 始めに 1 回だけ呼ぶ。key には保存しないまま合わせるので、開いただけでは何も保存されず、
+-- | 後から initial を変えれば、まだ押していない人には新しい初期値が効く
 foldable :: Element -> String -> Boolean -> (Boolean -> Effect Unit) -> Effect Unit
 foldable toggle key initial show = do
   opened <- Ref.new =<< recall key initial
@@ -341,10 +347,12 @@ foldable toggle key initial show = do
   on toggle "click" \_ -> do
     Ref.modify_ not opened
     update
+    -- 覚えるのは、利用者が押したときだけ
     remember key =<< Ref.read opened
 
 -- | 状態を key に覚えるチェックボックス (見た目は入切のボタン)。show は入切に合わせて画面を変える処理。
 -- | 初めに 1 回、覚えてある状態 (なければ initial) に合わせる
+-- | (プログラムから setChecked で変えても change は起きないので、初めに合わせるときは保存されない)
 rememberedCheck :: Element -> String -> Boolean -> (Boolean -> Effect Unit) -> Effect Unit
 rememberedCheck box key initial show = do
   first <- recall key initial
@@ -358,11 +366,13 @@ rememberedCheck box key initial show = do
 -- | 値を key に覚えるスライダー。apply は値 (文字のまま) に合わせて画面や動作を変える処理で、動かしている間も呼ぶ。
 -- | 覚えてある値があれば、初めにそれに合わせる (範囲の外の値は、ブラウザが範囲に収める)。
 -- | なければ何も呼ばないので、初めの表示は HTML と CSS に書いたままになる
+-- | 開閉や入切と違って値は文字のまま覚えるので、recall と remember は使わない
 rememberedSlider :: Element -> String -> (String -> Effect Unit) -> Effect Unit
 rememberedSlider el key apply = do
   saved <- toMaybe <$> lsGet key
   saved # traverse_ \v -> do
     setValue el v
+    -- 範囲や刻みに合わせて直された後の値を使うために、欄から読み直す
     apply =<< getValue el
   on el "input" \_ -> do
     value <- getValue el

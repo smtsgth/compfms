@@ -133,6 +133,7 @@ type AppApi =
   }
 
 -- | 曲の長さの表示: 秒 → 「3:05」。1 時間以上なら「1:02:03」。0 (長さが分からない曲や空の曲) は何も出さない
+-- | (再生位置の表示は 1/10 秒まで出す fmtTime。こちらは一覧用なので、秒までにする)
 fmtLength :: Int -> String
 fmtLength seconds =
   if seconds <= 0 then ""

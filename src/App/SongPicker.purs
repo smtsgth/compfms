@@ -76,6 +76,7 @@ parseLibrary s = A.mapMaybe one (fromMaybe [] (hush (jsonParser s) >>= J.toArray
       , file
       , reading: fromMaybe "" (str "reading")
       , composer: fromMaybe Txt.songPicker.otherComposer (str "composer")
+      -- 長さは npm run test:update が書く。まだ書かれていない曲も一覧には出し、長さだけを空にする
       , seconds: fromMaybe 0 (O.lookup "seconds" o >>= J.toNumber >>= Int.fromNumber)
       }
 
@@ -106,10 +107,13 @@ keyOf e = e.group <> "\t" <> e.name
 -- | 同じ識別子の曲が 2 つあれば、一覧で先にあるほう (後から入れたものが残るので、逆順に入れる)
 type Songs = Map.Map String Entry
 
+-- |
+-- | 全曲を 1 回たどって作る。曲リストの曲ごとに全曲を探すより速いので、何曲も引くときは、先にこの表を作る
 songsByKey :: Array Entry -> Songs
 songsByKey es = Map.fromFoldable (map (\e -> Tuple (keyOf e) e) (A.reverse es))
 
 -- | 曲リストの曲のうち、このアプリにあるもの (並びはリストのまま)
+-- | (曲名の変更や、ほかの環境で作った JSON の読み込みで、このアプリにない曲が混じることがある)
 known :: Songs -> Array String -> Array Entry
 known songs = A.mapMaybe (\k -> Map.lookup k songs)
 
@@ -282,6 +286,9 @@ listsShownKey = "fmListsShown"
 
 -- | 曲リスト一覧の全体を、見出しを押して折り畳めるようにする (初めは開いておく)。
 -- | 一括出力の進み具合と中止のボタンは、折り畳んでも見えるように、外に置いてある
+-- |
+-- | 隠すのは中身 (#playLists) だけなので、折り畳んでいる間も renderLists はそのまま描き直してよい。
+-- | リストごとの開閉 (openLists) とは別に覚えるので、開き直すと、前に開いていたリストが開いたまま出る
 setupListFolding :: Effect Unit
 setupListFolding = do
   toggle <- D.qs "#playListsToggle"
@@ -328,6 +335,7 @@ listBlock pk { byKey, act, cur } name title keys = do
   songs <- D.element "div" "plsongs"
   D.setData songs "list" name -- 描き直しても、リストごとのスクロール位置を戻せるようにする印
   let
+    -- 再生・一括出力・合計の長さは、このアプリにある曲だけを対象にする (曲の一覧には、ない曲も出す)
     entries = known byKey keys
     show' opened = do
       D.setAttr toggle "aria-expanded" (if opened then "true" else "false")
@@ -370,6 +378,7 @@ songButton pk list cur i k entry = do
   let number = show (i + 1) <> ". "
   case entry of
     Just e -> do
+      -- 足す順番が、そのまま CSS の格子の並びになる: 1 行目に曲名と長さ、2 行目に作曲者
       D.appendChild b =<< D.textElement "span" "name" (number <> e.name)
       appendLength b e.seconds
       D.appendChild b =<< D.textElement "span" "by" e.composer
@@ -813,6 +822,7 @@ importSongs ui append songs = do
     -- 追加のときは、すでに入っている曲を除いて後ろに足す
     added = A.filter (\k -> not (A.elem k cur)) fileKeys
     newKeys = if append then cur <> added else fileKeys
+    -- 新しく入る曲と、そのうちこのアプリにない曲の数
     adding = if append then added else fileKeys
     missing = A.length adding - A.length (known (songsByKey es) adding)
   ok <- if append || A.null cur || cur == newKeys then pure true
@@ -905,11 +915,14 @@ miniButton text title act = do
   pure b
 
 -- | 曲の長さの表示を parent に足す (長さが分からなければ足さない)
+-- | parent は曲のボタンか、曲リストの見出し
 appendLength :: D.Element -> Int -> Effect Unit
 appendLength parent seconds = when (seconds > 0) do
   D.appendChild parent =<< D.textElement "span" "len" (fmtLength seconds)
 
 -- | 曲名のボタンの中身 (曲名、長さ、作曲者 (withComposer のとき)、読み)。並べ方は CSS の .song (長さは右端)
+-- | 作曲者は、いろいろな作曲者の曲が混じる「★ 曲リスト」だけに付ける。曲の一覧では、上のタブか、
+-- | 検索結果の「作曲者 / 曲名」で分かるので付けない
 songLabel :: D.Element -> Entry -> String -> Boolean -> Effect Unit
 songLabel b e label withComposer = do
   D.appendChild b =<< D.textElement "span" "name" label
