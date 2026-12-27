@@ -168,6 +168,8 @@ play env from0 = do
   else ensureAudio env do
     -- 前の再生を止めてから、状態を作り直す。曲の長さを超える位置からの再生は、先頭からにする
     stop env
+    -- 止めた回数を控えておき、準備ができたときに変わっていなければ始める。待っている間に停止や別の曲の再生があれば
+    -- 回数が増えているので、古い方の再生は始まらない (再生ボタンを続けて押したときも、最後の 1 回だけが始まる)
     ticket <- Ref.read env.stops
     bank <- Ref.read env.bank
     let
@@ -178,7 +180,9 @@ play env from0 = do
       current <- Ref.read env.stops
       when (current == ticket) $ begin env song fromSec first
 
--- | 曲の fromSec 秒の位置 (イベントの番号では first) から鳴らし始める。ピアノロール用に音符の一覧も作る
+-- | 曲の fromSec 秒の位置 (イベントの番号では first) から鳴らし始める (準備は play が済ませている)。
+-- | 曲の頭の時刻 (startTime) は、波形を読み終えた後のここで決めるので、読み込みに時間がかかっても出だしは欠けない。
+-- | ピアノロール用に音符の一覧も作る
 begin :: Env -> Mml.Song -> Number -> Int -> Effect Unit
 begin env song fromSec first = do
   now <- Au.currentTime

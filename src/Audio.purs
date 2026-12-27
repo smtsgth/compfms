@@ -389,6 +389,7 @@ renderWav patches events duration gain onDone onError = runAff_ done do
   let engineEvents = if isJust sf then [] else events <#> \e -> e { t = round (e.t * wavRate) }
   g <- buildGraph off { patches, events: engineEvents } gain
   liftEffect $ connect g.out (destination off)
+  -- SoundFont は、最初の区間の波形を読み終えてから書き出しを始める (次の行の startRendering がそれを待つ)
   for_ sf \{ font } -> makeAff \k -> SF.render font off g.master duration events (k (Right unit)) $> nonCanceler
   buf <- startRendering off
   liftEffect $ encodeWav buf

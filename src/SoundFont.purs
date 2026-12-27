@@ -5,6 +5,12 @@
 -- |
 -- | 音色番号の対応: @0〜@127 は GM の同じ番号、拡張音色はその音色の gm の番号、ドラムは GM のドラムキット (バンク 128) の対応する打楽器。
 -- |
+-- | 大きなファイル (1GB 近いもの) も開けるように、全体をメモリに読まない。時間のかかる「ファイルを読む」処理は、続きを受け取る形にしてある:
+-- |   parse        開く。一覧表だけを読む
+-- |   prepareSong  曲を始める前に、初めの波形を読み、残りを裏で読んでおく
+-- |   play         画面での再生。まだ読んでいない波形があれば、読み終えてから順に鳴らす
+-- |   render       WAV の書き出し。1 秒ぶんずつ、波形をそろえてから描く
+-- |
 -- | 対応しているもの: 音域・強さごとの波形の選択、ループ、音程の補正、音量のエンベロープ、定位、ローパスフィルタ (モジュレーションのエンベロープによる開閉を含む)、
 -- | 2 つの LFO (ビブラート用と、音程・音量・フィルタを揺らすモジュレーション用)、排他クラス (ハイハットなど)。
 -- | 対応していないもの: エンベロープによる音程の変化、モジュレータ、24bit 波形の下位 8bit、圧縮波形 (SF3)。
@@ -146,7 +152,7 @@ type Font =
   { file :: Blob
   , smpl :: Number -- ^ 波形データの先頭の位置 (バイト)
   , samples :: Array Sample
-  -- ^ presetKey (バンクと番号) → 鳴らし方。大きなファイルではすべてを組み立てると重いので、使うときに組み立てる (Lazy)
+  -- presetKey (バンクと番号) → 鳴らし方。大きなファイルではすべてを組み立てると重いので、使うときに組み立てる (Lazy)
   , presets :: Map.Map Int (Lazy (Array Region))
   , buffers :: Cache
   }
@@ -318,6 +324,9 @@ parse file onReadError k = do
 -- | 数字の 38・22・46・4 などは、規格で決まっている 1 項目のバイト数と、その中での位置。
 -- |
 -- | 途中で足りないものがあれば、そこで Left (理由) を返して終わる
+-- |
+-- | view は pdta の中身だけを指すので、その中の位置は 0 から始まる。楽器とプリセットは Lazy (初めて使うときに組み立てて、
+-- | 結果を覚えておく)。音色の多いファイルでは鳴らし方が何万個にもなり、すべて組み立てると、開くのに時間がかかるため
 build :: Blob -> Layout -> Cache -> Either String Font
 build file { pdta: view, smplAt, smplFrames } buffers = do
   let
@@ -458,13 +467,13 @@ type Sounding = { voice :: Voice, release :: Number }
 -- | 演奏の状態。font 使う SoundFont、live 画面の再生か (WAV の書き出しなら false)
 type Player =
   { font :: Font
-  -- ^ 鳴っていて、まだ離していない音 (ボイス番号ごと)
+  -- 鳴っていて、まだ離していない音 (ボイス番号ごと)
   , held :: Ref.Ref (Map.Map Int (Array Sounding))
-  -- ^ 排他クラス (プリセットとの組) ごとの、最後に鳴らした音
+  -- 排他クラス (プリセットとの組) ごとの、最後に鳴らした音
   , exclusive :: Ref.Ref (Map.Map Int (Array Sounding))
-  -- ^ 停止のために覚えておく、予約した音と鳴っている音 (ボイス番号付き)。WAV 書き出しでは使わない
+  -- 停止のために覚えておく、予約した音と鳴っている音 (ボイス番号付き)。WAV 書き出しでは使わない
   , sounding :: Ref.Ref (Array { v :: Int, s :: Sounding })
-  -- ^ 波形を読み終えるのを待っている音 (play に渡されたまとまりごと。先頭のまとまりを読んでいる)
+  -- 波形を読み終えるのを待っている音 (play に渡されたまとまりごと。先頭のまとまりを読んでいる)
   , waiting :: Ref.Ref (Array (Array EngineEvent))
   , live :: Boolean
   }
@@ -517,6 +526,7 @@ amplitude :: Number -> Number
 amplitude db = pow 10.0 (-db / 20.0)
 
 -- | 波形 id の start〜end の部分。使う範囲をずらす指定があるときは、別の波形として扱う
+-- | (key に、波形の番号と使う範囲を入れて見分ける)
 sampleRef :: Int -> Sample -> Int -> Int -> SampleRef
 sampleRef id s start end =
   { key: show id <> ":" <> show start <> ":" <> show end, start, frames: end - start, rate: sampleRateOf s }
@@ -533,7 +543,8 @@ matching font ev = { to, regions: A.filter fits (regionsOf font to.bank to.progr
 velocityOf :: EngineEvent -> Int
 velocityOf ev = clamp 1 127 (Int.round (ev.gain * 127.0))
 
--- | これらの音を鳴らすのに要る波形 (最初に使う順、重複なし)
+-- | これらの音を鳴らすのに要る波形 (最初に使う順、重複なし)。
+-- | 使う範囲は鳴らすときと同じ voiceOf で決めるので、ここで読んだものと、startRegion が探すものは必ず同じ key になる
 samplesFor :: Font -> Array EngineEvent -> Array SampleRef
 samplesFor font events = distinct _.key do
   -- 音色・高さ・強さが同じ音は、同じ波形を使うので 1 回だけ調べる
@@ -542,7 +553,8 @@ samplesFor font events = distinct _.key do
   r <- regions
   A.mapMaybe (map \s -> let v = voiceOf ev to.key s r.gens in sampleRef r.sample s v.start v.end) [ A.index font.samples r.sample ]
 
--- | f の値が同じものを、最初の 1 つだけ残す (並びは変えない)
+-- | f の値が同じものを、最初の 1 つだけ残す (並びは変えない)。
+-- | A.nubBy は値で並べ替えて調べるので、曲全体の音 (何万個) でも速い
 distinct :: forall a b. Ord b => (a -> b) -> Array a -> Array a
 distinct f xs = A.mapWithIndex Tuple xs
   # A.nubBy (\(Tuple _ a) (Tuple _ b) -> compare (f a) (f b))
@@ -559,6 +571,7 @@ prepareSong font events k = prepare font (A.takeWhile (\e -> e.t < from + leadSe
   prefetchSamples font.file font.smpl font.buffers (samplesFor font events)
   k
   where
+  -- 途中からの再生では、最初の音の時刻から数える
   from = maybe 0.0 _.t (A.head events)
 
 -- | 鳴らし方の指定 g と波形 s から、鍵 key を鳴らすための値をすべて決める (ここでは、まだ鳴らさない)。
@@ -661,7 +674,13 @@ startRegion font ctx out ev key r t = case A.index font.samples r.sample of
 
 -- | 音を鳴らす。波形をまだ読んでいなければ、読み終えてから鳴らす (その分だけ遅れる)。
 -- | 「離す」が「鳴らす」を追い越さないように、待っている音があれば、その後ろに並べて順に鳴らす。
--- | clock は今の時刻 (秒) を読む操作
+-- |
+-- | waiting の使い方: 渡された音のまとまりを後ろに足し、先頭のまとまりを鳴らし終えたら取り除く。
+-- |   足す前に空だった → 動いている処理がないので、ここで next を始める
+-- |   空でなかった     → 前のまとまりの next が、終わった後に続けて処理する
+-- | 波形がそろっていれば prepare は待たないので、普段はこの中ですべて終わる。
+-- |
+-- | clock は今の時刻 (秒) を読む操作。待った後の時刻が要るので、値ではなく操作で受け取る
 play :: forall ctx node. Player -> ctx -> node -> Effect Number -> (EngineEvent -> Number) -> Array EngineEvent -> Effect Unit
 play player ctx out clock at events = do
   before <- Ref.read player.waiting
@@ -736,6 +755,7 @@ render font ctx out duration events k = do
     part i done = do
       let es = A.filter (\e -> e.t < Int.toNumber (i + 2) * renderStep && (i == 0 || e.t >= Int.toNumber (i + 1) * renderStep)) events
       prepare font es (playNow player ctx out 0.0 _.t es *> done)
+  -- 途中で止める場所は、書き出しを始める前に決めておく決まりなので、先に登録してから、最初の区間を用意する
   onEachStep ctx renderStep (Int.ceil (duration / renderStep)) part
   part 0 k
 
@@ -746,7 +766,8 @@ stopVoices player now isTarget = do
   _ <- traverse stop (A.filter (\x -> isTarget x.v) xs)
   Ref.write (A.filter (\x -> not (isTarget x.v)) xs) player.sounding
   Ref.modify_ (Map.filterKeys (not <<< isTarget)) player.held
-  -- 波形を待っている音も取り消す (まとまりの数は、play が数えているので変えない)
+  -- 波形を待っている音も取り消す (中身だけを除き、空のまとまりは残す。
+  -- 列から消すと、play が「動いている処理がない」と見なして、next を二重に始めてしまう)
   Ref.modify_ (map (A.filter (\e -> not (isTarget e.v)))) player.waiting
   where
   stop x =
@@ -759,6 +780,6 @@ panic player = do
   xs <- Ref.read player.sounding
   for_ xs \x -> killVoice x.s.voice
   Ref.write [] player.sounding
-  Ref.modify_ (map (const [])) player.waiting
+  Ref.modify_ (map (const [])) player.waiting -- まとまりの数は変えない (stopVoices と同じ)
   Ref.write Map.empty player.held
   Ref.write Map.empty player.exclusive

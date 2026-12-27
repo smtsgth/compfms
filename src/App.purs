@@ -512,12 +512,14 @@ setupSoundSource = do
     -- 使っている音源を覚えておき、次に開いたときに戻す
     remember source = void $ D.lsSet soundSourceKey source
     option label = D.setOptionText select "sf" label
-    -- 読めたら一覧に出して k。読めなければ理由を出して、表示を元に戻す
+    -- ファイルを開く。読めたら一覧に出して k。読めなければ理由を出して、表示を元に戻す。
+    -- sampleFailed は、開いた後に波形を読めなかったとき (元のファイルが消されたなど) の知らせ
     register name file k = do
       ticket <- Ref.modify (_ + 1) opens
       SF.parse file (showErrors [ Txt.soundFont.sampleFailed ]) \result -> do
         current <- Ref.read opens
         when (current == ticket) $ registered name k result
+    -- 開いた結果の後始末 (register の続き)。理由の名前を、画面に出す文にする
     registered name k = case _ of
       Left reason -> failed case reason of
         "notSf2" -> Txt.soundFont.notSf2

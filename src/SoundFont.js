@@ -10,7 +10,15 @@ export const tag = (view) => (i) => String.fromCharCode(view.getUint8(i), view.g
 
 // ---- ファイルからの読み込み
 // SoundFont は 1GB 近いものもあるので、全体はメモリに載せない。開くときに読むのは、一覧表 (pdta。多くても数 MB) だけ。
-// 波形は、鳴らすものだけを、そのつどファイルの必要な範囲から読む (file.slice は、範囲を決めるだけで、中身はまだ読まない)
+// 波形は、鳴らすものだけを、そのつどファイルの必要な範囲から読む (file.slice は、範囲を決めるだけで、中身はまだ読まない)。
+//
+// 読み方の流れ (SoundFont.purs から呼ぶ順):
+//   1. readLayout       … 開いたとき。波形データの場所を調べ、一覧表をメモリに読む
+//   2. loadSamples      … 音を鳴らす前。要る波形がそろうのを待つ (ほとんどは 3 で読んであるので、待たない)
+//   3. prefetchSamples  … 曲を再生したとき。残りの波形を裏で読んでおく
+//   4. findSample       … 音を鳴らすとき。読んである波形を取り出す
+// SF2 の中の並び: 'RIFF' 大きさ 'sfbk'、続けて LIST が 3 つ (INFO 名前など、sdta 波形、pdta 一覧表)。
+// 位置はすべてバイト数で、JavaScript の数値のまま扱う (32 ビットの整数にすると、2GB を超えるファイルで桁があふれるため)
 
 // ファイルの at バイト目から size バイトを読む
 const readPart = async (file, at, size) => new DataView(await file.slice(at, at + size).arrayBuffer());
@@ -22,35 +30,42 @@ const listChunks = async (file, at, end) => {
     const size = head.getUint32(4, true);
     if (p + 8 + size > end) break;
     found.push({ id: tag(head)(0), at: p + 8, size });
-    p += 8 + size + (size % 2);
+    p += 8 + size + (size % 2); // 大きさが奇数のときは、偶数にそろえるための 1 バイトが後ろに入っている
   }
   return found;
 };
-// 波形データ (smpl) の位置と、一覧表 (pdta) の中身を調べて ok に渡す。だめなら ng(理由の名前)
+// 波形データ (smpl) の位置と、一覧表 (pdta) の中身を調べて ok に渡す。だめなら ng(理由の名前)。
+// 中の関数は「次に行う操作」を返し、最後の then で 1 回だけ実行する。先に ok を呼んでしまうと、
+// ok の中で起きた別のエラーまで「ファイルを読めない」と表示してしまうため
 export const readLayout = (file) => (ok) => (ng) => () => {
   (async () => {
     const head = file.size >= 12 ? await readPart(file, 0, 12) : null;
     if (!head || tag(head)(0) !== 'RIFF' || tag(head)(8) !== 'sfbk') return ng('notSf2');
+    // 同じ種類の LIST が 2 つ以上あれば、最初のものを使う (??=)
     let smpl, pdta;
     for (const list of await listChunks(file, 12, file.size)) {
       if (list.id !== 'LIST' || list.size < 4) continue;
+      // LIST の中身の先頭 4 文字が種類で、その後ろにチャンクが並ぶ
       const kind = tag(await readPart(file, list.at, 4))(0);
       if (kind === 'sdta') smpl ??= (await listChunks(file, list.at + 4, list.at + list.size)).find((c) => c.id === 'smpl');
       if (kind === 'pdta') pdta ??= await readPart(file, list.at + 4, list.size - 4);
     }
+    // 16 ビットの波形なので、サンプル数はバイト数の半分
     return smpl && pdta ? ok({ pdta, smplAt: smpl.at, smplFrames: Math.floor(smpl.size / 2) }) : ng('broken');
   })().then((run) => run(), () => ng('unreadable')());
 };
 
 // ---- 読んだ波形の置き場
 // 同じ波形は 1 回だけ読み、AudioBuffer にして置いておく。合計がこの大きさ (バイト) を超えたら、長く使っていないものから捨てる
-// (捨てた波形も、鳴っている音は最後まで鳴る。次に使うときに読み直す)
+// (捨てた波形も、鳴っている音は最後まで鳴る。次に使うときに読み直す)。
+// 384MB は、44100 Hz の波形で約 38 分ぶん。普通の曲なら、使う波形がすべて収まる。大きくしすぎると、スマートフォンでページが落ちる
 const CACHE_BYTES = 384 * 1024 * 1024;
 const FRAME_BYTES = 4; // AudioBuffer の 1 サンプル (32 ビットの小数)
 // ready 読んだ波形 (使った順に並べておく)、loading 読んでいる途中のもの、bytes 合計の大きさ、turn 先読みの番号、
 // onError 読めなかったときに 1 回だけ呼ぶ処理
 export const newCache = (onError) => () => ({ ready: new Map(), loading: new Map(), bytes: 0, turn: 0, onError });
-// 置いてある波形 (なければ null)。使ったものは、並びの最後 (= 一番新しい) に移す
+// 置いてある波形 (なければ null)。使ったものは、並びの最後 (= 一番新しい) に移す。
+// Map は入れた順を覚えているので、消して入れ直すだけで「最後に使った順」になる
 export const findSample = (cache) => (key) => () => {
   const buffer = cache.ready.get(key);
   if (!buffer) return null;
@@ -58,6 +73,8 @@ export const findSample = (cache) => (key) => () => {
   cache.ready.set(key, buffer);
   return buffer;
 };
+// 読んだ波形を置き、合計が上限を超えた分だけ、先頭 (= 一番長く使っていないもの) から捨てる。
+// いま置いたもの (key) は、1 つで上限を超えていても捨てない
 const keep = (cache, key, buffer) => {
   cache.ready.set(key, buffer);
   cache.bytes += buffer.length * FRAME_BYTES;
@@ -67,7 +84,8 @@ const keep = (cache, key, buffer) => {
     cache.bytes -= old.length * FRAME_BYTES;
   }
 };
-// 波形 1 つを読んで置く。もう読み始めていれば、それが終わるのを待つ。
+// 波形 1 つを読んで置く。もう読み始めていれば、それが終わるのを待つ
+// (先読みと、鳴らす直前の読み込みが重なっても、同じ所を 2 回読まない)。
 // sample は { key, start 波形データの先頭からのサンプル数, frames, rate }、smplAt は波形データの位置 (バイト)
 const loadSample = (file, smplAt, cache, { key, start, frames, rate }) => {
   let job = cache.loading.get(key);
@@ -75,10 +93,12 @@ const loadSample = (file, smplAt, cache, { key, start, frames, rate }) => {
     job = readPart(file, smplAt + start * 2, frames * 2).then((view) => {
       const buffer = new AudioBuffer({ length: frames, numberOfChannels: 1, sampleRate: rate });
       const out = buffer.getChannelData(0);
+      // 16 ビットの整数 (-32768〜32767) を、Web Audio の -1〜1 に直す
       for (let i = 0; i < frames; i++) out[i] = view.getInt16(i * 2, true) / 32768;
       keep(cache, key, buffer);
     }).catch(() => {
-      // 元のファイルが消された・書き換えられたときなど。その音は鳴らさずに続ける
+      // 元のファイルが消された・書き換えられたときなど。その音は鳴らさずに続ける。
+      // 失敗も「終わった」ことにするので、待っている側は止まらない。知らせるのは 1 回だけ (音のたびに出さない)
       cache.onError?.();
       cache.onError = null;
     }).finally(() => cache.loading.delete(key));
@@ -87,12 +107,15 @@ const loadSample = (file, smplAt, cache, { key, start, frames, rate }) => {
   return job;
 };
 // samples がすべて置き場にそろってから k を呼ぶ。もうそろっていれば、待たずにその場で呼ぶ
+// (いつも次の順番まで待つと、鍵盤を押してから鳴るまでが遅れるため)。findSample で確かめるので、使う波形は新しい扱いになり、
+// 足りない分を読む間に捨てられにくい
 export const loadSamples = (file) => (smplAt) => (cache) => (samples) => (k) => () => {
   const missing = samples.filter((s) => !findSample(cache)(s.key)());
   if (missing.length === 0) k();
   else Promise.all(missing.map((s) => loadSample(file, smplAt, cache, s))).then(() => k());
 };
 // 曲で使う波形を、使う順に 1 つずつ先に読んでおく。置き場に入りきる分まで。別の曲で呼ばれたら、そこでやめる
+// (turn が変わったことで分かる)。同時に読むと、鳴らす直前の読み込みが後回しになるので、1 つずつ読む
 export const prefetchSamples = (file) => (smplAt) => (cache) => (samples) => () => {
   const turn = ++cache.turn;
   (async () => {
@@ -105,6 +128,7 @@ export const prefetchSamples = (file) => (smplAt) => (cache) => (samples) => () 
   })();
 };
 
+// 音量の揺れの曲線 (深さ db ごとに作り置き)。入力 -1〜1 (三角波) を、-db〜+db の音量にあたる「掛ける大きさ - 1」に変える
 const curves = new Map();
 const tremoloCurve = (db) => {
   let curve = curves.get(db);
@@ -237,11 +261,13 @@ export const voiceEnd = (voice) => () => voice.end;
 
 // オフラインの書き出しを step 秒ごとに一時停止して、そのたびに k(区間の番号)(続ける処理) を呼ぶ (startRendering の前に呼んでおく)。
 // 波形の読み込みを待てるように、続けるかどうかは k に任せる
+// (続ける処理を呼ぶまで、書き出しの中の時計は止まったまま。そのため、読み込みに時間がかかっても音はずれない)
 export const onEachStep = (ctx) => (step) => (count) => (k) => () => {
   for (let i = 1; i < count; i++) ctx.suspend(i * step).then(() => k(i)(() => { ctx.resume(); })());
 };
 
 // ---- 開いた SoundFont の保存 (IndexedDB。1 つだけ保存し、次に開いたファイルで置き換える)
+// DB の名前は、アプリの名前が変わっても変えない (変えると、前に保存した SoundFont が見つからなくなる)
 const DB = 'fm-synth-player', STORE = 'soundfont', KEY = 'current';
 // run(store) の操作を 1 つして、書き込みが終わったら ok(結果)。失敗は ng(理由)
 const withStore = (mode, run, ok, ng) => {
