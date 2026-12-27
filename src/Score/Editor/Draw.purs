@@ -479,6 +479,7 @@ drawMapDown env mv = do
     gutter = gutterOf (curKeyOf s)
   dv <- fitMap mv
   let cv = mv.baseCtx
+  -- 画面の画素密度に合わせて拡大しておき、以後は CSS の px で描く。先に全体を地の色で塗る
   D.setTransform cv dv.dpr 0.0 0.0 dv.dpr 0.0 0.0
   D.setFill cv colGutter
   D.fillRect cv 0.0 0.0 dv.w dv.h
@@ -490,10 +491,13 @@ drawMapDown env mv = do
     -- いま見えている範囲: 始まりの時刻と長さ (ティック)。左端の見出しの幅 (gutter) は音符がないので除く
     tA = max 0.0 ((sl - gutter) / ppt)
     tSpan = max 1.0 (cw0 / ppt - (if sl < gutter then (gutter - sl) / ppt else 0.0))
+    -- 時刻 → 全体図の x。見えている範囲を、左右の余白を除いた幅いっぱいに広げる
     noteX t = mapLeft + ((t - tA) / tSpan) * (dv.w - mapLeft - mapRight)
+  -- 行の境目は、楽譜の段の境目をそのまま縮めた位置にする (楽譜の段と縦の位置が対応する)
   forWithIndex_ s.parts \r p -> do
     let y0 = vy (header + toN r * staffH)
     drawMapRow cv p noteX dv.w y0 (vy (header + toN (r + 1) * staffH))
+  -- 描き終えたので、次に楽譜が変わるまで描き直さない
   Ref.write false env.mapDirty
 
 -- | 縦の全体図の 1 行 (y0〜y1、幅 w): 地の色、パートの色の帯、下の区切り線、音の並び、名前とアイコン。
@@ -503,6 +507,7 @@ drawMapRow cv p noteX w y0 y1 = do
   let
     hgt = y1 - y0
     col = trackColor p.name
+  -- 地の色 → 左端のパートの色の帯 → 下の区切り線 (帯は、区切り線の分だけ短くする)
   D.setFill cv colBg
   D.fillRect cv 0.0 y0 w hgt
   D.setFill cv col
@@ -517,12 +522,14 @@ drawMapRow cv p noteX w y0 y1 = do
   -- 名前とアイコン (低い行には入らないので描かない)。音の並びに重なっても読めるように、下に地の色を敷く
   when (hgt >= mapNameRow) do
     let
+      -- 文字の大きさは行の高さに合わせる。幅の広い全体図では、名前の右にアイコンも描く
       fs = clampN 9.0 12.0 (N.floor (hgt * 0.55))
       ty = if hgt >= mapTallRow then y0 + 9.0 else y0 + hgt / 2.0 -- 文字の中心の高さ
       wide = w >= mapWideWidth
     D.setFont cv (uiFont ("bold " <> fmtNum fs <> "px"))
     D.setTextBaseline cv "middle"
     D.setTextAlign cv "left"
+    -- 地の色の大きさは、名前の幅から決める (アイコンがあれば、その分も広げる)
     tw <- D.measureText cv p.name
     D.setFill cv colMapNameBg
     D.fillRect cv (mapLeft - 1.0) (ty - fs / 2.0 - 1.0) (min (w - 8.0) (tw + (if wide then 22.0 else 4.0))) (fs + 2.0)

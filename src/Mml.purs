@@ -867,16 +867,21 @@ readNote :: forall r. Reader r -> Number -> Int -> ST r Unit
 readNote rd len letter = do
   midi <- readPitch rd letter
   legR <- Ref.new false -- 次の音へスラーでつながるか
+  -- & の後ろが音長でないときの判断: 音名でなければ終わり。音名なら高さまで読んで、同じかを比べる
+  -- (c&d- のように # - が付くことがあるので、文字だけでは決められない)
   dur <- readTied rd len \c ->
     if noteOff (lower c) < 0 then pure false
     else do
       back <- Ref.read rd.pos -- 違う高さだったらここへ戻す
       advance rd 1
       next <- readPitch rd (lower c)
+      -- 違う高さはスラー: 読む前に戻して、その音は次の周で普通の音符として読ませる。
+      -- 同じ高さはタイ: 読んだままにして true を返すと、readTied が続きの音長を足す
       when (next /= midi) do
         _ <- Ref.write back rd.pos
         void $ Ref.write true legR
       pure (next == midi)
+  -- 単音は、音が 1 つの和音として並べる (lane は 0 になる)
   legato <- Ref.read legR
   pushPitches rd dur legato [ midi ]
 
@@ -886,11 +891,14 @@ readNote rd len letter = do
 readTied :: forall r. Reader r -> Number -> (Int -> ST r Boolean) -> ST r Number
 readTied rd len again = readLength rd len >>= go
   where
+  -- total はここまでに足した長さ。1 回で & 1 つ分を読み、続きがなくなるまで繰り返す
   go total = do
     ok <- tieMark rd
     if not ok then pure total
     else do
       c <- peek rd
+      -- c4&8 のように音長が続けば、そのまま足す。それ以外は、呼び出した側 (音符か和音か) に決めてもらう。
+      -- ここで終わるときも、& 自体はもう読んでいるので残らない (c4& の後に何もなくてもエラーにしない)
       more <- if isLenStart c then pure true else again c
       if more then readLength rd len >>= \d -> go (total + d) else pure total
 
@@ -899,16 +907,21 @@ readTied rd len again = readLength rd len >>= go
 -- | 出せる高さを外れた音はエラーにして除く。音量 0 なら、音は出さずに時刻だけ進める
 pushPitches :: forall r. Reader r -> Number -> Boolean -> Array Int -> ST r Unit
 pushPitches rd dur legato pitches = do
+  -- 和音の音はどれも同じ時刻・同じ設定なので、先に 1 回だけ読む
   vol <- Ref.read rd.vol
   tick <- Ref.read rd.tick
   q <- Ref.read rd.q
   patch <- Ref.read rd.patch
   pan <- Ref.read rd.pan
   modDepth <- Ref.read rd.modDepth
+  -- 高さの検査は音量より先にする (音量 0 で書いた所の間違いも知らせるため)。
+  -- 除いた音の分も lane の番号は詰めない (残った音のボイスの割り当てが変わらない)
   for_ (A.mapWithIndex Tuple pitches) \(Tuple lane note) ->
     if note < 0 || note > maxNote then report rd (Txt.mml.outOfRange { note: show note })
     else when (vol > 0) $
+      -- スラーの音は次の音まで切れ目なく鳴らすので、gate は音長の全部。それ以外は q の割合
       pushNote rd { tick, gate: if legato then dur else gateOf dur q, len: dur, note, drum: -1, gain: volToGain vol, vol, patch, pan, modDepth, legato, lane }
+  -- 時刻を進めるのは最後に 1 回だけ (鳴らした音の数によらず、和音 1 つ分)
   void $ Ref.write (tick + dur) rd.tick
 
 -- | ゲート q で鳴らす長さ (音長の q / qDivisions。少なくとも 1 ティック)
@@ -921,6 +934,7 @@ gateOf dur q = max 1.0 ((dur * q) / qDivisions)
 readChordNotes :: forall r. Reader r -> Number -> ST r Unit
 readChordNotes rd len = do
   chord <- readChord rd
+  -- 閉じ ' がない和音や、音のない和音 (Nothing) は、readChord がエラーを知らせているので何もしない
   for_ chord \pitches -> do
     dur <- readTied rd len \c ->
       if c /= cQuote then pure false
@@ -928,7 +942,9 @@ readChordNotes rd len = do
         back <- Ref.read rd.pos -- 違う和音だったらここへ戻す
         advance rd 1
         next <- readChord rd
+        -- readChord の結果は低い順で重複がないので、書いた順が違っても ('ceg' と 'gec')、同じ音の組なら等しくなる
         let same = next == Just pitches
+        -- 違う和音は読む前に戻し、次の周で別の和音として読ませる (和音にスラーはない)
         unless same $ void $ Ref.write back rd.pos
         pure same
     pushPitches rd dur false pitches

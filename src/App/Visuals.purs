@@ -86,6 +86,7 @@ drawScope sc = do
   peak <- case mb of
     Just b -> peakOf b
     Nothing -> pure 0.0
+  -- 前のフレームも無音だったか (無音が続くあいだは、同じ線なので描き直さない)
   wasFlat <- Ref.read sc.flat
   let
     wi = max 1 (truncI (N.round (css.w * dpr)))
@@ -101,12 +102,14 @@ drawScope sc = do
       w = toN wi
       h = toN hi
     D.clearRect g 0.0 0.0 w h
+    -- 中央の線
     D.setStroke g (cssVar "--scope-mid")
     D.setLineWidth g 1.0
     D.beginPath g
     D.moveTo g 0.0 (h / 2.0)
     D.lineTo g w (h / 2.0)
     D.stroke g
+    -- 音声がまだ始まっていなければ (mb が Nothing)、中央の線だけにする
     for_ mb (drawWave g w h (1.5 * dpr))
 
 -- | 波形の線を描く (w・h はキャンバスの大きさ、lineW は線の太さ。どれも画素)。
@@ -117,6 +120,7 @@ drawWave g w h lineW buf = do
     n = TA.length buf
     at i = sampleAt buf i
     span = n / 2 -- 画面に出すサンプルの数。残りの半分は、始まりを探すのに使う
+    -- 見つからなければ (低い音や無音)、先頭から描く
     findStart i
       | i >= n - span = 0
       | at (i - 1) < 0.0 && at i >= 0.0 = i
@@ -126,9 +130,11 @@ drawWave g w h lineW buf = do
   D.setStroke g (cssVar "--scope-wave")
   D.setLineWidth g lineW
   D.beginPath g
+  -- 画素ごとに 1 点。span 個のサンプルを、幅いっぱいに引き伸ばす
   loop 0 (truncI w) \x -> do
     let
       v = at (start + Int.floor ((toN x / w) * toN span))
+      -- 振幅 0 が中央、正の値が上 (canvas の y は下向きなので引く)
       y = h / 2.0 - v * (h / 2.0) * scopeGain
     if x == 0 then D.moveTo g (toN x) y else D.lineTo g (toN x) y
   D.stroke g

@@ -672,6 +672,7 @@ mkPart name ns =
       , modDepth = modDepth
       , notes = ns <#> \n ->
           (SM.mkNote n.tick n.len (clampI SM.noteMin SM.noteMax n.note) (-1))
+            -- パートの設定と同じ値は -1 (指定なし) にして、違う音だけが値を持つようにする
             { vol = level.own n.vol
             , patch = SM.override patch n.patch
             , pan = SM.override pan n.pan
@@ -681,10 +682,13 @@ mkPart name ns =
 
 -- | パートの音量 (いちばん多い値) と、音符ごとの音量の指定。
 -- | 強弱の細かい揺れは消す (ほとんどの音がパートの音量の ±volumeJitter なら、全部をパートの音量にそろえる)
+-- | own は、音符の音量を受け取って、その音符に付ける指定 (-1 = 指定なし) を返す。
+-- | 割合が uniformVolumeRatio に届かなければ強弱のある演奏とみなし、パートの音量と違う音は全部その値を残す
 steadyVol :: Array Int -> { vol :: Int, own :: Int -> Int }
 steadyVol vols = { vol, own: if near >= uniformVolumeRatio then const (-1) else SM.override vol }
   where
   vol = mostCommon vols Mml.defaultVol
+  -- パートの音量に近い音の割合 (音がないときに 0 で割らないように、数は 1 以上にする)
   near = toN (A.length (A.filter (\v -> absI (v - vol) <= volumeJitter) vols)) / toN (max 1 (A.length vols))
 
 -- | ドラムの打点 → リズムパート R。音量の揺れが小さければ (mkPart と同じ基準)、全部パートの音量にする

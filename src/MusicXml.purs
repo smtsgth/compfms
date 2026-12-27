@@ -754,9 +754,13 @@ applyDynamics ms = A.zipWith (\t m -> m { notes = map (withVel t) m.notes }) sta
   where
   -- 小節の始まりの、書かれた順の通しの時刻
   starts = A.cons 0.0 (A.scanl (\t m -> t + m.len) 0.0 ms)
+  -- 強弱記号を通しの時刻に直して、早い順に並べる。記号は小節の中の時刻で書かれているので、小節の始まりを足す
   dyns = sortWithImpl (\a b -> a.at - b.at) (A.concat (A.zipWith (\t m -> map (\d -> d { at = t + d.at }) m.dynamics) starts ms))
+  -- くさび形の記号も同じように直し、範囲 → 強さの区間の順に変える (1 回だけ計算し、全部の音で使う)
   ramps = rampsOf dyns (wedgeSpans dyns (A.concat (A.zipWith (\t m -> map (\w -> w { at = t + w.at }) m.wedges) starts ms)))
+  -- 音の始まりと終わりの強さを決める (t は小節の始まり)。終わりの強さは、トレモロなどを細かい音に分けるときに、だんだん変えるのに使う
   withVel t n
+    -- 音に直接書かれた強さは、記号より優先する
     | n.vel >= 0.0 = n { velEnd = n.vel }
     -- 終わりの強さは、次の音と同時に始まる強弱記号を拾わないように、終わりの直前で見る
     | otherwise = n { vel = levelAt ramps (max t (t + n.at)), velEnd = levelAt ramps (max t (t + n.at + n.len - 1.0)) }
@@ -772,17 +776,23 @@ wedgeSpans dyns marks = r.done <> map (\w -> span w (w.at + wordsLen)) r.open
   -- 同じ時刻なら、前の記号の終わりを先に見る
   wedges = sortWithImpl (\a b -> if a.at /= b.at then a.at - b.at else order a - order b) marks
   order w = if isJust w.up then 1.0 else 0.0
+  -- 記号 w の範囲を、終わりを t1 として作る
   span w t1 = { t0: w.at, t1, up: w.up == Just true }
+  -- open は始まったままの記号 (早い順)、done は組にできた範囲
   r = foldl step { open: [], done: [] } (A.mapWithIndex Tuple wedges)
   step acc (Tuple i w)
+    -- 文字の記号には終わりの印がないので、その場で終わりを決める
     | w.words = acc { done = A.snoc acc.done (span w (wordsEnd i w)) }
+    -- くさび形の始まり: 終わりの印が来るまで置いておく
     | isJust w.up = acc { open = A.snoc acc.open w }
+    -- くさび形の終わり: 同じ番号の始まりと組にする。始まりのない終わりは無視する
     | otherwise = case A.findIndex (\o -> o.number == w.number) acc.open of
         Just k -> acc
           { open = fromMaybe acc.open (A.deleteAt k acc.open)
           , done = acc.done <> maybe [] (\o -> [ span o w.at ]) (A.index acc.open k)
           }
         Nothing -> acc
+  -- i は並べた中での番号。自分より後ろの記号だけを見る。強弱記号も次の記号もなければ next は無限大になり、wordsLen を使う
   wordsEnd i w =
     let
       next = foldl min N.infinity $ A.catMaybes
@@ -793,20 +803,28 @@ wedgeSpans dyns marks = r.done <> map (\w -> span w (w.at + wordsLen)) r.open
 
 -- | 強弱記号と、クレッシェンドなどの範囲を、強さの変わる区間にして、新しい順に並べる。
 -- | 同じ時刻なら、強弱記号を先に入れる (p と < が同時なら、p から始まる)
+-- | 区間の始まりの強さは「それまでの区間から決まる強さ」なので、早い順に 1 つずつ、前の結果 (rs) を見ながら足していく。
+-- | 新しい順に持つのは、levelAt が、最後に始まった区間から探せるようにするため
 rampsOf :: Array { at :: Number, vel :: Number } -> Array Span -> List Ramp
 rampsOf dyns spans = foldl add Nil (sortWithImpl (\a b -> a.t0 - b.t0) (map (\d -> { t0: d.at, t1: d.at, to: Just d.vel, up: true }) dyns <> map (\w -> { t0: w.t0, t1: w.t1, to: Nothing, up: w.up }) spans))
   where
   add rs x = case x.to of
+    -- 強弱記号: 長さのない区間にする (そこから先は、ずっと v)
     Just v -> { t0: x.t0, t1: x.t0, v0: v, v1: v } : rs
+    -- クレッシェンドなど: いまの強さ v0 から、行き先の強さ v1 まで変える
     Nothing ->
       let
         v0 = levelAt rs x.t0
+        -- 行き先の候補: 範囲の中か、終わりのすぐ後 (wedgeReach まで) の最初の強弱記号
         goal = A.find (\d -> d.at > x.t0 && d.at <= x.t1 + wedgeReach) dyns
+        -- 行き先がないときの強さ (1 段だけ変える。ベロシティの範囲は超えない)
         step = clampN 1.0 (toN maxNote) (if x.up then v0 + wedgeStep else v0 - wedgeStep)
+        -- 候補の向きが記号と合うときだけ使う (< の先に、より弱い記号があれば、1 段だけ強くしてからその記号に従う)
         v1 = case goal of
           Just d | (d.vel > v0) == x.up && d.vel /= v0 -> d.vel
           _ -> step
       in
+        -- 行き先の記号が範囲の途中にあれば、そこで終わる
         { t0: x.t0, t1: max x.t0 (min x.t1 (maybe x.t1 _.at goal)), v0, v1 } : rs
 
 -- | 時刻 t の強さ (最後に始まった区間の値。何も書かれていない間は baseVelocity)
@@ -814,8 +832,11 @@ levelAt :: List Ramp -> Number -> Number
 levelAt rs t = case rs of
   Nil -> baseVelocity
   r : rest
+    -- まだ始まっていない区間は飛ばす
     | r.t0 > t -> levelAt rest t
+    -- 終わった後は、終わりの強さが続く
     | t >= r.t1 -> r.v1
+    -- 途中なら、時間の割合で v0 と v1 の間を取る
     | otherwise -> r.v0 + (r.v1 - r.v0) * (t - r.t0) / (r.t1 - r.t0)
 
 -- ---------------------------------------------------------------- 装飾記号
@@ -1160,6 +1181,7 @@ buildScore opts title parts =
     melParts = A.zipWith melodyPart (partNames (A.length kept.lanes)) kept.lanes
     hits = A.concatMap (\x -> map (toQNote loudest x.p 1) x.drums) performed
     allParts = melParts <> (if A.null hits then [] else [ rhythmPart hits ])
+    -- 演奏の順のテンポを、範囲と小数 2 桁に収めてから、曲の終わりより後ろのものと、値の変わらないものを除く
     clean = squash (shiftTempos 0.0 endTick (map (\t -> t { bpm = Mml.clampBpm (N.round (t.bpm * 100.0) / 100.0) }) (playedTempos columns played pickup)))
     bpmAt t = foldl (\b x -> if x.tick <= t then x.bpm else b) Mml.defaultBpm clean
     sumOf f = foldl (\m p -> foldl (\n x -> n + f x.dropped) m p.measures) 0 parts
@@ -1183,9 +1205,12 @@ buildScore opts title parts =
 playedTempos :: Array (Array Measure) -> Array Played -> Number -> Array Mml.Tempo
 playedTempos columns played pickup = map (\t -> if t.tick <= pickup then t { tick = 0.0 } else t) (A.concatMap one played)
   where
+  -- 小節ごとに、書かれているテンポ (全パート分。時刻は小節の始まりから)
   written = map (A.concatMap _.tempos) columns
   -- 小節を書かれた順に見たときの、各小節の終わりのテンポ
   after = A.scanl (\b ts -> maybe b _.bpm (A.last (sortWithImpl (\x y -> x.at - y.at) ts))) Mml.defaultBpm written
+  -- 弾く小節 1 つ分: 頭に「入るときのテンポ」(前の小節の終わりのテンポ) を置き、その後に小節の中のテンポを続ける。
+  -- 頭のテンポは直前と同じことが多いが、値の変わらないものは後で squash が除く
   one p = A.cons { tick: N.round p.start, bpm: if p.index == 0 then Mml.defaultBpm else at Mml.defaultBpm (p.index - 1) after }
     (map (\t -> { tick: N.round (p.start + t.at), bpm: t.bpm }) (at [] p.index written))
 

@@ -382,6 +382,7 @@ setupSongFiles env pk songSel mml = do
     let files = D.evFiles e
     D.setValue fileMml "" -- 同じファイルをもう一度選べるようにする
     for_ (A.head files) \f -> do
+      -- 編集中の曲が消えるので、変更があれば先に確かめる
       dirty <- Ref.read env.songDirty
       ok <- if dirty then D.confirm Txt.app.confirmDiscardForFile else pure true
       when ok $ D.readFileBytes f (openFile env (D.fileName f))
@@ -391,6 +392,7 @@ setupSongFiles env pk songSel mml = do
 setupSaveButtons :: Env -> SP.Picker -> D.Element -> D.Element -> Effect Unit
 setupSaveButtons env pk songSel mml = do
   onSave "#btnSaveMml" \name text -> D.downloadText (name <> ".mml") (crlf text) "text/plain"
+  -- MIDI と MusicXML の楽器番号と名前は、音色編集で変えたものも含む、いまの音色バンクから決める
   onSave "#btnSaveMidi" \name text -> do
     bank <- Ref.read env.bank
     let r = Midi.fromMML text (gmOf bank)
@@ -403,6 +405,7 @@ setupSaveButtons env pk songSel mml = do
     D.downloadText (name <> ".musicxml") r.text "application/vnd.recordare.musicxml+xml"
   onSave "#btnSavePdf" \name text -> do
     song <- about name
+    -- 作っている間は、ボタンを押せなくして表示を変える。成功しても失敗しても done で元に戻す
     btn <- D.qs "#btnSavePdf"
     label <- D.textOf btn
     let
@@ -423,10 +426,13 @@ setupSaveButtons env pk songSel mml = do
       (\error -> showErrors [ Txt.player.texFailed { error } ])
   where
   -- ボタンを押したら、保存するファイルの名前 (拡張子なし) と MML を渡して save を実行する
+  -- MML は押した時点の内容を使う (作っている途中で書き換えても、保存するファイルは変わらない)
   onSave id save = D.on' id "click" do
     name <- baseName
     save name =<< D.getValue mml
   -- 曲を選んでいればその曲名、そうでなければ song
+  -- 選択欄の値は曲の番号で、曲を選んでいなければ負の数。safeName はファイル名に使えない文字を除くので、
+  -- 何も残らなければ、やはり song にする
   baseName = do
     v <- D.getValue songSel
     t <- D.selectedText songSel

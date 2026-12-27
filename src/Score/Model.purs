@@ -339,6 +339,7 @@ partOf t =
             , patch = override p.patch n.patch
             , pan = override p.pan n.pan
             , modDepth = override p.modDepth n.modDepth
+            -- vol などは override を使えるが、q は小数で、スラーかどうかも関わるので、ここで決める
             , slur = n.legato
             , q = if not n.legato && q /= p.q then q else -1.0
             }
@@ -453,7 +454,9 @@ lettersS = "cdefgab"
 exportMML :: Score -> String -> String
 exportMML s title = S.joinWith "\n" (header <> A.concat (A.mapWithIndex partLines s.parts)) <> "\n"
   where
+  -- 調号が未設定なら、音から推定する (下の音名の書き方 (# か -) も、この調に合わせる)
   key = fromMaybe (detectKey s.parts) s.key
+  -- 見出し: 拍子、調号 (読む人のために調の名前も添える)、自動でない音部記号のパート、題名
   header =
     [ "#meter " <> show s.meter.num <> "/" <> show s.meter.den
     , "#key " <> show key <> "   ; " <> keyName key
@@ -462,7 +465,10 @@ exportMML s title = S.joinWith "\n" (header <> A.concat (A.mapWithIndex partLine
       <> [ "; " <> (if title == "" then Txt.score.mmlTitle else title) ]
   -- 曲の終わり (楽譜の長さと、はみ出した音の終わりの遅い方)
   end = foldl max s.endTick (map (\p -> foldl (\m n -> max m (n.tick + n.len)) 0.0 p.notes) s.parts)
+  -- テンポ変更と、それを書くパートの番号。パートごとに自分の分だけを取り出して使う
   placed = placeTempos s
+  -- パート 1 つ分。テンポの時刻は「音符や休符を切る位置」としても渡す。
+  -- 曲の終わりまで休符で埋めるのは先頭のパートだけ (曲の長さを残すには 1 パートで足りる)
   partLines i p =
     let tempos = map _.tempo (A.filter (\t -> t.part == i) placed)
     in wrapLines p (emitPart p (barTicksOf s.meter) (map _.tick tempos) tempos (if i == 0 then end else 0.0) key)
@@ -472,8 +478,10 @@ exportMML s title = S.joinWith "\n" (header <> A.concat (A.mapWithIndex partLine
 -- | どこにも置けなければ先頭のパートに書き、その音はそこで切る
 placeTempos :: Score -> Array { part :: Int, tempo :: Mml.Tempo }
 placeTempos s = sortWithImpl (\a b -> a.tick - b.tick) s.tempos <#> \tempo ->
+  -- 時刻 0 のテンポは、いつも先頭のパートの始めに書く
   { part: if tempo.tick > 0.0 then fromMaybe 0 (A.findIndex (free tempo.tick) s.parts) else 0, tempo }
   where
+  -- 時刻 t をまたいで鳴る音がなければ置ける (ちょうど t で始まる音や終わる音は、切らずに済むのでよい)
   free t p = p.rhythm || not (A.any (\n -> n.tick < t && n.tick + n.len > t) p.notes)
 
 -- | パート 1 つ分の語 (@0、c4、| など) を行に組み立てる。barsPerLine 小節ごとに改行し、
@@ -482,10 +490,14 @@ wrapLines :: Part -> Array String -> Array String
 wrapLines p tokens = r.lines <> (if S.trim r.line /= "" || A.null p.notes then [ prefix <> S.trim r.line ] else [])
   where
   prefix = padEnd 3 p.name
+  -- bars はここまでの小節線の数、lines は出来上がった行、line は組み立て中の行
   r = foldl step { bars: 0, lines: [], line: "" } tokens
   step st tok
+    -- 普通の語: 空白 1 つで区切ってつなぐ (小節線の後には、もう空白がある)
     | tok /= "|" = st { line = st.line <> (if st.line /= "" && SCU.takeRight 1 st.line /= " " then " " else "") <> tok }
+    -- 行の最後の小節線: 線は書かずに改行する (小節線は読むときに無視されるので、なくても同じ曲になる)
     | (st.bars + 1) `mod` barsPerLine == 0 = { bars: st.bars + 1, lines: A.snoc st.lines (prefix <> S.trim st.line), line: "" }
+    -- 行の途中の小節線
     | otherwise = st { bars = st.bars + 1, line = st.line <> " | " }
   padEnd n str = if S.length str >= n then str else padEnd n (str <> " ")
 
