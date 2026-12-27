@@ -107,6 +107,9 @@ buildEditor env = do
 
 -- | オペレータ 1 つ (i 番) の列: 役割の表示、AM のボタン、エンベロープの図、波形の選択、数値の項目。
 -- | addUpdater で、音色を切り替えたときに表示を合わせる処理も登録する
+-- |
+-- | 役割の表示 (キャリアかモジュレータか) とエンベロープの図は、ここでは入れ物だけを作る。
+-- | 中身は ALG や値によって変わるので、refreshEditor が描く
 operatorColumn :: Env -> Int -> Effect D.Element
 operatorColumn env i = do
   col <- D.createElement "div"

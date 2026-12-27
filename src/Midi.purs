@@ -515,6 +515,7 @@ readEvents mf = { tempos: r.tempos, meters: r.meters, keys: r.keys, notes: map c
   -- 全トラックのイベントを、時刻 → トラック → トラックの中の順に並べる
   all = sortWithImpl (\x y -> if x.e.tick /= y.e.tick then toN (x.e.tick - y.e.tick) else if x.track /= y.track then toN (x.track - y.track) else toN (x.k - y.k))
     (A.concat (A.mapWithIndex (\track evs -> A.mapWithIndex (\k e -> { e, track, k }) evs) mf.tracks))
+  -- 先頭から 1 つずつ見て、状態 (EventState) を進めていく
   r = foldl step { tempos: [], meters: [], keys: [], notes: Map.empty, count: 0, open: Map.empty, chs: A.replicate midiChannels initialChannel } all
   step st { e, track } =
     let
@@ -524,15 +525,18 @@ readEvents mf = { tempos: r.tempos, meters: r.meters, keys: r.keys, notes: map c
       nkey = e.ch * (maxNote + 1) + e.a -- チャンネルと高さの組
     in
       case e.kind of
+        -- 音の始まりより前の設定だけが、その音に効く (並び順どおりに反映するので、自然にそうなる)
         "meta" -> readMeta t e st
         "program" -> setCs cs { program = e.a }
         "cc" -> setCs (control e.a e.b cs)
         "on" ->
           let
             idx = st.count
+            -- 終わりはまだ分からないので、仮に -1 を入れておく。音色や音量は、いまのチャンネルの設定を写す
             n = { start: t, end: -1.0, ch: e.ch, note: e.a, vel: e.b, program: cs.program, vol: volOf e.b cs.cc7 cs.cc11, pan: cs.pan, modDepth: cs.modDepth, track, k: idx }
           in
             st { notes = Map.insert idx n st.notes, count = idx + 1, open = Map.insert nkey (A.snoc (fromMaybe [] (Map.lookup nkey st.open)) idx) st.open }
+        -- 同じ高さの音が重なっていれば、一番古い音を終わらせる。対応する音のないノートオフは無視する
         "off" -> case Map.lookup nkey st.open >>= A.uncons of
           Just { head: idx, tail } -> st { notes = Map.update (Just <<< (_ { end = t })) idx st.notes, open = Map.insert nkey tail st.open }
           Nothing -> st
@@ -548,6 +552,7 @@ initialChannel :: Channel
 initialChannel = { program: 0, cc7: defaultChannelVolume, cc11: defaultExpression, pan: centerPan, modDepth: 0 }
 
 -- | コントロールチェンジ (番号と値) を、チャンネルの設定に反映する。使わない番号なら何も変えない
+-- | (サステインペダルの CC64 も使わない番号で、音の長さはノートオフのとおりにする)
 control :: Int -> Int -> Channel -> Channel
 control number value c
   | number == ccVolume = c { cc7 = value }
@@ -577,6 +582,7 @@ readMeta t e st
       let us = shl (byteAt e.dat 0) 16 .|. shl (byteAt e.dat 1) 8 .|. byteAt e.dat 2
       in if us > 0 then st { tempos = A.snoc st.tempos { tick: snap t, bpm: Mml.clampBpm (N.round ((usPerMinute / toN us) * 100.0) / 100.0) } } else st
   | e.meta == metaTimeSig && A.length e.dat >= 2 = st { meters = A.snoc st.meters { tick: t, n: byteAt e.dat 0, d: truncI (N.pow 2.0 (toN (byteAt e.dat 1))) } }
+  -- 24 ビット左へ送ってから戻すと、1 バイトの符号が整数全体に広がる (♭ 3 つの 253 が -3 になる)
   | e.meta == metaKeySig && A.length e.dat >= 1 = st { keys = A.snoc st.keys { tick: t, sf: shr (shl (byteAt e.dat 0) 24) 24 } }
   | otherwise = st
 

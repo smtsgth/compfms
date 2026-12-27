@@ -224,6 +224,7 @@ bindMML env = do
 setupFolding :: Effect Unit
 setupFolding = do
   -- パートの一覧と設定。初めは閉じておく
+  -- 開いた印は、一覧 (collapsed) と、一覧と楽譜を並べる外側の要素 (parts-open) の両方に付ける。並べ方は CSS が決める
   column <- D.qs ".parts-col"
   body <- D.parentEl column
   toggle <- D.qs "#scInspToggle"
@@ -236,6 +237,8 @@ setupFolding = do
       D.setClass body "parts-open" open
       D.setText arrow (if open then "▾" else "▸")
       D.setAttr toggle "aria-expanded" (if open then "true" else "false")
+  -- 覚えてある状態に合わせる。何も覚えていなければ (初めて開いたとき)、一覧は閉じ、小地図は出す。
+  -- 合わせるだけのときは保存しない (保存するのは、利用者が切り替えたときだけ)
   showParts <<< (_ == Just "1") <<< toMaybe =<< D.lsGet partsOpenKey
   D.on toggle "click" \_ -> do
     open <- not <$> Ref.read opened
@@ -254,6 +257,7 @@ setupFolding = do
     showMap on
     remember mapShownKey on
   where
+  -- 保存できない環境 (プライベートブラウズなど) では、そのページを開いている間だけ効く
   remember key on = void (D.lsSet key (if on then "1" else "0"))
 
 -- | 楽譜の記号ボタンの下に、割り当てのキーを小さく表示する。
@@ -262,15 +266,19 @@ showKeyCaps :: Effect Unit
 showKeyCaps = do
   buttons <- D.qsa ".score-tools button[title]"
   for_ buttons \b -> do
+    -- キーの書かれていないボタンでは一致しないので、何もしない
     title <- D.closestAttr b "button" "title"
     for_ (join (Re.match keyInTitle title >>= (_ `NEA.index` 1))) \key -> do
       cap <- D.createElement "kbd"
       D.setClassName cap "kc"
       D.setText cap (if key == "Delete" then "Del" else key)
+      -- 読み上げでは、説明 (title) と二重になるので読ませない
       D.setAttr cap "aria-hidden" "true"
       D.appendChild b cap
       D.setClass b "hask" true
   where
+  -- 「(」の後の、空白を含まない文字がキー。後ろの「 で切り替え」のような説明は取り除く。
+  -- そのほかの空白を含むかっこは、キーではなく説明なので一致しない
   keyInTitle = Re.unsafeRegex "\\(([^()\\s]+?)(?: で[^()]*)?\\)" Re.noFlags
 
 
@@ -415,6 +423,7 @@ setupSongSettings env = do
   -- 曲頭のテンポ: 時刻 0 の指定があれば書き換え、なければ足す (空欄などは既定の速さ。範囲は Mml.clampBpm)
   tempoEl <- D.qs "#scTempo"
   D.on tempoEl "change" \_ -> do
+    -- 数字でないときと 0 は、既定の速さに戻す
     v0 <- fromMaybe 0.0 <$> numberIn tempoEl
     let bpm = Mml.clampBpm (if v0 == 0.0 || N.isNaN v0 then Mml.defaultBpm else v0)
     editScore \s -> s
@@ -429,7 +438,9 @@ setupSongSettings env = do
     n0 <- maybe 0 (truncI <<< N.round) <$> numberIn barsEl
     editScore \s -> s { endTick = toN (clampI 1 maxBars (if n0 == 0 then 1 else n0)) * barTicks s }
   where
+  -- 楽譜だけを変える編集 (選択やカーソルはそのまま)
   editScore f = edit env \st -> st { score = f st.score }
+  -- 入力欄の数字 (前後の空白は除く)。数字でなければ Nothing
   numberIn el = N.fromString <<< S.trim <$> D.getValue el
 
 -- | カーソル位置からのテンポを尋ねて設定する (空欄なら、その位置のテンポ変更を削除)。
@@ -483,6 +494,7 @@ setupPartButtons env = do
         p = SM.newPart name false 0
         ri = A.findIndex _.rhythm st.score.parts
         at' = fromMaybe (A.length st.score.parts) ri
+      -- 加えたパートをすぐ編集できるように、選んだ状態にする
       setParts at' (fromMaybe st.score.parts (A.insertAt at' p st.score.parts))
       selectPart env at' false
   -- リズムパート R は 1 つだけ

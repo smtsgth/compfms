@@ -57,10 +57,15 @@ pushUndo env = do
 
 -- | 編集を 1 つ行う: 元に戻す記録を取り、状態を f で書き換え、表示と MML を更新する。
 -- | 楽譜を変える操作は、ほぼすべてこれを通す (ドラッグのように、記録を最初の 1 回だけにする操作は、順に自分で呼ぶ)
+-- |
+-- | f には、いまの状態が渡る。先に読んだ状態から新しい状態を作ってあるときは、引数を使わずに `edit env \_ -> 新しい状態` と書く。
+-- | 何も変わらない操作で呼ぶと「元に戻す」が 1 回空振りするので、変えるものがあるかは、呼ぶ前に確かめる
 edit :: Env -> (St -> St) -> Effect Unit
 edit env f = do
+  -- 記録は書き換える前の状態を写すので、必ず先に取る
   pushUndo env
   Ref.modify_ f env.st
+  -- false は「MML への書き戻しを省かない」(noExport)。楽譜の側で直したので、MML 欄にも反映する
   changed env false
 
 -- | 記録した状態に戻す (選択は解除し、音符の id の連番も合わせる)
@@ -174,6 +179,7 @@ transposeSel env semi = do
   let p = curPart st
   unless (Set.isEmpty st.sel || p.rhythm) do
     let p2 = p { notes = map (\n -> if Set.member n.id st.sel then n { note = clampI SM.noteMin SM.noteMax (n.note + semi) } else n) p.notes }
+    -- 試しに鳴らすのは、選んだ音のうち最初の 1 つだけ
     for_ (A.find (\n -> Set.member n.id st.sel) p2.notes) (preview env p2)
     edit env (modifyPart (const p2))
 
@@ -206,6 +212,7 @@ transposeScope env scope semi = do
       -- (一部だけの移調では、曲の調は変わらないので調号もそのまま)
       k2 = ((k + 7 * semi + 5) `mod` 12 + 12) `mod` 12 - 5
       score2 = if scope == "all" then st.score { parts = parts, key = Just k2 } else st.score { parts = parts }
+    -- 音域と対象は上で確かめてあるので、ここまで来たら必ず何かが変わる
     edit env (_ { score = score2 })
     pure ""
 
@@ -273,6 +280,7 @@ paste env = do
         p1 = if p.rhythm then p else SM.clearRange st.cursor (st.cursor + clip.span) p
         p2 = SM.resolveOverlaps ids true (p1 { notes = p1.notes <> added })
         st2 = (modifyPart (const p2) st) { sel = ids, cursor = st.cursor + clip.span }
+      -- カーソル (貼った範囲の後ろ) が曲の終わりを超えたら、楽譜を小節の区切りまで延ばす (extendEnd)
       edit env \_ -> extendEnd st2
     _ -> pure unit
 

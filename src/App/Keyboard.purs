@@ -162,6 +162,7 @@ buildKeyboard env = do
   bindPointers env kb
 
 -- | 鍵盤 kb をマウス・タッチで弾く。ポインタごとに追い、押したまま動かすとグリッサンドになる
+-- | (指ごとに別の鍵を覚えるので、何本かの指で和音も弾ける)
 bindPointers :: Env -> D.Element -> Effect Unit
 bindPointers env kb = do
   -- 指 (ポインタの番号) ごとの、いま鳴らしている鍵。鍵の外にあるときは Nothing
@@ -176,6 +177,7 @@ bindPointers env kb = do
           inside <- D.contains kb e
           a <- D.closestAttr e ".key" "data-note"
           pure if inside && a /= "" then Int.fromString a else Nothing
+  -- 押した: 鍵盤の外へ動いても続きが届くように、ポインタを鍵盤につなぎとめてから鳴らす
   D.on kb "pointerdown" \e -> do
     mn <- noteAt (D.evX e) (D.evY e)
     for_ mn \n -> do
@@ -183,6 +185,7 @@ bindPointers env kb = do
       D.setPointerCapture kb (D.evPointerId e)
       Ref.modify_ (Map.insert (D.evPointerId e) (Just n)) pointers
       kbdNoteOn env n
+  -- 動いた: 押しているポインタだけを見て、鍵が変わったときに前の音を止め、次の音を鳴らす
   D.on kb "pointermove" \e -> do
     ps <- Ref.read pointers
     for_ (Map.lookup (D.evPointerId e) ps) \old -> do
@@ -197,6 +200,7 @@ bindPointers env kb = do
       for_ (Map.lookup (D.evPointerId e) ps) \old -> do
         Ref.modify_ (Map.delete (D.evPointerId e)) pointers
         for_ old (kbdNoteOff env)
+  -- 取り消し (画面のスクロールに変わったときなど) でも、音が鳴りっぱなしにならないように止める
   D.on kb "pointerup" up
   D.on kb "pointercancel" up
 

@@ -873,6 +873,7 @@ ornamentOf st p start x = A.head (A.mapMaybe one marks)
     Just "16th" -> 2
     Just "32nd" -> 3
     _ -> 0
+  -- 上 (1) か下 (-1) の隣の音までの半音の数
   near = neighbour st p start accidentals
 
 -- | 音 p から、全音階で 1 つ上 (dir = 1) か下 (-1) の音までの、半音の数。start は音の始まりの時刻、
@@ -882,11 +883,15 @@ ornamentOf st p start x = A.head (A.mapMaybe one marks)
 -- |   3. 調号
 neighbour :: Reading -> Pitch -> Number -> Array Xml -> Int -> Int
 neighbour st p start accidentals dir =
+  -- 隣の音は 1〜3 半音の範囲に収める (臨時記号の組み合わせで、同じ高さや逆の向きになるのを防ぐ)
   dir * clampI 1 3 (dir * (natural d + alter - natural p.step - p.alter))
   where
+  -- step は、オクターブ × 7 + 音名の番号 (C = 0)。1 を足せば、オクターブの境目でも隣の音名になる
   d = p.step + dir
+  -- 臨時記号のない高さ (半音)
   natural k = 12 * divF k 7 + at 0 (modP k 7) SM.naturalPC
   alter = fromMaybe (maybe inKey _.alter earlier) (accOf <<< textOf =<< mark)
+  -- 調号で付く ♯ (1) か ♭ (-1)
   inKey = at 0 (modP d 7) (SM.keyAccs (clampI (-SM.maxKeyAccs) SM.maxKeyAccs st.fifths))
   mark = case accidentals of
     [ a ] | isNothing (attr "placement" a) -> Just a

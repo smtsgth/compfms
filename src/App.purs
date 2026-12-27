@@ -166,7 +166,9 @@ setupCredits = do
   dlg <- D.qs "#creditsDlg"
   D.on' "#btnCredits" "click" (D.setHidden dlg false)
   D.on' "#creditsClose" "click" (D.setHidden dlg true)
+  -- 背景は dlg そのもの、中の文章は dlg の子。押した所が dlg 自身のときだけ閉じる
   D.on dlg "click" \e -> when (D.isSameEl (D.evTarget e) dlg) (D.setHidden dlg true)
+  -- 閉じているときに Esc を押しても、隠したままなので何も起きない
   D.onWindow "keydown" \e -> when (D.evKey e == "Escape") (D.setHidden dlg true)
 
 -- | 選択欄と曲選択画面に曲の一覧を入れる。内蔵の曲に続けて、songs/index.json の曲 (全曲版) を足す。
