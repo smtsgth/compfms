@@ -159,6 +159,7 @@ export const downloadText = (name) => (text) => (type) => () => { downloadBlob(n
 export const downloadBytes = (name) => (bytes) => (type) => () => { downloadBlob(name, new Blob([new Uint8Array(bytes)], { type })); };
 export const downloadBlobImpl = (name) => (blob) => () => { downloadBlob(name, blob); };
 // 文字列から一時的な URL (blob:) を作る。ワークレットのコードを読み込むのに使う。作った URL は解放しない (アプリの間ずっと使うため)
+export const fileBlob = (file) => file; // File は Blob の一種
 export const textBlobUrl = (text) => (type) => () => URL.createObjectURL(new Blob([text], { type }));
 // 文字列を data: URL (中身をそのまま書き込んだ URL) にする。Blob URL のワークレットを読み込めないとき (file:// で開いた Chromium 系のブラウザ) に使う
 export const textDataUrl = (text) => (type) => `data:${type};charset=utf-8,${encodeURIComponent(text)}`;

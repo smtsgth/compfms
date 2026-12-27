@@ -39,7 +39,7 @@ async function main() {
     bundle: true, format: 'esm', loader: { '.txt': 'text', '.wasm': 'binary' }, outfile: BUNDLE, logLevel: 'error',
   });
   const app = await import(BUNDLE);
-  const failures = [...testMml(app), ...testSoundFont(app), ...await testSongs(app, process.argv.includes('--update'))];
+  const failures = [...testMml(app), ...await testSoundFont(app), ...await testSongs(app, process.argv.includes('--update'))];
   for (const f of failures) console.log('NG  ' + f);
   console.log(failures.length ? `NG: ${failures.length} 件が違います` : 'OK: すべて一致');
   process.exit(failures.length ? 1 : 0);
@@ -118,7 +118,7 @@ function testMml({ Mml, SM, Util }) {
 }
 
 // ---------------------------------------------------------------------------------------------------- 2. SoundFont
-function testSoundFont({ SF }) {
+async function testSoundFont({ SF }) {
   // Web Audio の代わり: つまみに入れた値を、節の種類ごとに記録する
   globalThis.AudioBuffer = class {
     constructor(o) { Object.assign(this, o); this.duration = o.length / o.sampleRate; this.data = new Float32Array(o.length); }
@@ -146,50 +146,73 @@ function testSoundFont({ SF }) {
     for (const k of ['BufferSource', 'Gain', 'StereoPanner', 'Oscillator', 'BiquadFilter', 'WaveShaper']) ctx['create' + k] = node(k);
     return ctx;
   };
+  // ファイルを開き、SoundFont か、開けない理由の名前を返す。
+  // Either の中身は、purs-backend-es では _1、標準のコンパイラでは value0 に入る
+  const open = (file) => new Promise((k) => SF.parse(file)(() => {})((r) => () => k(r._1 ?? r.value0))());
   // 楽器の指定 gens ([番号, 値] の並び。番号は SoundFont.purs の param) で 1 音鳴らし、できた節の並びを返す。
   // 音色 0 番、強さ 1、時刻 2 秒。波形は 48000 Hz・1000 サンプル・元の高さ 60 で、100〜900 がループ
-  const play = (gens, { note = 60, modDepth = 0, off } = {}) => {
-    // Either の Right の中身は、purs-backend-es では _1、標準のコンパイラでは value0 に入る
-    const parsed = SF.parse(tinySf2(gens))();
-    const font = parsed._1 ?? parsed.value0;
+  const play = async (gens, { note = 60, modDepth = 0, off } = {}) => {
+    const font = await open(new Blob([tinySf2(gens)]));
     if (!font?.presets) return null;
     const ctx = makeContext();
     const player = SF.newPlayer(font)(false)();
     // off を渡すと、その時刻 (秒) に離す
     const ev = { t: 2, on: true, v: 0, note, drum: -1, gain: 1, pan: 64, patch: 0, modDepth };
-    SF.play(player)(ctx)({})(0)((e) => e.t)(off ? [ev, { ...ev, t: off, on: false }] : [ev])();
+    const events = off ? [ev, { ...ev, t: off, on: false }] : [ev];
+    await new Promise((k) => SF.prepare(font)(events)(k)()); // 波形を読み終えるのを待つ
+    SF.playNow(player)(ctx)({})(0)((e) => e.t)(events)();
     const all = (kind) => ctx.made.filter((n) => n.kind === kind);
     return { source: all('BufferSource')[0], gains: all('Gain'), pan: all('StereoPanner')[0], filter: all('BiquadFilter')[0], lfos: all('Oscillator'), count: ctx.made.length };
   };
   // 番号の意味: 0・1 始まりと終わりのずらし、54 ループの種類、33〜38 音量のエンベロープ (待つ・立ち上がり・保つ・減衰・
   // サステイン・消音)、39 鍵で変わる保つ時間、8・9 フィルタの高さと共振、11 と 25〜29 フィルタのエンベロープ、
   // 23・24・6 ビブラート (始まり・速さ・深さ)、21・22・13 音量の揺れ (同じ順)。時間は 0 が 1 秒、1200 で 2 秒
-  const plain = play([]);
-  const loop = play([[54, 1]]), offset = play([[0, 10], [1, -100], [54, 1]]);
-  const env = play([[33, 0], [34, 1200], [35, 0], [36, 0], [37, 200]]);
-  const high = play([[35, 0], [39, 100]], { note: 72 });
-  const filter = play([[8, 6000], [9, 100], [11, 2400], [25, 0], [26, 0], [27, 0], [28, 0], [29, 500]]);
-  const vibrato = play([[23, 0], [24, 0], [6, 25]], { modDepth: 127 });
-  const tremolo = play([[21, 0], [22, 1200], [13, 60]]);
-  const released = play([[54, 1], [38, 0]], { off: 3 });
+  const plain = await play([]);
+  const loop = await play([[54, 1]]), offset = await play([[0, 10], [1, -100], [54, 1]]);
+  const env = await play([[33, 0], [34, 1200], [35, 0], [36, 0], [37, 200]]);
+  const high = await play([[35, 0], [39, 100]], { note: 72 });
+  const filter = await play([[8, 6000], [9, 100], [11, 2400], [25, 0], [26, 0], [27, 0], [28, 0], [29, 500]]);
+  const vibrato = await play([[23, 0], [24, 0], [6, 25]], { modDepth: 127 });
+  const tremolo = await play([[21, 0], [22, 1200], [13, 60]]);
+  const released = await play([[54, 1], [38, 0]], { off: 3 });
+  // ファイルを少しずつ読むことの確認: 読んだ範囲を記録するファイルで、読む前に鳴らした音が、順番を保って後から鳴るか
+  const lazy = async (whileWaiting) => {
+    const data = tinySf2([[54, 1]]), reads = [];
+    const file = { size: data.byteLength, slice: (from, to) => ({ arrayBuffer: async () => (reads.push(to - from), data.slice(from, to)) }) };
+    const font = await open(file), opened = reads.splice(0);
+    const ctx = makeContext(), player = SF.newPlayer(font)(true)();
+    const note = (on, t) => SF.play(player)(ctx)({})(() => 0)((e) => e.t)([{ t, on, v: 0, note: 60, drum: -1, gain: 1, pan: 64, patch: 0, modDepth: 0 }])();
+    note(true, 1);
+    note(false, 2);
+    const before = ctx.made.length;
+    whileWaiting?.(player);
+    await new Promise((k) => setTimeout(k, 20));
+    const started = ctx.made.filter((n) => n.kind === 'BufferSource');
+    if (!whileWaiting) note(true, 3); // 読んだ波形は、待たずに鳴り、読み直さない
+    return { opened: Math.max(...opened) < 1000, reads, before, calls: started.map((n) => n.calls.map((c) => c[0])), after: ctx.made.filter((n) => n.kind === 'BufferSource').length };
+  };
+  const waited = await lazy(), stopped = await lazy((player) => SF.stopVoices(player)(0)(() => true)()), panicked = await lazy((player) => SF.panic(player)());
   const rate = (s) => round(s.source.playbackRate.value);
   return check('SoundFont', [
-    ['.sf2 でないファイル', (({ value0, _1 }) => value0 ?? _1)(SF.parse(new ArrayBuffer(100))()), 'notSf2'],
-    ['元の高さなら速さ 1、1 オクターブ上は 2', [rate(plain), rate(play([], { note: 72 }))], [1, 2]],
-    ['高さの指定 (半音・セント・元の鍵・鍵の間隔)', [rate(play([[51, 12]])), rate(play([[52, -1200]])), rate(play([[58, 48]])), rate(play([[56, 0]], { note: 72 }))], [2, 0.5, 2, 1]],
+    ['.sf2 でないファイル', await open(new Blob([new ArrayBuffer(100)])), 'notSf2'],
+    ['元の高さなら速さ 1、1 オクターブ上は 2', [rate(plain), rate(await play([], { note: 72 }))], [1, 2]],
+    ['高さの指定 (半音・セント・元の鍵・鍵の間隔)', [rate(await play([[51, 12]])), rate(await play([[52, -1200]])), rate(await play([[58, 48]])), rate(await play([[56, 0]], { note: 72 }))], [2, 0.5, 2, 1]],
     ['使わない効果の節は作らない (波形・エンベロープ・消音・定位だけ)', plain.count, 4],
     ['ループの位置 (秒)', [loop.source.loop, round(loop.source.loopStart), round(loop.source.loopEnd)], [true, round(100 / 48000), round(900 / 48000)]],
     ['波形の始まりをずらすと、ループの位置も合わせる', [offset.source.buffer.length, round(offset.source.loopStart)], [890, round(90 / 48000)]],
-    ['音量を 0.1 dB 単位で下げる (係数 0.4)', round(play([[48, 500]]).gains[0].gain.calls[2][1] / plain.gains[0].gain.calls[2][1]), 0.1],
+    ['音量を 0.1 dB 単位で下げる (係数 0.4)', round((await play([[48, 500]])).gains[0].gain.calls[2][1] / plain.gains[0].gain.calls[2][1]), 0.1],
     // 1 秒待ち、2 秒で立ち上がり、1 秒保ち、100 dB あたり 1 秒の速さで 20 dB 下がる
     ['音量のエンベロープ', env.gains[0].gain.calls, [['set', 0, 2], ['set', 0, 3], ['linearRamp', 0.5, 5], ['set', 0.5, 6], ['exponentialRamp', 0.05, 6.2]]],
     ['高い鍵ほど保つ時間が短い', round(high.gains[0].gain.calls[3][2] - high.gains[0].gain.calls[2][2]), 0.5],
-    ['定位', [plain.pan.pan.value, play([[17, 500]]).pan.pan.value, play([[17, -250]]).pan.pan.value], [0, 1, -0.5]],
+    ['定位', [plain.pan.pan.value, (await play([[17, 500]])).pan.pan.value, (await play([[17, -250]])).pan.pan.value], [0, 1, -0.5]],
     ['フィルタの高さと共振', [round(filter.filter.frequency.value), round(filter.filter.Q.value)], [round(8.176 * 32), 6.99]],
     // 1 秒待ち、1 秒で開き、1 秒保ち、0.5 秒で半分の深さへ
     ['フィルタのエンベロープ', filter.filter.detune.calls, [['set', 0, 2], ['set', 0, 3], ['linearRamp', 2400, 4], ['set', 2400, 5], ['linearRamp', 1200, 5.5]]],
     ['ビブラート (音色の 25 セント + MML の m127 の 50 セント)', [round(vibrato.lfos[0].frequency.value), vibrato.lfos[0].calls[0], vibrato.gains.at(-1).gain.value], [8.176, ['start', 3], 75]],
     ['音量の揺れ', [round(tremolo.lfos[0].frequency.value), tremolo.count], [16.352, 7]],
+    ['開くときは波形を読まず、鳴らすときに 1 回だけ読む', [waited.opened, waited.reads], [true, [2000]]],
+    ['波形を読み終えてから、鳴らす・離すの順に行い、次はすぐ鳴る', [waited.before, waited.calls, waited.after], [0, [['start', 'stop']], 2]],
+    ['読み終える前に止めた音は鳴らない', [stopped.after, panicked.after], [0, 0]],
     ['離したら、指定の時間で消す', [released.gains[1].gain.calls.at(-1), released.source.calls.at(-1)], [['exponentialRamp', 0.001, 4], ['stop', 4]]],
   ]);
 }

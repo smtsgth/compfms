@@ -157,7 +157,8 @@ compileSong env = do
 
 -- | from0 秒から再生を始める。
 -- | MML を読み直し、音声を準備し、再生を一度止めてから、先読みのタイマー (scheduleIntervalMs ごとの schedule) を動かす。
--- | 曲の後ろへ飛んだときは先頭から。ピアノロール用に音符の一覧も作る
+-- | 曲の後ろへ飛んだときは先頭から。
+-- | SoundFont では、曲の初めの波形をファイルから読み終えるのを待って始める (待っている間に止めたり、別の曲を再生したりしたら、始めない)
 play :: Env -> Number -> Effect Unit
 play env from0 = do
   let from1 = if from0 > 0.0 then from0 else 0.0
@@ -167,32 +168,40 @@ play env from0 = do
   else ensureAudio env do
     -- 前の再生を止めてから、状態を作り直す。曲の長さを超える位置からの再生は、先頭からにする
     stop env
-    let fromSec = if from1 >= song.duration then 0.0 else from1
-    now <- Au.currentTime
-    Ref.write (Just song) env.song
-    setRollNotes song.events trackColor
-    -- 曲の頭 (0 秒) にあたる、音声の時計の時刻。途中から始めるときは、その分だけ過去になる
-    Ref.write (now + startDelay - fromSec) env.startTime
+    ticket <- Ref.read env.stops
+    bank <- Ref.read env.bank
     let
+      fromSec = if from1 >= song.duration then 0.0 else from1
       -- 始める位置より前のイベントを飛ばす (計算の誤差で、ちょうどその位置の音を落とさないように、わずかに余裕を見る)
-      skip i = case A.index song.events i of
-        Just e | e.time < fromSec - 1.0e-9 -> skip (i + 1)
-        _ -> i
-    Ref.write (skip 0) env.cursor
-    Ref.write 0.0 env.loopOffset
-    Ref.write true env.playing
-    buildTrackMonitor env song
-    -- すぐに 1 回予約し、あとは一定の間隔で少しずつ先の分を予約していく
-    schedule env
-    t <- D.setInterval scheduleIntervalMs (schedule env)
-    Ref.write t env.timer
-    btn <- D.qs "#btnPlay"
-    D.setClass btn "active" true
+      first = fromMaybe (A.length song.events) (A.findIndex (\e -> e.time >= fromSec - 1.0e-9) song.events)
+    Au.prepareSong (A.drop first song.events <#> \e -> toEngineEvent bank e e.time) do
+      current <- Ref.read env.stops
+      when (current == ticket) $ begin env song fromSec first
+
+-- | 曲の fromSec 秒の位置 (イベントの番号では first) から鳴らし始める。ピアノロール用に音符の一覧も作る
+begin :: Env -> Mml.Song -> Number -> Int -> Effect Unit
+begin env song fromSec first = do
+  now <- Au.currentTime
+  Ref.write (Just song) env.song
+  setRollNotes song.events trackColor
+  -- 曲の頭 (0 秒) にあたる、音声の時計の時刻。途中から始めるときは、その分だけ過去になる
+  Ref.write (now + startDelay - fromSec) env.startTime
+  Ref.write first env.cursor
+  Ref.write 0.0 env.loopOffset
+  Ref.write true env.playing
+  buildTrackMonitor env song
+  -- すぐに 1 回予約し、あとは一定の間隔で少しずつ先の分を予約していく
+  schedule env
+  t <- D.setInterval scheduleIntervalMs (schedule env)
+  Ref.write t env.timer
+  btn <- D.qs "#btnPlay"
+  D.setClass btn "active" true
 
 -- | 再生を止める。タイマーを止め、鳴っている曲のボイスをリリースへ、画面の鳴っている音の表示も消す。
 -- | 鍵盤・パッドで弾いている音 (seqVoices 以降のボイス) は止めない
 stop :: Env -> Effect Unit
 stop env = do
+  Ref.modify_ (_ + 1) env.stops -- 準備を待っている再生も取りやめる
   clearIntervalRef env.timer
   pl <- Ref.read env.playing
   when pl $ Au.postStop (A.range 0 (seqVoices - 1))

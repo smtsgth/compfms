@@ -13,12 +13,13 @@ module SoundFont where
 import Prelude
 
 import Data.Array as A
-import Data.ArrayBuffer.Types (ArrayBuffer)
 import Data.Either (Either(..))
 import Data.Foldable (foldl, for_)
 import Data.Int as Int
+import Data.Lazy (Lazy, defer, force)
 import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
+import Data.Nullable (Nullable, toMaybe)
 import Data.Number (pow)
 import Data.String.CodeUnits as SCU
 import Data.Traversable (for, traverse)
@@ -29,22 +30,20 @@ import Midi (drumToGM)
 import Mml as Mml
 import Presets (centerPan, drumFirst, extFirst, maxNote, middleC, presetBank)
 import Synth.Types (EngineEvent)
-import Web.Dom (File)
+import Web.Dom (Blob)
 
 -- ================================================================== ブラウザの機能 (実体は SoundFont.js)
 
 -- | ファイルの中身を、バイト位置を指定して読むもの (DataView)。整数はリトルエンディアン
 foreign import data View :: Type
--- | 作った波形の置き場
+-- | 読んだ波形の置き場
 foreign import data Cache :: Type
 -- | 鳴らせる形にした波形 (AudioBuffer)
 foreign import data Buffer :: Type
 -- | 鳴らしている音 1 つ (音の出どころ、LFO、消音のつまみ、終わる時刻)
 foreign import data Voice :: Type
 
--- | ファイルの中身から View を作る
-foreign import newView :: ArrayBuffer -> View
--- | 全体のバイト数
+-- | View の全体のバイト数
 foreign import byteLength :: View -> Int
 -- | 符号なし 8 ビット。i8・u16 なども同じで、整数はバイト位置
 foreign import u8 :: View -> Int -> Int
@@ -58,12 +57,16 @@ foreign import i16 :: View -> Int -> Int
 foreign import u32 :: View -> Int -> Int
 -- | 4 文字の名札 (チャンクの種類。"RIFF" や "shdr" など)
 foreign import tag :: View -> Int -> String
--- | 波形を取り出す。引数は、ファイル、始まりのバイト位置、サンプル数、サンプルレート
-foreign import sampleBuffer :: View -> Int -> Int -> Number -> Effect Buffer
--- | 空の置き場を作る
-foreign import newCache :: Effect Cache
--- | 番号の波形が置き場にあればそれを、なければ作って置いてから返す
-foreign import cached :: Cache -> Int -> Effect Buffer -> Effect Buffer
+-- | ファイルの、波形データの場所と一覧表を調べる (波形そのものは読まない)。引数は、できたときと、だめなとき (理由の名前)
+foreign import readLayout :: Blob -> (Layout -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+-- | 空の置き場を作る。引数は、波形を読めなかったときに 1 回だけ行う処理
+foreign import newCache :: Effect Unit -> Effect Cache
+-- | 置き場にある波形
+foreign import findSample :: Cache -> String -> Effect (Nullable Buffer)
+-- | 波形がすべて置き場にそろってから、続きを行う (そろっていれば、待たずにその場で)。引数は、ファイル、波形データの位置、置き場、波形、続き
+foreign import loadSamples :: Blob -> Number -> Cache -> Array SampleRef -> Effect Unit -> Effect Unit
+-- | 波形を、並んでいる順に裏で読んでおく
+foreign import prefetchSamples :: Blob -> Number -> Cache -> Array SampleRef -> Effect Unit
 -- | 時刻 (秒) に音を鳴らし始める。引数は、音声、出力先、波形、鳴らし方、時刻
 foreign import startVoice :: forall ctx node. ctx -> node -> Buffer -> VoiceParams -> Number -> Effect Voice
 -- | 時刻 (秒) から、指定した秒数をかけて音を消す。もう消え始めている音には何もしない
@@ -74,10 +77,15 @@ foreign import killVoice :: Voice -> Effect Unit
 foreign import voiceStart :: Voice -> Number
 -- | 鳴り終わる時刻 (秒)。離していない繰り返しの波形では無限大
 foreign import voiceEnd :: Voice -> Effect Number
--- | WAV の書き出し用: 書き出しの途中で、一定の間隔ごとに処理をはさむ (実体は SoundFont.js)
-foreign import onEachStep :: forall ctx. ctx -> Number -> Int -> (Int -> Effect Unit) -> Effect Unit
--- | 選ばれたファイルの中身を読む
-foreign import readBuffer :: File -> (ArrayBuffer -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+-- | WAV の書き出し用: 書き出しの途中で、一定の間隔ごとに止めて処理をはさむ。処理には、区間の番号と「書き出しを続ける」操作を渡す
+foreign import onEachStep :: forall ctx. ctx -> Number -> Int -> (Int -> Effect Unit -> Effect Unit) -> Effect Unit
+
+-- | ファイルの中の場所。pdta は一覧表 (メモリに読んだもの)、smplAt は波形データの位置 (バイト)、smplFrames はその長さ (サンプル数)。
+-- | 2GB を超えるファイルでも桁があふれないように、位置は Number で持つ
+type Layout = { pdta :: View, smplAt :: Number, smplFrames :: Int }
+
+-- | ファイルから読む波形 1 つ。key は置き場での名前、start は波形データの先頭からのサンプル数
+type SampleRef = { key :: String, start :: Int, frames :: Int, rate :: Number }
 
 -- | startVoice に渡す、鳴らし方。時間は秒、loopStart・loopEnd は波形の中の位置 (秒)
 type VoiceParams =
@@ -113,10 +121,10 @@ type VoiceParams =
   , lfoVolume :: Number
   }
 
--- | 開いた SoundFont のブラウザへの保存 (名前とファイルの中身)。次に開いたときに loadSaved で読み戻す
-foreign import storeSaved :: String -> ArrayBuffer -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
--- | 保存した SoundFont があれば、名前と中身を渡す (なければ何もしない)
-foreign import loadSaved :: (String -> ArrayBuffer -> Effect Unit) -> Effect Unit
+-- | 開いた SoundFont のブラウザへの保存 (名前とファイル)。次に開いたときに loadSaved で読み戻す
+foreign import storeSaved :: String -> Blob -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
+-- | 保存した SoundFont があれば、名前とファイルを渡す (なければ何もしない)
+foreign import loadSaved :: (String -> Blob -> Effect Unit) -> Effect Unit
 -- | 保存した SoundFont を消す。引数は、できたときと、失敗したとき
 foreign import removeSaved :: Effect Unit -> (String -> Effect Unit) -> Effect Unit
 
@@ -133,12 +141,13 @@ type Gens = Map.Map Int Int
 type Region =
   { keyLo :: Int, keyHi :: Int, velLo :: Int, velHi :: Int, sample :: Int, gens :: Gens }
 
--- | 開いた SoundFont。view ファイルの中身、samples 波形の見出し、buffers 作った波形の置き場
+-- | 開いた SoundFont。file ファイル (波形は、使うときにここから読む)、samples 波形の見出し、buffers 読んだ波形の置き場
 type Font =
-  { view :: View
-  , smpl :: Int -- ^ 波形データの先頭の位置 (バイト)
+  { file :: Blob
+  , smpl :: Number -- ^ 波形データの先頭の位置 (バイト)
   , samples :: Array Sample
-  , presets :: Map.Map Int (Array Region) -- ^ presetKey (バンクと番号) → 鳴らし方
+  -- ^ presetKey (バンクと番号) → 鳴らし方。大きなファイルではすべてを組み立てると重いので、使うときに組み立てる (Lazy)
+  , presets :: Map.Map Int (Lazy (Array Region))
   , buffers :: Cache
   }
 
@@ -291,14 +300,13 @@ chunks view from to = go from []
         in if size < 0 || p + 8 + size > to then acc
            else go (p + 8 + size + size `mod` 2) (A.snoc acc { id: tag view p, at: p + 8, size })
 
--- | ArrayBuffer を SoundFont として読む。読めなければ Left (理由の名前: "notSf2" / "compressed" / "broken")
-parse :: ArrayBuffer -> Effect (Either String Font)
-parse buffer = do
-  let view = newView buffer
-  if byteLength view < 12 || tag view 0 /= "RIFF" || tag view 8 /= "sfbk" then pure (Left "notSf2")
-  else do
-    cache <- newCache
-    pure (build view cache)
+-- | ファイルを SoundFont として開き、結果を k に渡す。
+-- | 開けなければ Left (理由の名前: "notSf2" / "compressed" / "broken" / "unreadable")。
+-- | 波形は後で少しずつ読むので、そのときに読めなかったら onReadError を呼ぶ
+parse :: Blob -> Effect Unit -> (Either String Font -> Effect Unit) -> Effect Unit
+parse file onReadError k = do
+  cache <- newCache onReadError
+  readLayout file (\layout -> k (build file layout cache)) (k <<< Left)
 
 -- | 解析の本体: 必要な表をそろえ、波形・楽器・プリセットの順に読む。
 -- |
@@ -310,21 +318,14 @@ parse buffer = do
 -- | 数字の 38・22・46・4 などは、規格で決まっている 1 項目のバイト数と、その中での位置。
 -- |
 -- | 途中で足りないものがあれば、そこで Left (理由) を返して終わる
-build :: View -> Cache -> Either String Font
-build view buffers = do
+build :: Blob -> Layout -> Cache -> Either String Font
+build file { pdta: view, smplAt, smplFrames } buffers = do
   let
-    lists = A.filter (\c -> c.id == "LIST") (chunks view 12 (byteLength view))
-    listOf name = case A.find (\c -> tag view c.at == name) lists of
-      Just c -> chunks view (c.at + 4) (c.at + c.size)
-      Nothing -> []
-    pdta = listOf "pdta"
+    pdta = chunks view 0 (byteLength view)
     -- 各表の最後の項目は終わりの目印なので、数に入れない
     table name width = case A.find (\c -> c.id == name) pdta of
       Just c | c.size >= width -> Right { at: c.at, count: c.size / width - 1 }
       _ -> Left "broken"
-  smpl <- case A.find (\c -> c.id == "smpl") (listOf "sdta") of
-    Just c -> Right c
-    Nothing -> Left "broken"
   phdr <- table "phdr" itemSize.phdr
   pbag <- table "pbag" itemSize.bag
   pgen <- table "pgen" itemSize.gen
@@ -336,8 +337,8 @@ build view buffers = do
   when (A.any (\i -> u16 view (shdr.at + i * itemSize.shdr + 44) / 16 `mod` 2 == 1) (rangeTo 0 shdr.count)) (Left "compressed")
   let
     samples = times shdr.count (readSample view shdr)
-    -- 楽器を先に読んでおき、プリセットから番号で引く (同じ楽器を、いくつものプリセットが使う)
-    instruments = times inst.count \i ->
+    -- 楽器は、プリセットから番号で引く (同じ楽器を、いくつものプリセットが使う)。中身を読むのは、初めて使うとき
+    instruments = times inst.count \i -> defer \_ ->
       let p = inst.at + i * itemSize.inst
       in splitGlobal param.sampleId (zones view ibag igen (u16 view (p + 20)) (u16 view (p + 20 + itemSize.inst)))
     -- プリセットの見出しは、+20 音色番号、+22 バンク、+24 最初の区画の番号 (終わりは、次の見出しの同じ場所)。
@@ -347,15 +348,15 @@ build view buffers = do
         p = phdr.at + i * itemSize.phdr
         ps = splitGlobal param.instrument (zones view pbag pgen (u16 view (p + 24)) (u16 view (p + 24 + itemSize.phdr)))
         -- プリセットの区画ごとに、指している楽器の区画をすべて重ねる
-        regions = ps.locals >>= \pz -> case Map.lookup param.instrument pz >>= A.index instruments of
+        regions _ = ps.locals >>= \pz -> case force <$> (Map.lookup param.instrument pz >>= A.index instruments) of
           Nothing -> []
           Just ins -> ins.locals # A.mapMaybe \iz ->
             -- Map.union は左が優先: 個別の指定 → 全体の指定 → 規格の既定値、の順に探すことになる
-            region samples (smpl.size / 2) (Map.union pz ps.global) (Map.union iz (Map.union ins.global defaults))
+            region samples smplFrames (Map.union pz ps.global) (Map.union iz (Map.union ins.global defaults))
       in
-        Tuple (presetKey (u16 view (p + 22)) (u16 view (p + 20))) regions
+        Tuple (presetKey (u16 view (p + 22)) (u16 view (p + 20))) (defer regions)
     presets = Map.fromFoldable (times phdr.count preset)
-  if Map.isEmpty presets then Left "broken" else Right { view, smpl: smpl.at, samples, presets, buffers }
+  if Map.isEmpty presets then Left "broken" else Right { file, smpl: smplAt, samples, presets, buffers }
 
 -- | 波形の表 (shdr) の i 番目。1 項目は 46 バイトで、先頭の 20 バイト (名前) は使わない。
 -- | 位置 (start など) は smpl の先頭から数えたサンプル数。key は元の音程 (MIDI の番号)、correction はそのずれ (セント)
@@ -447,6 +448,10 @@ minRelease = 0.01
 maxRelease :: Number
 maxRelease = 20.0
 
+-- | 再生を始める前に、曲の初めの何秒ぶんの波形がそろうのを待つか
+leadSeconds :: Number
+leadSeconds = 2.0
+
 -- | 鳴らしている音 1 つと、離したときの消音の時間 (秒)
 type Sounding = { voice :: Voice, release :: Number }
 
@@ -459,6 +464,8 @@ type Player =
   , exclusive :: Ref.Ref (Map.Map Int (Array Sounding))
   -- ^ 停止のために覚えておく、予約した音と鳴っている音 (ボイス番号付き)。WAV 書き出しでは使わない
   , sounding :: Ref.Ref (Array { v :: Int, s :: Sounding })
+  -- ^ 波形を読み終えるのを待っている音 (play に渡されたまとまりごと。先頭のまとまりを読んでいる)
+  , waiting :: Ref.Ref (Array (Array EngineEvent))
   , live :: Boolean
   }
 
@@ -468,10 +475,14 @@ newPlayer font live = do
   held <- Ref.new Map.empty
   exclusive <- Ref.new Map.empty
   sounding <- Ref.new []
-  pure { font, held, exclusive, sounding, live }
+  waiting <- Ref.new []
+  pure { font, held, exclusive, sounding, waiting, live }
+
+-- | 鳴らすプリセットと鍵
+type Target = { bank :: Int, program :: Int, key :: Int, drum :: Boolean }
 
 -- | 音色番号と音程 → SoundFont のプリセットと鳴らすキー
-target :: Int -> Int -> { bank :: Int, program :: Int, key :: Int, drum :: Boolean }
+target :: Int -> Int -> Target
 target patch note
   | patch >= drumFirst =
       { bank: drumBank, program: 0, key: maybe note drumToGM (SCU.charAt (patch - drumFirst) Mml.drums), drum: true }
@@ -482,12 +493,12 @@ target patch note
 regionsOf :: Font -> Int -> Int -> Boolean -> Array Region
 regionsOf font bank program drum =
   case Map.lookup (presetKey bank program) font.presets of
-    Just r -> r
+    Just r -> force r
     Nothing -> case Map.lookup (presetKey bank 0) font.presets of
-      Just r -> r
+      Just r -> force r
       Nothing
         | drum -> []
-        | otherwise -> fromMaybe [] (map _.value (Map.findMin font.presets))
+        | otherwise -> maybe [] (force <<< _.value) (Map.findMin font.presets)
 
 -- | 項目の値 (なければ 0)
 gen :: Gens -> Int -> Int
@@ -505,12 +516,50 @@ ratioOf cents = pow 2.0 (cents / 1200.0)
 amplitude :: Number -> Number
 amplitude db = pow 10.0 (-db / 20.0)
 
--- | 波形 id の start〜end の部分を、鳴らせる形にする (一度作ったら使い回す)
-bufferOf :: Font -> Int -> Sample -> Int -> Int -> Effect Buffer
-bufferOf font id s start end =
-  -- 開始位置をずらす指定があるときは、別の波形として作る
-  cached font.buffers (id * 100000 + start - s.start)
-    (sampleBuffer font.view (font.smpl + start * 2) (end - start) (sampleRateOf s))
+-- | 波形 id の start〜end の部分。使う範囲をずらす指定があるときは、別の波形として扱う
+sampleRef :: Int -> Sample -> Int -> Int -> SampleRef
+sampleRef id s start end =
+  { key: show id <> ":" <> show start <> ":" <> show end, start, frames: end - start, rate: sampleRateOf s }
+
+-- | 音 1 つに使う鳴らし方: 鳴らすプリセットと鍵 (to) と、鍵と強さの範囲に合うもの (いくつか重なることもある)
+matching :: Font -> EngineEvent -> { to :: Target, regions :: Array Region }
+matching font ev = { to, regions: A.filter fits (regionsOf font to.bank to.program to.drum) }
+  where
+  to = target ev.patch ev.note
+  vel = velocityOf ev
+  fits r = to.key >= r.keyLo && to.key <= r.keyHi && vel >= r.velLo && vel <= r.velHi
+
+-- | 音の強さ (1〜127)。鳴らし方を選ぶのに使う
+velocityOf :: EngineEvent -> Int
+velocityOf ev = clamp 1 127 (Int.round (ev.gain * 127.0))
+
+-- | これらの音を鳴らすのに要る波形 (最初に使う順、重複なし)
+samplesFor :: Font -> Array EngineEvent -> Array SampleRef
+samplesFor font events = distinct _.key do
+  -- 音色・高さ・強さが同じ音は、同じ波形を使うので 1 回だけ調べる
+  ev <- distinct (\e -> (e.patch * 128 + e.note) * 128 + velocityOf e) (A.filter _.on events)
+  let { to, regions } = matching font ev
+  r <- regions
+  A.mapMaybe (map \s -> let v = voiceOf ev to.key s r.gens in sampleRef r.sample s v.start v.end) [ A.index font.samples r.sample ]
+
+-- | f の値が同じものを、最初の 1 つだけ残す (並びは変えない)
+distinct :: forall a b. Ord b => (a -> b) -> Array a -> Array a
+distinct f xs = A.mapWithIndex Tuple xs
+  # A.nubBy (\(Tuple _ a) (Tuple _ b) -> compare (f a) (f b))
+  # map \(Tuple _ a) -> a
+
+-- | 音を鳴らすのに要る波形がそろってから、続きを行う (そろっていれば、待たずにその場で)
+prepare :: Font -> Array EngineEvent -> Effect Unit -> Effect Unit
+prepare font events = loadSamples font.file font.smpl font.buffers (samplesFor font events)
+
+-- | 曲の再生の準備: 初めの leadSeconds 秒の波形がそろったら続きを行い、残りは鳴らす順に裏で読んでおく。
+-- | events の t は秒 (時刻順。再生を始める位置から)
+prepareSong :: Font -> Array EngineEvent -> Effect Unit -> Effect Unit
+prepareSong font events k = prepare font (A.takeWhile (\e -> e.t < from + leadSeconds) events) do
+  prefetchSamples font.file font.smpl font.buffers (samplesFor font events)
+  k
+  where
+  from = maybe 0.0 _.t (A.head events)
 
 -- | 鳴らし方の指定 g と波形 s から、鍵 key を鳴らすための値をすべて決める (ここでは、まだ鳴らさない)。
 -- | start・end は波形のうち使う範囲 (サンプルの番号)、release は離したときの消音の時間 (秒)、params はそのほかのつまみ。
@@ -598,18 +647,41 @@ voiceOf ev key s g =
   in
     { start, end, release, params }
 
--- | 1 つの鳴らし方を、時刻 t に始める (指している波形がなければ Nothing)
+-- | 1 つの鳴らし方を、時刻 t に始める (波形がないとき・読めなかったときは Nothing)
 startRegion :: forall ctx node. Font -> ctx -> node -> EngineEvent -> Int -> Region -> Number -> Effect (Maybe Sounding)
-startRegion font ctx out ev key r t = for (A.index font.samples r.sample) \s -> do
-  let v = voiceOf ev key s r.gens
-  -- 波形は、同じ範囲なら作ったものを使い回す
-  buffer <- bufferOf font r.sample s v.start v.end
-  voice <- startVoice ctx out buffer v.params t
-  pure { voice, release: v.release }
+startRegion font ctx out ev key r t = case A.index font.samples r.sample of
+  Nothing -> pure Nothing
+  Just s -> do
+    let v = voiceOf ev key s r.gens
+    -- 波形は prepare が読んでおいたもの
+    found <- toMaybe <$> findSample font.buffers (sampleRef r.sample s v.start v.end).key
+    for found \buffer -> do
+      voice <- startVoice ctx out buffer v.params t
+      pure { voice, release: v.release }
 
--- | 音を鳴らす。now は今の時刻 (秒)、at はイベントの時刻 (秒) を返す関数 (過ぎていれば now にする)
-play :: forall ctx node. Player -> ctx -> node -> Number -> (EngineEvent -> Number) -> Array EngineEvent -> Effect Unit
-play player ctx out now at events = do
+-- | 音を鳴らす。波形をまだ読んでいなければ、読み終えてから鳴らす (その分だけ遅れる)。
+-- | 「離す」が「鳴らす」を追い越さないように、待っている音があれば、その後ろに並べて順に鳴らす。
+-- | clock は今の時刻 (秒) を読む操作
+play :: forall ctx node. Player -> ctx -> node -> Effect Number -> (EngineEvent -> Number) -> Array EngineEvent -> Effect Unit
+play player ctx out clock at events = do
+  before <- Ref.read player.waiting
+  Ref.write (A.snoc before events) player.waiting
+  when (A.null before) next
+  where
+  -- 先頭のまとまりを用意して鳴らし、なくなるまで繰り返す
+  next = Ref.read player.waiting >>= A.head >>> case _ of
+    Nothing -> pure unit
+    Just first -> prepare player.font first do
+      -- 待っている間に止められた音は、列から除かれているので、読み直す
+      queue <- Ref.read player.waiting
+      Ref.write (A.drop 1 queue) player.waiting
+      now <- clock
+      for_ (A.head queue) (playNow player ctx out now at)
+      next
+
+-- | 音を鳴らす (波形は prepare でそろえておく)。now は今の時刻 (秒)、at はイベントの時刻 (秒) を返す関数 (過ぎていれば now にする)
+playNow :: forall ctx node. Player -> ctx -> node -> Number -> (EngineEvent -> Number) -> Array EngineEvent -> Effect Unit
+playNow player ctx out now at events = do
   -- 鳴り終わった音を忘れる
   when player.live do
     old <- Ref.read player.sounding
@@ -622,10 +694,7 @@ play player ctx out now at events = do
   -- 鳴らす: 鍵と強さに合う鳴らし方 (いくつか重なることもある) を、すべて同時に始める
   noteOn t ev = do
     let
-      to = target ev.patch ev.note
-      vel = clamp 1 127 (Int.round (ev.gain * 127.0))
-      matched = A.filter (\r -> to.key >= r.keyLo && to.key <= r.keyHi && vel >= r.velLo && vel <= r.velHi)
-        (regionsOf player.font to.bank to.program to.drum)
+      { to, regions: matched } = matching player.font ev
       classes = A.nub (A.filter (_ /= 0) (map (\r -> gen r.gens param.exclusive) matched))
       classKey c = presetKey to.bank to.program * 128 + c
     -- 同じボイスで鳴っている音と、同じ排他クラスの音を止める
@@ -657,16 +726,18 @@ renderStep :: Number
 renderStep = 1.0
 
 -- | 曲全体を OfflineAudioContext に描く (events の t は秒、時刻順)。最初に全部を予約すると、音の数だけノードができて遅いので、
--- | renderStep 秒ごとに止めながら、次の区間の音を足していく
-render :: forall ctx node. Font -> ctx -> node -> Number -> Array EngineEvent -> Effect Unit
-render font ctx out duration events = do
+-- | renderStep 秒ごとに止めながら、次の区間の音を足していく。波形も区間ごとに読む。
+-- | 最初の区間の用意ができたら k を呼ぶ (そこで書き出しを始める)
+render :: forall ctx node. Font -> ctx -> node -> Number -> Array EngineEvent -> Effect Unit -> Effect Unit
+render font ctx out duration events k = do
   player <- newPlayer font false
   let
     -- 区間 i (i 番目の renderStep 秒) の音を予約する。0 番は 1 番の分もまとめる
-    part i = play player ctx out 0.0 _.t
-      (A.filter (\e -> e.t < Int.toNumber (i + 2) * renderStep && (i == 0 || e.t >= Int.toNumber (i + 1) * renderStep)) events)
-  part 0
+    part i done = do
+      let es = A.filter (\e -> e.t < Int.toNumber (i + 2) * renderStep && (i == 0 || e.t >= Int.toNumber (i + 1) * renderStep)) events
+      prepare font es (playNow player ctx out 0.0 _.t es *> done)
   onEachStep ctx renderStep (Int.ceil (duration / renderStep)) part
+  part 0 k
 
 -- | 指定したボイスの、予約した音を取り消し、鳴っている音を消音する (曲の停止)
 stopVoices :: Player -> Number -> (Int -> Boolean) -> Effect Unit
@@ -675,6 +746,8 @@ stopVoices player now isTarget = do
   _ <- traverse stop (A.filter (\x -> isTarget x.v) xs)
   Ref.write (A.filter (\x -> not (isTarget x.v)) xs) player.sounding
   Ref.modify_ (Map.filterKeys (not <<< isTarget)) player.held
+  -- 波形を待っている音も取り消す (まとまりの数は、play が数えているので変えない)
+  Ref.modify_ (map (A.filter (\e -> not (isTarget e.v)))) player.waiting
   where
   stop x =
     if voiceStart x.s.voice > now then killVoice x.s.voice
@@ -686,5 +759,6 @@ panic player = do
   xs <- Ref.read player.sounding
   for_ xs \x -> killVoice x.s.voice
   Ref.write [] player.sounding
+  Ref.modify_ (map (const [])) player.waiting
   Ref.write Map.empty player.held
   Ref.write Map.empty player.exclusive

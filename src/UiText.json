@@ -21,6 +21,8 @@
     "notSf2": "SoundFont (.sf2) ではありません",
     "compressed": "圧縮された波形の SoundFont (SF3 など) には対応していません",
     "broken": "SoundFont の中身を読めません",
+    "unreadable": "ファイルを読み取れません",
+    "sampleFailed": "SoundFont の波形をファイルから読めませんでした。元のファイルを移動・変更したときは、開き直してください",
     "failed": "SoundFont を読み込めませんでした: {error}"
   },
 

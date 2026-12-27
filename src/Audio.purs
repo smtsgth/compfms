@@ -17,6 +17,7 @@ module Audio
   , postStop
   , postPanic
   , setSoundFont
+  , prepareSong
   , renderWav
   ) where
 
@@ -36,7 +37,7 @@ import Data.Traversable (for_, traverse)
 import Data.TraversableWithIndex (forWithIndex)
 import Data.Tuple.Nested (type (/\), (/\))
 import Effect (Effect)
-import Effect.Aff (Aff, catchError, runAff_, throwError)
+import Effect.Aff (Aff, catchError, makeAff, nonCanceler, runAff_, throwError)
 import Effect.Aff.Compat (EffectFnAff, fromEffectFnAff)
 import Effect.Class (liftEffect)
 import Effect.Exception (message)
@@ -342,10 +343,16 @@ postEvents :: Array EngineEvent -> Effect Unit
 postEvents evs = unless (A.null evs) do
   Ref.read soundFont >>= case _ of
     Nothing -> postMsg (Events evs)
-    Just _ -> withPlayer \player ctx master -> do
-      now <- ctxTime ctx
+    Just _ -> withPlayer \player ctx master ->
       -- イベントの時刻はサンプルフレーム (0 はすぐ)
-      SF.play player ctx master now (\e -> e.t / ctxSampleRate ctx) evs
+      SF.play player ctx master (ctxTime ctx) (\e -> e.t / ctxSampleRate ctx) evs
+
+-- | 曲を鳴らす準備ができたら k を呼ぶ。SoundFont なら曲の初めの波形を読み終えてから、FM 音源ならすぐ。
+-- | events は再生を始める位置からの音 (t は秒)
+prepareSong :: Array EngineEvent -> Effect Unit -> Effect Unit
+prepareSong events k = Ref.read soundFont >>= case _ of
+  Nothing -> k
+  Just { font } -> SF.prepareSong font events k
 
 -- | 音色 1 つの更新を送る (鳴っている音にも反映される)
 postPatch :: Int -> Patch -> Effect Unit
@@ -381,9 +388,8 @@ renderWav patches events duration gain onDone onError = runAff_ done do
   sf <- liftEffect $ Ref.read soundFont
   let engineEvents = if isJust sf then [] else events <#> \e -> e { t = round (e.t * wavRate) }
   g <- buildGraph off { patches, events: engineEvents } gain
-  liftEffect do
-    connect g.out (destination off)
-    for_ sf \{ font } -> SF.render font off g.master duration events
+  liftEffect $ connect g.out (destination off)
+  for_ sf \{ font } -> makeAff \k -> SF.render font off g.master duration events (k (Right unit)) $> nonCanceler
   buf <- startRendering off
   liftEffect $ encodeWav buf
   where

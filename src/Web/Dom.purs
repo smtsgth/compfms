@@ -241,6 +241,8 @@ foreign import downloadBytes :: String -> Array Int -> String -> Effect Unit
 -- | 同じく、作っておいた Blob
 foreign import downloadBlobImpl :: String -> Blob -> Effect Unit
 -- | 文字列とバイト列から Blob を作る (中身 → 種類)
+-- | 選ばれたファイルを Blob として扱う (中身は読まない)
+foreign import fileBlob :: File -> Blob
 foreign import textBlob :: String -> String -> Blob
 foreign import bytesBlob :: Array Int -> String -> Blob
 -- | 文字列の Blob を作って URL (blob:) を返す

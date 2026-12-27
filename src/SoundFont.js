@@ -1,5 +1,4 @@
 // SoundFont 再生で使う、ブラウザの機能への薄い接続。どの波形をどう鳴らすかは SoundFont.purs が決める
-export const newView = (buffer) => new DataView(buffer);
 export const byteLength = (view) => view.byteLength;
 export const u8 = (view) => (i) => view.getUint8(i);
 export const i8 = (view) => (i) => view.getInt8(i);
@@ -9,20 +8,101 @@ export const u32 = (view) => (i) => view.getUint32(i, true);
 // 4 文字の名札 (チャンク名) と、0 で終わる名前
 export const tag = (view) => (i) => String.fromCharCode(view.getUint8(i), view.getUint8(i + 1), view.getUint8(i + 2), view.getUint8(i + 3));
 
-// 16bit の波形 (view の offset バイト目から frames 個) を AudioBuffer にする。AudioBuffer はどのコンテキストでも使える
-export const sampleBuffer = (view) => (offset) => (frames) => (rate) => () => {
-  const buffer = new AudioBuffer({ length: frames, numberOfChannels: 1, sampleRate: rate });
-  const out = buffer.getChannelData(0);
-  for (let i = 0; i < frames; i++) out[i] = view.getInt16(offset + i * 2, true) / 32768;
-  return buffer;
+// ---- ファイルからの読み込み
+// SoundFont は 1GB 近いものもあるので、全体はメモリに載せない。開くときに読むのは、一覧表 (pdta。多くても数 MB) だけ。
+// 波形は、鳴らすものだけを、そのつどファイルの必要な範囲から読む (file.slice は、範囲を決めるだけで、中身はまだ読まない)
+
+// ファイルの at バイト目から size バイトを読む
+const readPart = async (file, at, size) => new DataView(await file.slice(at, at + size).arrayBuffer());
+// at から end までに並ぶチャンク { id, at 中身の位置, size } を、見出し (8 バイト) だけを読みながら調べる。途中で切れたチャンクから先は捨てる
+const listChunks = async (file, at, end) => {
+  const found = [];
+  for (let p = at; p + 8 <= end;) {
+    const head = await readPart(file, p, 8);
+    const size = head.getUint32(4, true);
+    if (p + 8 + size > end) break;
+    found.push({ id: tag(head)(0), at: p + 8, size });
+    p += 8 + size + (size % 2);
+  }
+  return found;
+};
+// 波形データ (smpl) の位置と、一覧表 (pdta) の中身を調べて ok に渡す。だめなら ng(理由の名前)
+export const readLayout = (file) => (ok) => (ng) => () => {
+  (async () => {
+    const head = file.size >= 12 ? await readPart(file, 0, 12) : null;
+    if (!head || tag(head)(0) !== 'RIFF' || tag(head)(8) !== 'sfbk') return ng('notSf2');
+    let smpl, pdta;
+    for (const list of await listChunks(file, 12, file.size)) {
+      if (list.id !== 'LIST' || list.size < 4) continue;
+      const kind = tag(await readPart(file, list.at, 4))(0);
+      if (kind === 'sdta') smpl ??= (await listChunks(file, list.at + 4, list.at + list.size)).find((c) => c.id === 'smpl');
+      if (kind === 'pdta') pdta ??= await readPart(file, list.at + 4, list.size - 4);
+    }
+    return smpl && pdta ? ok({ pdta, smplAt: smpl.at, smplFrames: Math.floor(smpl.size / 2) }) : ng('broken');
+  })().then((run) => run(), () => ng('unreadable')());
 };
 
-// 波形の作り置き (同じ波形は 1 回だけ AudioBuffer にする)
-export const newCache = () => new Map();
-export const cached = (cache) => (key) => (make) => () => {
-  let v = cache.get(key);
-  if (v === undefined) cache.set(key, (v = make()));
-  return v;
+// ---- 読んだ波形の置き場
+// 同じ波形は 1 回だけ読み、AudioBuffer にして置いておく。合計がこの大きさ (バイト) を超えたら、長く使っていないものから捨てる
+// (捨てた波形も、鳴っている音は最後まで鳴る。次に使うときに読み直す)
+const CACHE_BYTES = 384 * 1024 * 1024;
+const FRAME_BYTES = 4; // AudioBuffer の 1 サンプル (32 ビットの小数)
+// ready 読んだ波形 (使った順に並べておく)、loading 読んでいる途中のもの、bytes 合計の大きさ、turn 先読みの番号、
+// onError 読めなかったときに 1 回だけ呼ぶ処理
+export const newCache = (onError) => () => ({ ready: new Map(), loading: new Map(), bytes: 0, turn: 0, onError });
+// 置いてある波形 (なければ null)。使ったものは、並びの最後 (= 一番新しい) に移す
+export const findSample = (cache) => (key) => () => {
+  const buffer = cache.ready.get(key);
+  if (!buffer) return null;
+  cache.ready.delete(key);
+  cache.ready.set(key, buffer);
+  return buffer;
+};
+const keep = (cache, key, buffer) => {
+  cache.ready.set(key, buffer);
+  cache.bytes += buffer.length * FRAME_BYTES;
+  for (const [k, old] of cache.ready) {
+    if (cache.bytes <= CACHE_BYTES || k === key) break;
+    cache.ready.delete(k);
+    cache.bytes -= old.length * FRAME_BYTES;
+  }
+};
+// 波形 1 つを読んで置く。もう読み始めていれば、それが終わるのを待つ。
+// sample は { key, start 波形データの先頭からのサンプル数, frames, rate }、smplAt は波形データの位置 (バイト)
+const loadSample = (file, smplAt, cache, { key, start, frames, rate }) => {
+  let job = cache.loading.get(key);
+  if (!job) {
+    job = readPart(file, smplAt + start * 2, frames * 2).then((view) => {
+      const buffer = new AudioBuffer({ length: frames, numberOfChannels: 1, sampleRate: rate });
+      const out = buffer.getChannelData(0);
+      for (let i = 0; i < frames; i++) out[i] = view.getInt16(i * 2, true) / 32768;
+      keep(cache, key, buffer);
+    }).catch(() => {
+      // 元のファイルが消された・書き換えられたときなど。その音は鳴らさずに続ける
+      cache.onError?.();
+      cache.onError = null;
+    }).finally(() => cache.loading.delete(key));
+    cache.loading.set(key, job);
+  }
+  return job;
+};
+// samples がすべて置き場にそろってから k を呼ぶ。もうそろっていれば、待たずにその場で呼ぶ
+export const loadSamples = (file) => (smplAt) => (cache) => (samples) => (k) => () => {
+  const missing = samples.filter((s) => !findSample(cache)(s.key)());
+  if (missing.length === 0) k();
+  else Promise.all(missing.map((s) => loadSample(file, smplAt, cache, s))).then(() => k());
+};
+// 曲で使う波形を、使う順に 1 つずつ先に読んでおく。置き場に入りきる分まで。別の曲で呼ばれたら、そこでやめる
+export const prefetchSamples = (file) => (smplAt) => (cache) => (samples) => () => {
+  const turn = ++cache.turn;
+  (async () => {
+    let bytes = 0;
+    for (const s of samples) {
+      bytes += s.frames * FRAME_BYTES;
+      if (cache.turn !== turn || bytes > CACHE_BYTES) return;
+      if (!findSample(cache)(s.key)()) await loadSample(file, smplAt, cache, s);
+    }
+  })();
 };
 
 const curves = new Map();
@@ -155,14 +235,10 @@ export const killVoice = (voice) => () => {
 export const voiceStart = (voice) => voice.start;
 export const voiceEnd = (voice) => () => voice.end;
 
-// オフラインの書き出しを step 秒ごとに一時停止して、そのたびに k(区間の番号) を呼ぶ (startRendering の前に呼んでおく)
+// オフラインの書き出しを step 秒ごとに一時停止して、そのたびに k(区間の番号)(続ける処理) を呼ぶ (startRendering の前に呼んでおく)。
+// 波形の読み込みを待てるように、続けるかどうかは k に任せる
 export const onEachStep = (ctx) => (step) => (count) => (k) => () => {
-  for (let i = 1; i < count; i++) ctx.suspend(i * step).then(() => { k(i)(); ctx.resume(); });
-};
-
-// 選ばれたファイルの中身を ArrayBuffer で読む (大きいファイルを数の配列にしないため)
-export const readBuffer = (file) => (ok) => (ng) => () => {
-  file.arrayBuffer().then((b) => ok(b)(), (e) => ng(String(e))());
+  for (let i = 1; i < count; i++) ctx.suspend(i * step).then(() => k(i)(() => { ctx.resume(); })());
 };
 
 // ---- 開いた SoundFont の保存 (IndexedDB。1 つだけ保存し、次に開いたファイルで置き換える)
@@ -185,12 +261,20 @@ const withStore = (mode, run, ok, ng) => {
     };
   } catch (e) { failed(e); }
 };
+// ファイル (Blob) のまま渡すと、ブラウザが中身をディスクへ直接写すので、大きくてもメモリを使わない
 export const storeSaved = (name) => (data) => (ok) => (ng) => () => {
   withStore('readwrite', (s) => s.put({ name, data }, KEY), () => ok(), (e) => ng(e)());
 };
-// 保存が無いとき・読めないときは、何もしない
+// 保存が無いとき・読めないときは、何もしない。渡すのは Blob (ディスクの上の中身を指すだけで、まだ読んでいない)
 export const loadSaved = (ok) => () => {
-  withStore('readonly', (s) => s.get(KEY), (v) => { if (v) ok(v.name)(v.data)(); }, () => {});
+  withStore('readonly', (s) => s.get(KEY), (v) => {
+    if (!v) return;
+    if (v.data instanceof Blob) return ok(v.name)(v.data)();
+    // 前の版は中身を ArrayBuffer で保存していた。次からメモリに読み込まずに済むように、Blob で保存し直す
+    const data = new Blob([v.data]);
+    storeSaved(v.name)(data)(() => {})(() => () => {})();
+    ok(v.name)(data)();
+  }, () => {});
 };
 export const removeSaved = (ok) => (ng) => () => {
   withStore('readwrite', (s) => s.delete(KEY), () => ok(), (e) => ng(e)());

@@ -18,7 +18,7 @@ import Data.Foldable (for_, lookup)
 import Data.FoldableWithIndex (forWithIndex_)
 import Data.Int as Int
 import Data.Map as Map
-import Data.Maybe (Maybe(..), fromMaybe, isJust, isNothing, maybe)
+import Data.Maybe (Maybe(..), fromMaybe, isJust, maybe)
 import Data.Nullable (toMaybe)
 import Data.String as S
 import Data.String.Regex (replace, test) as Re
@@ -502,6 +502,8 @@ setupSoundSource = do
   removeButton <- D.qs "#btnSfRemove"
   -- 読み込んである SoundFont と、選択欄に出す名前
   loaded <- Ref.new Nothing
+  -- 開こうとした回数。開いている途中で別のファイルを開いたら、前の結果は捨てる
+  opens <- Ref.new 0
   let
     use font = do
       -- 再生中なら、鳴っている音を止めてから切り替える (再生は続き、次の音から新しい音源になる)
@@ -511,10 +513,16 @@ setupSoundSource = do
     remember source = void $ D.lsSet soundSourceKey source
     option label = D.setOptionText select "sf" label
     -- 読めたら一覧に出して k。読めなければ理由を出して、表示を元に戻す
-    register name buffer k = SF.parse buffer >>= case _ of
+    register name file k = do
+      ticket <- Ref.modify (_ + 1) opens
+      SF.parse file (showErrors [ Txt.soundFont.sampleFailed ]) \result -> do
+        current <- Ref.read opens
+        when (current == ticket) $ registered name k result
+    registered name k = case _ of
       Left reason -> failed case reason of
         "notSf2" -> Txt.soundFont.notSf2
         "compressed" -> Txt.soundFont.compressed
+        "unreadable" -> Txt.soundFont.unreadable
         _ -> Txt.soundFont.broken
       Right font -> do
         let label = Txt.soundFont.option { name }
@@ -536,15 +544,13 @@ setupSoundSource = do
     D.setValue input ""
     for_ (A.head files) \file -> do
       option Txt.soundFont.loading
-      SF.readBuffer file
-        ( \buffer -> register (D.fileName file) buffer \font -> do
-            showErrors []
-            use (Just font)
-            remember "sf"
-            SF.storeSaved (D.fileName file) buffer (D.setHidden removeButton false)
-              (\message -> showErrors [ Txt.soundFont.saveFailed { error: message } ])
-        )
-        failed
+      let blob = D.fileBlob file
+      register (D.fileName file) blob \font -> do
+        showErrors []
+        use (Just font)
+        remember "sf"
+        SF.storeSaved (D.fileName file) blob (D.setHidden removeButton false)
+          (\message -> showErrors [ Txt.soundFont.saveFailed { error: message } ])
   -- 保存を消す: 確認してから消し、FM 音源に戻す
   D.on removeButton "click" \_ -> do
     ok <- D.confirm Txt.soundFont.removeConfirm
@@ -559,12 +565,12 @@ setupSoundSource = do
             D.setHidden removeButton true
         )
         (\message -> showErrors [ Txt.soundFont.removeFailed { error: message } ])
-  -- 前に保存した SoundFont を読み戻す (読み終わる前に別のファイルを開いていたら、そちらを優先する)
-  SF.loadSaved \name buffer -> do
+  -- 前に保存した SoundFont を読み戻す (その前に別のファイルを開き始めていたら、そちらを優先する)
+  SF.loadSaved \name file -> do
     D.setHidden removeButton false
-    current <- Ref.read loaded
-    when (isNothing current) do
-      register name buffer \font -> do
+    count <- Ref.read opens
+    when (count == 0) do
+      register name file \font -> do
         source <- toMaybe <$> D.lsGet soundSourceKey
         when (source == Just "sf") $ use (Just font)
 

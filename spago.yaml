@@ -15,6 +15,7 @@ package:
     - foreign-object
     - functions
     - integers
+    - lazy
     - lists
     - maybe
     - newtype

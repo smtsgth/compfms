@@ -82,7 +82,7 @@ WebAssembly 版と JS 版の出力はビット単位で一致します (`npm run
 - **音色編集**: 系統別の音色一覧、アルゴリズム図、エンベロープ表示、コピー / 貼り付け、JSON 書き出し / 読み込み (編集内容は localStorage に自動保存)
 - **ピアノロール**: 演奏中の音符が鍵盤へ落ちて表示される。濃さは強弱。描き直しの回数 (15〜60 fps) と縦の長さを変えられる
 - **鍵盤**: マウス・タッチ (ドラッグでグリッサンド)、PC キーボード (Z〜/ 下段、Q〜P 上段)、ドラムパッド (右クリックでドラム音色を編集)
-- **SoundFont 再生**: 手元の `.sf2` ファイルを開くと、FM 音源のかわりにその波形で演奏 (再生・鍵盤・WAV 書き出し)。音色番号は GM の楽器・ドラムに対応させます。LFO (ビブラートなど) は SoundFont の指定どおりに付きます。モジュレータと SF3 には非対応。SoundFont は同梱していません。開いたファイルはブラウザ (IndexedDB) に保存し、次回も使えます
+- **SoundFont 再生**: 手元の `.sf2` ファイルを開くと、FM 音源のかわりにその波形で演奏 (再生・鍵盤・WAV 書き出し)。音色番号は GM の楽器・ドラムに対応させます。LFO (ビブラートなど) は SoundFont の指定どおりに付きます。モジュレータと SF3 には非対応。波形は使う分だけをファイルから読むので、1GB 近い大きなファイルも開けます。SoundFont は同梱していません。開いたファイルはブラウザ (IndexedDB) に保存し、次回も使えます
 
 ## MML
 
@@ -128,7 +128,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `tools/make_titles.py` | `songs/titles.json` (曲名・作曲者名の原題と英語。楽譜の PDF / TeX で使う) を作る。クラシック曲を足したら `tools/data/titles.json` に題名を書き足して実行する |
 | `tools/data/` | 上の 2 つと `make_credits.py` が使う表。`composers.json` 作曲者 (読み・正式名・生没年・原名・英語)、`readings.json` 曲名の言葉の読み、`titles.json` 原題と英語の題、`sources.json` 出典と権利。ほかに `corpus.json` (`corpus_to_midi.py` が取り出す曲) 、`tombeau.json` (`orchestrate_tombeau.mjs` の楽器と、区間ごとの割り振り)、`test_songs.json` (`test.mjs` が比べる内蔵曲の記録) |
 | `src/App/Keyboard.purs` | 鍵盤・ドラムパッド・PC キーボードでの演奏 |
-| `src/SoundFont.purs` / `.js` | SoundFont (`.sf2`) の読み込みと、その波形での演奏 (Web Audio のノードで鳴らす) |
+| `src/SoundFont.purs` / `.js` | SoundFont (`.sf2`) の読み込みと、その波形での演奏 (Web Audio のノードで鳴らす)。開くときは一覧表だけを読み、波形は鳴らす前に必要な分だけを読む |
 | `src/Audio.purs` / `.js` | オーディオグラフの組み立てとワークレットへの接続、オシロスコープ、WAV 書き出し (16bit PCM への変換を含む)。JS は Web Audio API の呼び出しと、束ねたワークレットの JS・`.wasm` の埋め込み |
 | `src/Synth/Engine.purs` / `.js` | FM 音源エンジン (エンベロープ・アルゴリズム・LFO・予約の処理)。ボイスの計算 (`render`) は、WebAssembly が使えるときはそちらに任せる (その接続もここにある) |
 | `wasm/` | WebAssembly の音源。`gen.mjs` が `Engine.purs` の `render` を写した AssemblyScript を生成する (詳しくは `wasm/README.md`) |

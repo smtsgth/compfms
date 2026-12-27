@@ -53,6 +53,7 @@ type PolyNote = { start :: Number, muted :: Boolean }
 -- | アプリ全体で共有する状態。どれも Ref (書き換えられる入れ物) で、newEnv で 1 回だけ作って各モジュールに渡す。
 -- | 【音色】 bank 音色バンク、curPatch 編集中の音色番号、clipboard コピーした音色、saveTimer バンクの保存待ちのタイマー
 -- | 【再生】 song 再生中の曲、playing 再生中か、startTime 曲の 0 秒にあたる音声の時刻、cursor 次に送るイベントの番号、
+-- |   stops 再生を止めた回数 (準備を待っている間に止められたかを見分ける)、
 -- |   loopOffset ループで進んだ分の秒数、timer 先読みのタイマー、uiQueue 音源に送ったが画面にはまだ出していないイベント、
 -- |   polyState 鳴っているメロディの音 (同時発音数の制限用)、tracks パートの表示の行
 -- | 【音色エディタ】 updaters 音色が変わったときに、画面の部品を合わせる関数
@@ -71,6 +72,7 @@ type Env =
   , playing :: Ref.Ref Boolean
   , startTime :: Ref.Ref Number
   , cursor :: Ref.Ref Int
+  , stops :: Ref.Ref Int
   , loopOffset :: Ref.Ref Number
   , timer :: Ref.Ref Int
   , uiQueue :: Ref.Ref (Array { time :: Number, ev :: Mml.Event })
@@ -119,6 +121,7 @@ newEnv = do
   playing <- Ref.new false
   startTime <- Ref.new 0.0
   cursor <- Ref.new 0
+  stops <- Ref.new 0
   loopOffset <- Ref.new 0.0
   timer <- Ref.new 0
   uiQueue <- Ref.new []
@@ -142,7 +145,7 @@ newEnv = do
   songLoaded <- Ref.new []
   onEnd <- Ref.new (pure unit)
   pure
-    { bank, curPatch, clipboard, saveTimer, song, playing, startTime, cursor, loopOffset, timer, uiQueue, polyState, tracks, updaters
+    { bank, curPatch, clipboard, saveTimer, song, playing, startTime, cursor, stops, loopOffset, timer, uiQueue, polyState, tracks, updaters
     , held, voiceLastUse, useCounter, kbdOctave, keyEls, pcHeld, lastKeyState, previewSeq, songDirty, saveSongTimer, lastSel, songLoaded, onEnd
     }
 
