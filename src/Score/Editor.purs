@@ -229,36 +229,14 @@ setupFolding = do
   body <- D.parentEl column
   toggle <- D.qs "#scInspToggle"
   arrow <- D.qs "#scInspArrow"
-  opened <- Ref.new false
-  let
-    showParts open = do
-      Ref.write open opened
-      D.setClass column "collapsed" (not open)
-      D.setClass body "parts-open" open
-      D.setText arrow (if open then "▾" else "▸")
-      D.setAttr toggle "aria-expanded" (if open then "true" else "false")
-  -- 覚えてある状態に合わせる。何も覚えていなければ (初めて開いたとき)、一覧は閉じ、小地図は出す。
-  -- 合わせるだけのときは保存しない (保存するのは、利用者が切り替えたときだけ)
-  showParts <<< (_ == Just "1") <<< toMaybe =<< D.lsGet partsOpenKey
-  D.on toggle "click" \_ -> do
-    open <- not <$> Ref.read opened
-    showParts open
-    remember partsOpenKey open
+  D.foldable toggle partsOpenKey false \open -> do
+    D.setClass column "collapsed" (not open)
+    D.setClass body "parts-open" open
+    D.setText arrow (if open then "▾" else "▸")
   -- 楽譜の右の小地図。初めは出しておく
   main <- D.qs ".score-main"
   box <- D.qs "#scVMapOn"
-  let
-    showMap on = do
-      D.setChecked box on
-      D.setClass main "no-vmap" (not on)
-  showMap <<< (_ /= Just "0") <<< toMaybe =<< D.lsGet mapShownKey
-  D.on box "change" \_ -> do
-    on <- D.getChecked box
-    showMap on
-    remember mapShownKey on
-  where
-  -- 保存できない環境 (プライベートブラウズなど) では、そのページを開いている間だけ効く
-  remember key on = void (D.lsSet key (if on then "1" else "0"))
+  D.rememberedCheck box mapShownKey true \on -> D.setClass main "no-vmap" (not on)
 
 -- | 楽譜の記号ボタンの下に、割り当てのキーを小さく表示する。
 -- | キーは、ボタンの説明 (title) のかっこの中から取る (「付点 (.)」なら「.」、「… (H で切り替え)」なら「H」)

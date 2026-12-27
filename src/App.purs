@@ -36,6 +36,7 @@ import SoundFont as SF
 import Score.Print as Print
 import Songs (sampleSongs)
 import UiText as Txt
+import Synth.Types (melodicVoices)
 import Util (AppApi, fromCharCodes, jsonStringify, readSavedSong)
 import Web.Dom as D
 
@@ -175,23 +176,26 @@ setupSongList songSel pk = do
   groups <- Ref.new (Map.empty :: Map.Map String D.Element) -- 選択欄のグループ名 → <optgroup>
   let
     -- 1 曲を選択欄と曲選択画面の両方に足す。<optgroup> はグループ名ごとに 1 つ作る
-    add composer group name reading value = do
+    add :: forall r. Int -> { composer :: String, group :: String, name :: String, reading :: String, seconds :: Int | r } -> Effect Unit
+    add number { composer, group, name, reading, seconds } = do
       g <- Map.lookup group <$> Ref.read groups >>= case _ of
         Just g -> pure g
         Nothing -> do
           g <- D.addOptGroup songSel group
           Ref.modify_ (Map.insert group g) groups
           pure g
+      let value = show number
       D.addOption g name value
-      SP.addEntry pk composer group name reading value
-  forWithIndex_ sampleSongs \i s -> add s.composer s.group s.name s.reading (show i)
+      SP.addEntry pk { composer, group, name, reading, seconds, value }
+  forWithIndex_ sampleSongs add
   SP.renderLists pk
+  SP.setupListFolding
   lib <- Ref.new ([] :: Array SP.LibSong)
   D.fetchText "songs/index.json"
     (\text -> do
       let songs = SP.parseLibrary text
       Ref.write songs lib
-      forWithIndex_ songs \k s -> add s.composer s.group s.name s.reading (show (A.length sampleSongs + k))
+      forWithIndex_ songs \k -> add (A.length sampleSongs + k)
       SP.renderLists pk)
     (\_ -> pure unit)
   pure lib
@@ -413,15 +417,8 @@ setupSaveButtons env pk songSel mml = do
     D.downloadText (name <> ".musicxml") r.text "application/vnd.recordare.musicxml+xml"
   onSave "#btnSavePdf" \name text -> do
     song <- about name
-    -- 作っている間は、ボタンを押せなくして表示を変える。成功しても失敗しても done で元に戻す
     btn <- D.qs "#btnSavePdf"
-    label <- D.textOf btn
-    let
-      done = do
-        D.setDisabled btn false
-        D.setText btn label
-    D.setDisabled btn true
-    D.setText btn Txt.player.pdfExporting
+    done <- D.busy btn Txt.player.pdfExporting
     showErrors (SM.importMML text).errors
     -- ボタンの表示が変わってから始める (長い曲では、割り付けに数秒かかる)
     void $ D.setTimeout 20 $ fileOf env "pdf" song text
@@ -597,11 +594,12 @@ setupPlayback env mml = do
     Ref.write Map.empty env.held
     Ref.write Map.empty env.pcHeld
     Au.postPanic
-  -- 同時発音数の上限は localStorage に覚える
-  polySel <- D.qs "#polyLimit"
-  savedPoly <- D.lsGet polyLimitKey
-  for_ (toMaybe savedPoly) \v -> D.setValue polySel v
-  D.on polySel "change" \_ -> void (D.lsSet polyLimitKey =<< D.getValue polySel)
+  -- 同時発音数の上限。値は演奏のたびにスライダーから読む (Player の schedule) ので、ここでは表示と記憶だけを行う。
+  -- 右端はメロディのボイスの総数で、それより多くは鳴らないので「制限なし」と出す
+  poly <- D.qs "#polyLimit"
+  polyText <- D.qs "#polyLimitV"
+  D.rememberedSlider poly polyLimitKey \v ->
+    D.setText polyText (if v == show melodicVoices then Txt.player.polyUnlimited else v)
 
 -- ------------------------------------------------------------------ 楽譜エディタ向けの窓口
 

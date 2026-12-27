@@ -54,26 +54,30 @@
           <button id="btnNext" title="曲リストの次の曲">⏭</button>
           <label class="togglebtn" title="曲リストの順に、曲が終わると次の曲へ進みます"><input type="checkbox" id="chkList"><svg data-icon="playlist"></svg>リスト再生</label>
           <label class="togglebtn"><input type="checkbox" id="chkLoop" checked><svg data-icon="loop"></svg>ループ</label>
-          <label class="inline" title="演奏で同時に鳴らすメロディの音数の上限。重いときは小さくします。超えると、一番古く鳴り始めた音から消えます (WAV 書き出しには影響しません)">同時発音数 <select id="polyLimit"><option value="224">制限なし</option><option value="128">128</option><option value="96">96</option><option value="64">64</option><option value="48">48</option><option value="32">32</option><option value="16">16</option></select></label>
+          <label class="inline" title="演奏で同時に鳴らすメロディの音数の上限。重いときは小さくします。超えると、一番古く鳴り始めた音から消えます (WAV 書き出しには影響しません)">同時発音数 <input type="range" id="polyLimit" min="8" max="224" step="8" value="224"><span id="polyLimitV" class="mono">制限なし</span></label>
           <span id="position" class="mono pos">0:00.0 / 0:00.0</span>
           <!-- ファイルの入出力: MML・MIDI・MusicXML を開く、MML・MIDI・MusicXML・WAV に保存する -->
           <span class="files">
             <label class="filebtn" title="MML ファイル、MIDI ファイル (.mid)、MusicXML ファイル (.musicxml / .xml / .mxl) を開く">開く (MML / MIDI / MusicXML)<input type="file" id="fileMml" accept=".mml,.txt,.mid,.midi,.rmi,.musicxml,.xml,.mxl,text/plain,audio/midi,audio/x-midi" hidden></label>
-            <button id="btnSaveMml" title="MML をファイルに保存">MML 保存</button>
-            <button id="btnSaveMidi" title="スタンダード MIDI ファイル (.mid) に書き出す">MIDI 保存</button>
-            <button id="btnSaveXml" title="MusicXML ファイル (.musicxml) に書き出す。MuseScore・Finale・Sibelius などの楽譜ソフトで開けます">MusicXML 保存</button>
-            <button id="btnSavePdf" title="楽譜を A4 の PDF ファイルに書き出す (印刷用)">PDF 保存</button>
-            <button id="btnSaveTex" title="楽譜を TeX ファイル (.tex、MusiXTeX) に書き出す。TeX Live で組版できます">TeX 保存</button>
-            <button id="btnWav">WAV 書き出し</button>
+            <!-- 保存のボタンは、見出しを付けて 1 つにつなげ、各ボタンには形式の名前だけを書く -->
+            <span class="savegroup" role="group" aria-labelledby="saveLabel">
+              <span id="saveLabel" class="savelabel">保存</span>
+              <button id="btnSaveMml" title="MML をファイルに保存">MML</button>
+              <button id="btnSaveMidi" title="スタンダード MIDI ファイル (.mid) に書き出す">MIDI</button>
+              <button id="btnSaveXml" title="MusicXML ファイル (.musicxml) に書き出す。MuseScore・Finale・Sibelius などの楽譜ソフトで開けます">MusicXML</button>
+              <button id="btnSavePdf" title="楽譜を A4 の PDF ファイルに書き出す (印刷用)">PDF</button>
+              <button id="btnSaveTex" title="楽譜を TeX ファイル (.tex、MusiXTeX) に書き出す。TeX Live で組版できます">TeX</button>
+              <button id="btnWav" title="演奏を音声ファイル (.wav) に書き出す">WAV</button>
+            </span>
             <!-- PDF / TeX の楽譜に書く題名と作曲者名の表記 (曲リストの一括出力でも使う。原題と英語は songs/titles.json) -->
             <label class="inline" title="PDF / TeX の楽譜に書く曲名の表記。内蔵のクラシック曲で選べます (一括出力にも使います)">楽譜の題名 <select id="sheetTitleLang"><option value="ja">日本語</option><option value="orig">原題</option><option value="en">英語</option></select></label>
             <label class="inline" title="PDF / TeX の楽譜に書く作曲者名の表記 (一括出力にも使います)">作曲者名 <select id="sheetComposerLang"><option value="ja">日本語</option><option value="orig">原名</option><option value="en">英語</option></select></label>
           </span>
         </div>
       </div>
-      <!-- 曲リスト一覧: 作業中の曲リストと、名前を付けて保存した曲リスト。それぞれ曲の一覧を開閉できる (中身は src/App/SongPicker.purs の renderLists が作る) -->
+      <!-- 曲リスト一覧: 作業中の曲リストと、名前を付けて保存した曲リスト。見出しで一覧の全体を、リストごとの見出しで曲の一覧を開閉できる (中身は src/App/SongPicker.purs の renderLists が作る) -->
       <div class="playlists">
-        <h3>曲リスト一覧</h3>
+        <h3><button type="button" id="playListsToggle" class="pltoggle" aria-expanded="true" aria-controls="playLists" title="曲リスト一覧を開く / 閉じる">曲リスト一覧</button></h3>
         <!-- 一括出力の進み具合と、中止のボタン (出力していない間は隠す) -->
         <div id="listExport" class="listexport" hidden><span id="listExportText" role="status"></span><button id="listExportCancel" class="mini">中止</button></div>
         <div id="playLists"></div>

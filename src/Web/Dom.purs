@@ -6,10 +6,11 @@ import Prelude
 import Data.ArrayBuffer.Types (ArrayBuffer)
 import Data.Foldable (traverse_)
 import Data.Int as Int
-import Data.Maybe (fromMaybe)
-import Data.Nullable (Nullable)
+import Data.Maybe (fromMaybe, maybe)
+import Data.Nullable (Nullable, toMaybe)
 import Data.Number as N
 import Effect (Effect)
+import Effect.Ref as Ref
 
 -- | HTML の要素
 foreign import data Element :: Type
@@ -256,7 +257,7 @@ on' sel typ f = do
   on el typ (\_ -> f)
 
 -- ------------------------------------------------------------------ 組み合わせた部品
--- ここから dismissible までは、上の関数を組み合わせて、画面のあちこちで使う決まった手順をまとめたもの
+-- ここから rememberedSlider までは、上の関数を組み合わせて、画面のあちこちで使う決まった手順をまとめたもの
 
 -- | クラス名 (空白で区切ればいくつでも) を付けた要素を作る。
 -- | 作っただけでは画面に出ないので、呼ぶ側で中身を整えてから appendChild で入れる
@@ -273,6 +274,17 @@ textElement tag cls text = do
   el <- element tag cls
   setText el text
   pure el
+
+-- | 時間のかかる処理の間、ボタンを押せなくして、文字を text に変える。
+-- | 返すのは元に戻す処理で、成功しても失敗しても、終わったら必ず呼ぶ
+busy :: Element -> String -> Effect (Effect Unit)
+busy button text = do
+  label <- textOf button
+  setDisabled button true
+  setText button text
+  pure do
+    setDisabled button false
+    setText button label
 
 -- | 入力欄や選択欄の値を数として読む (数でなければ 1 つ目の引数の値)。
 -- | 欄が空のときも数ではないので、1 つ目の引数の値になる。範囲の確認はしないので、必要なら呼ぶ側で行う
@@ -306,6 +318,56 @@ dismissible dlg button = do
   -- Esc は、ダイアログの中に入力の位置がなくても届くように window で受ける。
   -- 閉じているときに押されても、隠したものをもう一度隠すだけなので、開いているかは調べなくてよい
   onWindow "keydown" \e -> when (evKey e == "Escape") (setHidden dlg true)
+
+-- | 覚えてある入切 (localStorage のキー key。"1" が入、"0" が切)。まだ何も覚えていなければ initial
+recall :: String -> Boolean -> Effect Boolean
+recall key initial = maybe initial (_ == "1") <<< toMaybe <$> lsGet key
+
+-- | 入切を覚える。保存できない環境 (プライベートブラウズなど) では何も起きず、そのページを開いている間だけ効く
+remember :: String -> Boolean -> Effect Unit
+remember key value = void (lsSet key (if value then "1" else "0"))
+
+-- | 開閉するボタン: 押すたびに開閉し、状態を key に覚える。show は開閉に合わせて画面を変える処理。
+-- | 初めに 1 回、覚えてある状態 (なければ initial) に合わせる。開閉の印の ▸ ▾ は、aria-expanded を見て CSS か show が出す
+foldable :: Element -> String -> Boolean -> (Boolean -> Effect Unit) -> Effect Unit
+foldable toggle key initial show = do
+  opened <- Ref.new =<< recall key initial
+  let
+    update = do
+      open <- Ref.read opened
+      setAttr toggle "aria-expanded" (if open then "true" else "false")
+      show open
+  update
+  on toggle "click" \_ -> do
+    Ref.modify_ not opened
+    update
+    remember key =<< Ref.read opened
+
+-- | 状態を key に覚えるチェックボックス (見た目は入切のボタン)。show は入切に合わせて画面を変える処理。
+-- | 初めに 1 回、覚えてある状態 (なければ initial) に合わせる
+rememberedCheck :: Element -> String -> Boolean -> (Boolean -> Effect Unit) -> Effect Unit
+rememberedCheck box key initial show = do
+  first <- recall key initial
+  setChecked box first
+  show first
+  on box "change" \_ -> do
+    checked <- getChecked box
+    show checked
+    remember key checked
+
+-- | 値を key に覚えるスライダー。apply は値 (文字のまま) に合わせて画面や動作を変える処理で、動かしている間も呼ぶ。
+-- | 覚えてある値があれば、初めにそれに合わせる (範囲の外の値は、ブラウザが範囲に収める)。
+-- | なければ何も呼ばないので、初めの表示は HTML と CSS に書いたままになる
+rememberedSlider :: Element -> String -> (String -> Effect Unit) -> Effect Unit
+rememberedSlider el key apply = do
+  saved <- toMaybe <$> lsGet key
+  saved # traverse_ \v -> do
+    setValue el v
+    apply =<< getValue el
+  on el "input" \_ -> do
+    value <- getValue el
+    apply value
+    void (lsSet key value)
 
 -- | テスト用: window.FMScore.score で今の値 (楽譜) を見られるようにする
 foreign import setScoreGlobal :: forall a. Effect a -> Effect Unit

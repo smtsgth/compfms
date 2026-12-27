@@ -2,13 +2,14 @@
 // アプリの計算部分のテスト: MML・楽譜・MIDI・MusicXML・SoundFont の動作が、直した後も変わっていないか確かめる。
 // =====================================================================================================================
 //   npm run build && npm test          (= node tools/test.mjs。全部合えば 0、違いがあれば 1 で終わる)
-//   npm run test:update                (= node tools/test.mjs --update。内蔵曲の記録を、いまの出力で書き直す)
+//   npm run test:update                (= node tools/test.mjs --update。内蔵曲の記録と、曲の一覧に載せる長さを、いまの出力で書き直す)
 //
 // 【確かめる内容】
 //   1. MML の決まり … 短い MML と、期待する音符 (下の cases)。どの決まりが壊れたかが、名前で分かる
 //   2. SoundFont   … その場で作った小さな .sf2 を読み、Web Audio の代わりの記録係に鳴らして、つまみの値を見る
 //   3. 内蔵曲      … 全曲を、演奏データ・楽譜を通した MML・MIDI (と、その読み直し)・MusicXML に変え、その要約値 (ハッシュ) を
 //                    tools/data/test_songs.json の記録と比べる。思いがけない違いを、広く浅く見つけるためのもの
+//   4. 曲の長さ    … 曲選択画面に出す長さ (songs/index.json と src/Songs/index.json の "seconds") が、演奏の長さと合っているか
 //
 // 【内蔵曲の記録が違ったとき】
 //   意図して動作を変えたのなら、違いが思ったとおりか確かめてから test:update で記録を書き直す。
@@ -32,13 +33,13 @@ else await runSongs(workerData);
 async function main() {
   // output-es のモジュールは .txt (字形データ) も読むので、アプリと同じ esbuild で 1 つにまとめてから読み込む
   const { build } = await import('esbuild');
-  const names = { Mml: 'Mml', SM: 'Score.Model', Midi: 'Midi', MX: 'MusicXml', SF: 'SoundFont', P: 'Presets' };
+  const names = { Mml: 'Mml', SM: 'Score.Model', Midi: 'Midi', MX: 'MusicXml', SF: 'SoundFont', P: 'Presets', Songs: 'Songs', Util: 'Util' };
   await build({
     stdin: { contents: Object.entries(names).map(([k, m]) => `export * as ${k} from './output-es/${m}/index.js';`).join('\n'), resolveDir: root },
     bundle: true, format: 'esm', loader: { '.txt': 'text', '.wasm': 'binary' }, outfile: BUNDLE, logLevel: 'error',
   });
   const app = await import(BUNDLE);
-  const failures = [...testMml(app), ...testSoundFont(app), ...await testSongs(process.argv.includes('--update'))];
+  const failures = [...testMml(app), ...testSoundFont(app), ...await testSongs(app, process.argv.includes('--update'))];
   for (const f of failures) console.log('NG  ' + f);
   console.log(failures.length ? `NG: ${failures.length} 件が違います` : 'OK: すべて一致');
   process.exit(failures.length ? 1 : 0);
@@ -52,7 +53,7 @@ function check(title, results) {
 }
 
 // ---------------------------------------------------------------------------------------------------- 1. MML の決まり
-function testMml({ Mml, SM }) {
+function testMml({ Mml, SM, Util }) {
   // 音符 1 つを「高さ@始まり+鳴る長さ」と書く。時刻と長さは 4 分音符を 1 とし、高さは MIDI の番号 (o4 c = 60)、ドラムは D と番号。
   // 普通の音は音長の q/8 だけ鳴る。計算しやすいように、q を書かない例では先頭に q8 を付けて、音長いっぱい鳴らす
   const beats = (ticks) => Number((ticks / Mml.tpq).toFixed(3));
@@ -103,6 +104,7 @@ function testMml({ Mml, SM }) {
     ['和音の分だけボイスを割り当てる', events("A t120 q8 'ce'4\nB q8 g4"), '0+0 0+1 0+2 0.5-0 0.5-1 0.5-2'],
     ['ドラムは打楽器ごとに決まったボイス', events('A t120 q8 c4\nR B8 S8'), `0+0 0+${drums} 0.25-${drums} 0.25+${drums + 1} 0.5-0 0.5-${drums + 1}`],
     ['ボイスが足りなければ上の音から省く (同じボイスは重ならない)', [new Set(used).size, used.length, voices.errors.length > 0], [drums, drums, true]],
+    ['長さの表示 (秒 → 分:秒)', [0, 5, 60, 695, 3599, 3600, 3725].map(Util.fmtLength), ['', '0:05', '1:00', '11:35', '59:59', '1:00:00', '1:02:05']],
     ['休符で終わる曲の長さ', Mml.compile('A t120 c4 r2.').duration, 2],
   );
 
@@ -216,22 +218,28 @@ function tinySf2(gens) {
 
 // ---------------------------------------------------------------------------------------------------- 3. 内蔵曲
 // 曲を CPU の数 (最大 4) に分けて、別々のスレッドで同時に調べる
-async function testSongs(update) {
-  const files = [
-    ...JSON.parse(read('songs/index.json')).map((s) => 'songs/' + s.file),
-    ...JSON.parse(read('src/Songs/index.json')).filter((s) => s.file).map((s) => 'src/Songs/' + s.file),
-  ];
+async function testSongs({ Mml, Songs }, update) {
+  const lists = ['songs/', 'src/Songs/'].map((dir) => ({ dir, songs: JSON.parse(read(dir + 'index.json')) }));
+  const files = lists.flatMap(({ dir, songs }) => songs.filter((s) => s.file).map((s) => dir + s.file));
   const count = Math.min(4, availableParallelism());
   const parts = await Promise.all(Array.from({ length: count }, (_, i) => new Promise((ok, ng) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: files.filter((_, k) => k % count === i) });
     w.once('message', ok);
     w.once('error', ng);
   })));
-  const now = Object.assign({}, ...parts);
+  const results = Object.assign({}, ...parts);
+  const now = Object.fromEntries(files.map((f) => [f, results[f].hashes]));
+  // 一覧に載せる長さ (秒)。ファイルのない曲 ("make" の曲) は、アプリが組み立てた MML から求める
+  const secondsOf = (dir, s) => (s.file ? results[dir + s.file].seconds : lengthOf(Mml.compile(Songs.sampleSongs.find((x) => x.name === s.name).mml)));
   if (update) {
     // 1 曲 1 行にして、どの曲の記録が変わったかを差分で見やすくする
     writeFileSync(root + RECORD, '{\n' + files.sort().map((f) => `${JSON.stringify(f)}: ${JSON.stringify(now[f])}`).join(',\n') + '\n}\n');
-    console.log(`内蔵曲: ${files.length} 曲を記録しました`);
+    for (const { songs, dir } of lists) for (const s of songs) s.seconds = secondsOf(dir, s);
+    // 全曲版の一覧は読み込みが速いように詰めて、内蔵曲の一覧は手で直すので 1 曲 1 行で書く
+    const line = (s) => '  {' + Object.entries(s).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(', ') + '}';
+    writeFileSync(root + 'songs/index.json', JSON.stringify(lists[0].songs));
+    writeFileSync(root + 'src/Songs/index.json', '[\n' + lists[1].songs.map(line).join(',\n') + '\n]\n');
+    console.log(`内蔵曲: ${files.length} 曲を記録しました (曲の長さも書きました。src/Songs/ の分は npm run build で画面に反映します)`);
     return [];
   }
   const saved = JSON.parse(read(RECORD));
@@ -240,10 +248,19 @@ async function testSongs(update) {
   if (known.length < files.length) console.log(`記録のない曲: ${files.length - known.length} (npm run test:update で記録できます)`);
   // どの出力が違ったかを名前で出す (期待は「違いなし」= 空の配列)
   const labels = ['曲の中身', '演奏データ', '楽譜を通した MML', 'MIDI', 'MIDI の読み直し', 'MusicXML'];
-  return check('内蔵曲', known.map((f) => [f, labels.filter((_, i) => saved[f][i] !== now[f][i]), []]));
+  return [
+    ...check('内蔵曲', known.map((f) => [f, labels.filter((_, i) => saved[f][i] !== now[f][i]), []])),
+    // 違うときは、曲を足したか中身を変えた後に test:update をしていない
+    ...check('曲の長さ (違えば npm run test:update で書き直す)', lists.flatMap(({ dir, songs }) => songs.map((s) => [s.name, s.seconds, secondsOf(dir, s)]))),
+  ];
 }
 
-// 割り当てられた曲の出力の要約値を求める (別のスレッドで動く)
+// 曲の長さ (秒。四捨五入)
+function lengthOf(song) {
+  return Math.round(song.duration);
+}
+
+// 割り当てられた曲の、出力の要約値と長さを求める (別のスレッドで動く)
 async function runSongs(files) {
   const { Mml, SM, Midi, MX, P } = await import(BUNDLE);
   // 先頭の 10 文字 (40 ビット) だけ残す。変わったことに気付くには十分で、記録のファイルが小さくなる
@@ -257,8 +274,9 @@ async function runSongs(files) {
     const mml = read(f);
     // エラーは数だけを見る (文を直しても、記録を作り直さずに済む)
     const midi = Uint8Array.from(Midi.fromMML(mml)(gmOf).bytes);
-    const { tracks, events, duration, tempos, endTick, errors } = Mml.compile(mml);
-    out[f] = [
+    const song = Mml.compile(mml);
+    const { tracks, events, duration, tempos, endTick, errors } = song;
+    const hashes = [
       hash(mml),
       hash(json([tracks, events, duration, tempos, endTick, errors.length])),
       hash(SM.exportMML(SM.importMML(mml).score)('題')),
@@ -267,6 +285,7 @@ async function runSongs(files) {
       hash(json(Midi.toScore(midi)({ maxParts: 26, keepLeadingRest: false }))),
       hash(MX.fromMML(mml)({ title: '題', gmOf, patchName: (i) => String(i) }).text),
     ];
+    out[f] = { hashes, seconds: lengthOf(song) };
   }
   parentPort.postMessage(out);
 }

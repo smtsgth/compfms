@@ -49,10 +49,12 @@ const songs = readJson('src/Songs/index.json').map((s, i) => {
   }
   if (names.has(s.name)) fail(`${where}: 曲名が重複しています`);
   names.add(s.name);
-  const { group, name, reading, composer } = s;
+  // 曲の長さ (秒)。npm run test:update が書く。まだ書かれていない曲は 0 で、画面には長さを出さない
+  const { group, name, reading, composer, seconds = 0 } = s;
+  if (!Number.isInteger(seconds) || seconds < 0) fail(`${where}: "seconds" は 0 以上の整数です`);
   if (s.make !== undefined) {
     if (!MAKERS.includes(s.make)) fail(`${where}: "make" は ${MAKERS.join(' か ')} です`);
-    return { group, name, mml: '', make: s.make, reading, composer };
+    return { group, name, mml: '', make: s.make, reading, composer, seconds };
   }
   if (typeof s.file !== 'string') fail(`${where}: "file" がありません`);
   used.add(s.file);
@@ -62,7 +64,7 @@ const songs = readJson('src/Songs/index.json').map((s, i) => {
   } catch {
     fail(`${where}: src/Songs/${s.file} がありません`);
   }
-  return { group, name, mml, make: '', reading, composer };
+  return { group, name, mml, make: '', reading, composer, seconds };
 });
 for (const f of readdirSync(file('src/Songs/'))) {
   if (f.endsWith('.mml') && !used.has(f)) fail(`src/Songs/${f} が index.json に載っていません`);

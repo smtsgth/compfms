@@ -2,7 +2,7 @@
   "app": {
     "libraryLoadFailed": "曲を読み込めませんでした ({file}): {error} ※ファイルを直接開いた場合は読み込めません",
     "editingSong": "編集中の曲 (自動保存)",
-    "confirmDiscardForSample": "編集中の曲を破棄してサンプル曲を読み込みます。よろしいですか?\n(残したい場合は先に「MML 保存」でファイルに保存してください)",
+    "confirmDiscardForSample": "編集中の曲を破棄してサンプル曲を読み込みます。よろしいですか?\n(残したい場合は先に「保存」の「MML」でファイルに保存してください)",
     "confirmDiscardForFile": "編集中の曲を破棄してファイルを読み込みます。よろしいですか?",
     "midiReadFailed": "MIDI ファイルを読み込めませんでした: {error}",
     "midiConvertedTitle": "{title} (MIDI ファイルから変換)",
@@ -37,7 +37,7 @@
     "pdfFailed": "PDF を作れませんでした: {error}",
     "texFailed": "TeX を作れませんでした: {error}",
     "wavExporting": "書き出し中…",
-    "wavExport": "WAV 書き出し",
+    "polyUnlimited": "制限なし",
     "wavFailed": "WAV 書き出しに失敗しました: {error}"
   },
 

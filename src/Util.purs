@@ -132,6 +132,19 @@ type AppApi =
   , onSongLoaded :: Effect Unit -> Effect Unit
   }
 
+-- | 曲の長さの表示: 秒 → 「3:05」。1 時間以上なら「1:02:03」。0 (長さが分からない曲や空の曲) は何も出さない
+fmtLength :: Int -> String
+fmtLength seconds =
+  if seconds <= 0 then ""
+  else if hours > 0 then show hours <> ":" <> two minutes <> ":" <> two rest
+  else show minutes <> ":" <> two rest
+  where
+  hours = seconds / 3600
+  minutes = (seconds / 60) `mod` 60 -- `mod` は / より先に計算されるので、かっこが要る
+  rest = seconds `mod` 60
+  -- 2 桁にそろえる
+  two n = if n < 10 then "0" <> show n else show n
+
 -- | 画面の鍵盤の範囲 (MIDI ノート番号。36 = C2 から 96 = C7)。ピアノロールも同じ範囲を使う
 kbdLow :: Int
 kbdLow = 36

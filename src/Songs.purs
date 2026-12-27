@@ -1,5 +1,5 @@
 -- | サンプル曲
--- |   曲の本体は src/Songs/*.mml、曲の一覧 (分類・曲名・読み・作曲者・並び順) は src/Songs/index.json にある。
+-- |   曲の本体は src/Songs/*.mml、曲の一覧 (分類・曲名・読み・作曲者・長さ・並び順) は src/Songs/index.json にある。
 -- |   tools/gen_data.mjs がビルドのときにまとめ、src/Songs.js が取り込む。
 -- |   音色を順番に鳴らす 2 曲だけは音色の一覧から組み立てるので、ここに書く (一覧では "make" にその名前を指定する)。
 -- |
@@ -15,11 +15,11 @@ import Data.Maybe (fromMaybe)
 import Presets (drumFirst, extFirst, familySize, presetBank)
 import UiText as Txt
 
--- | 内蔵曲 1 曲 (分類・曲名・MML・曲名の読み・作曲者)
-type SongEntry = { group :: String, name :: String, mml :: String, reading :: String, composer :: String }
+-- | 内蔵曲 1 曲 (分類・曲名・MML・曲名の読み・作曲者・長さ (秒。分からなければ 0))
+type SongEntry = { group :: String, name :: String, mml :: String, reading :: String, composer :: String, seconds :: Int }
 
 -- | まとめた一覧の 1 曲。make が "" でなければ、mml の代わりにその名前の曲を組み立てる
-type Builtin = { group :: String, name :: String, mml :: String, make :: String, reading :: String, composer :: String }
+type Builtin = { group :: String, name :: String, mml :: String, make :: String, reading :: String, composer :: String, seconds :: Int }
 
 -- | 内蔵曲の一覧 (tools/gen_data.mjs がまとめたもの。実体は Songs.js)
 foreign import builtin :: Array Builtin
@@ -56,6 +56,7 @@ sampleSongs = builtin <#> \s ->
   , name: s.name
   , reading: s.reading
   , composer: s.composer
+  , seconds: s.seconds
   , mml: case s.make of
       "allPatchesTour" -> allPatchesTour
       "extPatchesTour" -> extPatchesTour

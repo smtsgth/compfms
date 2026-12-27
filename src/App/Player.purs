@@ -431,16 +431,11 @@ exportWav env = do
   else do
     -- 書き出しには時間がかかるので、その間はボタンを押せなくして、文字も変えておく
     btn <- D.qs "#btnWav"
-    label <- D.textOf btn
-    D.setDisabled btn true
-    D.setText btn Txt.player.wavExporting
+    done <- D.busy btn Txt.player.wavExporting
     sel <- D.qs "#songSelect"
     txt <- D.selectedText sel
     let
       base = safeName (if txt == "" then "song" else txt)
-      done = do
-        D.setDisabled btn false
-        D.setText btn label
     -- できたら保存する。失敗しても、ボタンは必ず元に戻す (done)
     renderSong env song
       (\blob -> do

@@ -8,7 +8,7 @@
 -- |   中ほど: 再生パネルの曲リスト一覧 (renderLists)
 -- |   後半: ダイアログの組み立てと描画 (newPicker → render → renderSongs か renderPlaylist)
 -- | 描画は、操作のたびに中身を作り直す方式 (render)。行やボタンの処理は、描いた時点の値を使う
-module App.SongPicker (Entry, LibSong, Saved, Picker, exportFormats, fileSafe, parseLibrary, parseNames, newPicker, addEntry, advance, renderLists, takePending) where
+module App.SongPicker (Entry, LibSong, Saved, Picker, exportFormats, fileSafe, parseLibrary, parseNames, newPicker, addEntry, advance, renderLists, setupListFolding, takePending) where
 
 import Prelude
 
@@ -23,8 +23,8 @@ import Data.Map as Map
 import Data.Nullable (toMaybe)
 import Data.Traversable (traverse)
 import Data.Tuple (Tuple(..))
-import Util (jsonStringify, jsonStringifyPretty)
-import Data.Foldable (for_, lookup)
+import Util (fmtLength, jsonStringify, jsonStringifyPretty)
+import Data.Foldable (for_, lookup, sum)
 import Data.Int as Int
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.String as S
@@ -36,8 +36,9 @@ import Songs (renamedSongs)
 import Web.Dom as D
 import UiText as Txt
 
--- | 一覧の 1 曲。value は選択欄 (#songSelect) の値 (曲の番号)、reading は読み (ひらがな)
-type Entry = { composer :: String, group :: String, name :: String, value :: String, reading :: String }
+-- | 一覧の 1 曲。value は選択欄 (#songSelect) の値 (曲の番号)、reading は読み (ひらがな)、
+-- | seconds は長さ (秒。分からなければ 0)
+type Entry = { composer :: String, group :: String, name :: String, value :: String, reading :: String, seconds :: Int }
 
 -- | 曲の選択の状態 (App が持つ)
 type Picker =
@@ -56,10 +57,10 @@ exportFormats :: Array (Tuple String String)
 exportFormats =
   [ Tuple "mml" "MML", Tuple "mid" "MIDI", Tuple "musicxml" "MusicXML", Tuple "pdf" "PDF", Tuple "tex" "TeX", Tuple "wav" "WAV" ]
 
--- | songs/index.json の 1 曲: グループ名、曲名、ファイル名 (songs/ の中)、読み、作曲者
-type LibSong = { group :: String, name :: String, file :: String, reading :: String, composer :: String }
+-- | songs/index.json の 1 曲: グループ名、曲名、ファイル名 (songs/ の中)、読み、作曲者、長さ (秒)
+type LibSong = { group :: String, name :: String, file :: String, reading :: String, composer :: String, seconds :: Int }
 
--- | songs/index.json (曲の一覧) を読む。形が違う要素は飛ばし、無い項目は既定値 (読み = 空、作曲者 = その他)
+-- | songs/index.json (曲の一覧) を読む。形が違う要素は飛ばし、無い項目は既定値 (読み = 空、作曲者 = その他、長さ = 0)
 parseLibrary :: String -> Array LibSong
 parseLibrary s = A.mapMaybe one (fromMaybe [] (hush (jsonParser s) >>= J.toArray))
   where
@@ -69,7 +70,14 @@ parseLibrary s = A.mapMaybe one (fromMaybe [] (hush (jsonParser s) >>= J.toArray
     group <- str "group"
     name <- str "name"
     file <- str "file"
-    pure { group, name, file, reading: fromMaybe "" (str "reading"), composer: fromMaybe Txt.songPicker.otherComposer (str "composer") }
+    pure
+      { group
+      , name
+      , file
+      , reading: fromMaybe "" (str "reading")
+      , composer: fromMaybe Txt.songPicker.otherComposer (str "composer")
+      , seconds: fromMaybe 0 (O.lookup "seconds" o >>= J.toNumber >>= Int.fromNumber)
+      }
 
 -- | 曲名・作曲者名の、原題 (原名) と英語
 type Names = Map.Map String { orig :: String, en :: String }
@@ -93,6 +101,17 @@ listTab = Txt.songPicker.playlistTab
 -- | 曲を特定するキー (グループ名とタブ区切りの曲名。曲リストの保存に使う)
 keyOf :: Entry -> String
 keyOf e = e.group <> "\t" <> e.name
+
+-- | 曲の識別子から曲を引く表。曲リストの曲を、一覧の曲と結び付けるのに使う。
+-- | 同じ識別子の曲が 2 つあれば、一覧で先にあるほう (後から入れたものが残るので、逆順に入れる)
+type Songs = Map.Map String Entry
+
+songsByKey :: Array Entry -> Songs
+songsByKey es = Map.fromFoldable (map (\e -> Tuple (keyOf e) e) (A.reverse es))
+
+-- | 曲リストの曲のうち、このアプリにあるもの (並びはリストのまま)
+known :: Songs -> Array String -> Array Entry
+known songs = A.mapMaybe (\k -> Map.lookup k songs)
 
 -- | 作業中の曲リストの localStorage のキー
 storeKey :: String
@@ -144,14 +163,14 @@ fileSafe :: String -> String
 fileSafe s0 = S.trim (A.foldl (\s c -> S.replaceAll (Pattern c) (Replacement "_") s) s0 [ "/", "\\", ":", "*", "?", "\"", "<", ">", "|" ])
 
 -- | 曲リストを JSON のテキストにする (曲はグループ名・曲名・作曲者で書く)
-playlistJson :: String -> Array Entry -> Array String -> String
-playlistJson name es ks = jsonStringifyPretty
+playlistJson :: String -> Songs -> Array String -> String
+playlistJson name byKey ks = jsonStringifyPretty
   { app: "fm-synth-player"
   , type: "playlist"
   , version: 1
   , name
   , count: A.length ks
-  , songs: ks <#> \k -> case A.find (\e -> keyOf e == k) es of
+  , songs: ks <#> \k -> case Map.lookup k byKey of
       Just e -> { composer: e.composer, group: e.group, name: e.name }
       Nothing -> case S.split (Pattern "\t") k of
         [ g, n ] -> { composer: "", group: g, name: n }
@@ -241,7 +260,7 @@ advance pk auto playAfter delta = do
   cur <- D.getValue pk.sel
   let
     -- リストの曲のうち、このアプリにあるもの
-    items = A.mapMaybe (\k -> A.find (\e -> keyOf e == k) es) ks
+    items = known (songsByKey es) ks
     n = A.length items
     -- 次 (delta = 1) か前 (-1) の番号。リストにない曲を再生していたら、端から始める
     raw = case A.findIndex (\e -> e.value == cur) items of
@@ -257,6 +276,18 @@ advance pk auto playAfter delta = do
 
 -- ---------------------------------------------------------------- 再生パネルの曲リスト一覧
 
+-- | 曲リスト一覧の開閉を覚える localStorage のキー
+listsShownKey :: String
+listsShownKey = "fmListsShown"
+
+-- | 曲リスト一覧の全体を、見出しを押して折り畳めるようにする (初めは開いておく)。
+-- | 一括出力の進み具合と中止のボタンは、折り畳んでも見えるように、外に置いてある
+setupListFolding :: Effect Unit
+setupListFolding = do
+  toggle <- D.qs "#playListsToggle"
+  host <- D.qs "#playLists"
+  D.foldable toggle listsShownKey true (D.setHidden host <<< not)
+
 -- | 曲リスト一覧を描き直す: いまの曲リストと、名前を付けて保存した曲リスト。開いている一覧とスクロール位置は保つ。
 -- | 曲や曲リストが変わったとき、曲を読み込んだときに呼ぶ
 renderLists :: Picker -> Effect Unit
@@ -270,7 +301,7 @@ renderLists pk = do
   act <- _.name <$> activeList pk
   cur <- D.getValue pk.sel
   let
-    byKey = Map.fromFoldable (map (\e -> Tuple (keyOf e) e) es)
+    byKey = songsByKey es
     count xs = show (A.length xs)
     block name title keys = do
       box <- listBlock pk { byKey, act, cur } name title keys
@@ -286,7 +317,7 @@ renderLists pk = do
 
 -- | 曲リスト 1 つ分: 見出し (押すと曲の一覧を開閉)、再生ボタン、曲の一覧。
 -- | 曲の一覧は開いたときに作る (曲の多いリストでも、閉じていれば軽い)
-listBlock :: Picker -> { byKey :: Map.Map String Entry, act :: String, cur :: String } -> String -> String -> Array String -> Effect D.Element
+listBlock :: Picker -> { byKey :: Songs, act :: String, cur :: String } -> String -> String -> Array String -> Effect D.Element
 listBlock pk { byKey, act, cur } name title keys = do
   box <- D.element "div" "plist"
   D.setClass box "on" (name == act)
@@ -297,6 +328,7 @@ listBlock pk { byKey, act, cur } name title keys = do
   songs <- D.element "div" "plsongs"
   D.setData songs "list" name -- 描き直しても、リストごとのスクロール位置を戻せるようにする印
   let
+    entries = known byKey keys
     show' opened = do
       D.setAttr toggle "aria-expanded" (if opened then "true" else "false")
       D.setHidden songs (not opened)
@@ -311,25 +343,26 @@ listBlock pk { byKey, act, cur } name title keys = do
     void <<< D.lsSet openStoreKey <<< jsonStringify =<< Ref.read pk.openLists
     show' opened
   D.appendChild head toggle
+  -- リスト全体の長さ (このアプリにある曲の合計)
+  appendLength head (sum (map _.seconds entries))
   when (name == act) do
     mark <- D.element "span" "pltarget"
     D.setText mark Txt.songPicker.listTarget
     D.setTitle mark Txt.songPicker.listTargetTip
     D.appendChild head mark
   -- リストの再生: 自動で次の曲へ進む設定 (#chkList) も入れて、最初の (このアプリにある) 曲から始める
-  let first = A.head (A.mapMaybe (\k -> Map.lookup k byKey) keys)
-  playAll <- miniButton Txt.songPicker.listPlay Txt.songPicker.listPlayTip $ for_ first \e -> do
+  playAll <- miniButton Txt.songPicker.listPlay Txt.songPicker.listPlayTip $ for_ (A.head entries) \e -> do
     chk <- D.qs "#chkList"
     D.setChecked chk true
     playFrom pk name e.value
-  D.setDisabled playAll (first == Nothing)
+  D.setDisabled playAll (A.null entries)
   D.appendChild head playAll
-  D.appendChild head =<< exportSelect pk (if name == "" then title else name) (A.mapMaybe (\k -> Map.lookup k byKey) keys)
+  D.appendChild head =<< exportSelect pk (if name == "" then title else name) entries
   D.appendChild box head
   D.appendChild box songs
   pure box
 
--- | 曲リストの中の 1 曲のボタン (押すとそのリストをここから再生する)。
+-- | 曲リストの中の 1 曲のボタン: 番号と曲名、長さ、作曲者 (押すとそのリストをここから再生する)。
 -- | i は何曲目か (0 から)、k は曲の識別子、entry は曲 (このアプリに無ければ Nothing で、押せないボタンにする)
 songButton :: Picker -> String -> String -> Int -> String -> Maybe Entry -> Effect D.Element
 songButton pk list cur i k entry = do
@@ -337,7 +370,9 @@ songButton pk list cur i k entry = do
   let number = show (i + 1) <> ". "
   case entry of
     Just e -> do
-      D.setText b (number <> e.name)
+      D.appendChild b =<< D.textElement "span" "name" (number <> e.name)
+      appendLength b e.seconds
+      D.appendChild b =<< D.textElement "span" "by" e.composer
       D.setClass b "cur" (e.value == cur)
       D.on b "click" \_ -> playFrom pk list e.value
     Nothing -> do
@@ -383,9 +418,9 @@ subLabel composer g
       Just r -> r
       Nothing -> g
 
--- | 曲を一覧に足す (作曲者・グループ・曲名・読み・値)
-addEntry :: Picker -> String -> String -> String -> String -> String -> Effect Unit
-addEntry pk composer group name reading value = Ref.modify_ (_ `A.snoc` { composer, group, name, value, reading }) pk.entries
+-- | 曲を一覧に足す
+addEntry :: Picker -> Entry -> Effect Unit
+addEntry pk entry = Ref.modify_ (_ `A.snoc` entry) pk.entries
 
 -- | 半角の英数字・記号 (文字コードが halfWidthEnd より前) の幅 (em)。それ以外 (全角) は 1
 halfWidthEm :: Number
@@ -399,17 +434,17 @@ halfWidthEnd = 0x250
 emWidth :: String -> Number
 emWidth s = A.foldl (\w c -> w + (if fromEnum c < halfWidthEnd then halfWidthEm else 1.0)) 0.0 (SCU.toCharArray s)
 
--- | 曲の一覧の列の幅 (em): 最小・最大と、曲名のほかに要る ＋ ボタンと余白
+-- | 曲の一覧の列の幅 (em): 最小・最大と、曲名のほかに要る幅
 minColEm :: Number
 minColEm = 11.0
 
 -- | 列の幅の上限 (em)。長い曲名が 1 つあっても、列が広がりすぎないようにする
 maxColEm :: Number
-maxColEm = 38.0
+maxColEm = 41.0
 
--- | 曲名のほかに要る幅 (em)。＋ ボタンと左右の余白の分
+-- | 曲名のほかに要る幅 (em)。長さの表示、＋ ボタン、左右の余白の分
 colPadEm :: Number
-colPadEm = 4.4
+colPadEm = 7.6
 
 -- | カタカナ (ァ〜ヶ) の文字コードの範囲と、対応するひらがなとの差
 kataFirst :: Int
@@ -446,8 +481,8 @@ type Dialog =
   }
 
 -- | 描き直すときに読んだ値 (行やボタンの処理は、描いた時点の値を使う)。
--- | es 全曲、ks 曲リスト、cur 選んでいる曲の値、q 絞り込みの文字 (normalize 済み)
-type View = { es :: Array Entry, ks :: Array String, cur :: String, q :: String }
+-- | es 全曲、byKey 曲の識別子から曲を引く表、ks 曲リスト、cur 選んでいる曲の値、q 絞り込みの文字 (normalize 済み)
+type View = { es :: Array Entry, byKey :: Songs, ks :: Array String, cur :: String, q :: String }
 
 -- | 曲の選択を作る。曲の一覧・曲リスト・名前付きの曲リストを読み込み、選択欄 (sel) と連動させる。
 -- | 返すのは App が使う Picker だけで、ダイアログの状態 (Dialog) はこのモジュールの中に閉じる
@@ -492,14 +527,7 @@ yomiKey = "fmShowYomi"
 setupReadingToggle :: D.Element -> Effect Unit
 setupReadingToggle dlg = do
   yomi <- D.qs "#songYomi"
-  saved <- D.lsGet yomiKey
-  let showYomi = toMaybe saved /= Just "0"
-  D.setChecked yomi showYomi
-  D.setClass dlg "noyomi" (not showYomi)
-  D.on yomi "change" \_ -> do
-    on <- D.getChecked yomi
-    D.setClass dlg "noyomi" (not on)
-    void (D.lsSet yomiKey (if on then "1" else "0"))
+  D.rememberedCheck yomi yomiKey true \on -> D.setClass dlg "noyomi" (not on)
 
 -- | 開く: 絞り込みを空にして、選んでいる曲のタブを出す。選んでいる曲が一覧に無ければ (編集中の曲など)、
 -- | 前に見ていたタブ (初めてなら先頭の作曲者)
@@ -555,7 +583,7 @@ render ui = do
   D.setClass ui.list "pl" playlist
   D.setStyle ui.list "grid-template-columns" ""
   renderTabs ui es { ac, ag, q, listLength: A.length ks }
-  let view = { es, ks, cur, q }
+  let view = { es, byKey: songsByKey es, ks, cur, q }
   if playlist then renderPlaylist ui view
   else renderSongs ui view (if q == "" then A.filter (\e -> e.composer == ac && e.group == ag) es else search q es)
 
@@ -634,7 +662,7 @@ songRow ui ks cur e label = do
   row <- D.element "div" "songrow"
   b <- D.element "button" "song"
   D.setClass b "cur" (e.value == cur)
-  songLabel b e label
+  songLabel b e label false
   D.on b "click" \_ -> do
     D.setValue ui.picker.sel e.value
     D.dispatch ui.picker.sel "change"
@@ -672,7 +700,7 @@ renderPlaylist ui view@{ ks } = do
 
 -- | 名前を付けて保存した曲リストの読み込み・削除・保存と、JSON の書き出し・読み込み
 playlistTools :: Dialog -> View -> Effect Unit
-playlistTools ui { es, ks } = do
+playlistTools ui { byKey, ks } = do
   sv <- Ref.read ui.picker.saved
   selN0 <- Ref.read ui.selSaved
   -- 選んでいた保存済みの曲リストが削除されていたら、選んでいない状態にする
@@ -718,7 +746,7 @@ playlistTools ui { es, ks } = do
       -- 保存した曲リストから変えていなければ、その名前をファイル名にする
       name = maybe "" _.name (A.find (\s -> s.name == selN && s.keys == cur) sv)
       file = (if name == "" then Txt.songPicker.exportFileName else fileSafe name) <> ".json"
-    D.downloadText file (playlistJson name es cur) "application/json"
+    D.downloadText file (playlistJson name byKey cur) "application/json"
   D.setDisabled export (A.null ks)
   imp <- importButton ui Txt.songPicker.importJson Txt.songPicker.importJsonTip false
   impAdd <- importButton ui Txt.songPicker.importAppendJson Txt.songPicker.importAppendJsonTip true
@@ -785,7 +813,8 @@ importSongs ui append songs = do
     -- 追加のときは、すでに入っている曲を除いて後ろに足す
     added = A.filter (\k -> not (A.elem k cur)) fileKeys
     newKeys = if append then cur <> added else fileKeys
-    missing = A.length (A.filter (\k -> not (A.any (\en -> keyOf en == k) es)) (if append then added else fileKeys))
+    adding = if append then added else fileKeys
+    missing = A.length adding - A.length (known (songsByKey es) adding)
   ok <- if append || A.null cur || cur == newKeys then pure true
         else D.confirm (Txt.songPicker.importConfirm { count: show (A.length newKeys) })
   when ok do
@@ -793,9 +822,9 @@ importSongs ui append songs = do
     changeKeys ui (const newKeys)
     when (missing > 0) $ D.alert (Txt.songPicker.importMissing { count: show missing })
 
--- | 曲リストの 1 行: 番号、並べ替えのつまみ、曲名、▲▼✕
+-- | 曲リストの 1 行: 番号、並べ替えのつまみ、曲名 (長さと作曲者も)、▲▼✕
 playlistRow :: Dialog -> View -> Int -> String -> Effect Unit
-playlistRow ui { es, ks, cur } i k = do
+playlistRow ui { byKey, ks, cur } i k = do
   row <- D.element "div" "songrow"
   D.setClass row "plrow" true
   num <- D.element "span" "num"
@@ -804,10 +833,10 @@ playlistRow ui { es, ks, cur } i k = do
   grip <- dragGrip ui row i
   D.appendChild row grip
   b <- D.element "button" "song"
-  case A.find (\e -> keyOf e == k) es of
+  case Map.lookup k byKey of
     Just e -> do
       D.setClass b "cur" (e.value == cur)
-      songLabel b e e.name
+      songLabel b e e.name true
       D.on b "click" \_ -> do
         playFrom ui.picker "" e.value
         D.setHidden ui.dlg true
@@ -875,10 +904,17 @@ miniButton text title act = do
   D.on b "click" \_ -> act
   pure b
 
--- | 曲名のボタンの中身 (曲名と読み)
-songLabel :: D.Element -> Entry -> String -> Effect Unit
-songLabel b e label = do
-  D.setText b label
+-- | 曲の長さの表示を parent に足す (長さが分からなければ足さない)
+appendLength :: D.Element -> Int -> Effect Unit
+appendLength parent seconds = when (seconds > 0) do
+  D.appendChild parent =<< D.textElement "span" "len" (fmtLength seconds)
+
+-- | 曲名のボタンの中身 (曲名、長さ、作曲者 (withComposer のとき)、読み)。並べ方は CSS の .song (長さは右端)
+songLabel :: D.Element -> Entry -> String -> Boolean -> Effect Unit
+songLabel b e label withComposer = do
+  D.appendChild b =<< D.textElement "span" "name" label
+  appendLength b e.seconds
+  when withComposer $ D.appendChild b =<< D.textElement "span" "by" e.composer
   when (e.reading /= "") do
     D.appendChild b =<< D.textElement "span" "yomi" e.reading
 

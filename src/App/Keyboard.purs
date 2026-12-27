@@ -71,21 +71,11 @@ setupRollControls = do
       setRollFps n
       D.setText fpsText v
     applyHeight v = D.setStyle canvas "height" (v <> "px")
-    -- 保存した値があれば戻す。変えたら保存する
-    remember el key apply = do
-      saved <- toMaybe <$> D.lsGet key
-      for_ saved \v -> do
-        D.setValue el v
-        apply =<< D.getValue el
-      D.on el "input" \_ -> do
-        v <- D.getValue el
-        apply v
-        void (D.lsSet key v)
   -- 高さの初期値は CSS のまま (画面の幅で違う) なので、つまみをそれに合わせる
   h <- D.clientHeight canvas
   when (h > 0.0) $ D.setValue height (show (Int.round h))
-  remember fps "fm.rollFps" applyFps
-  remember height "fm.rollHeight" applyHeight
+  D.rememberedSlider fps "fm.rollFps" applyFps
+  D.rememberedSlider height "fm.rollHeight" applyHeight
 
 -- | 鍵盤・パッド用のボイス (keyVoiceStart 以降) から、次に使うものを選ぶ。
 -- | 空いているボイスのうち一番長く使っていないものを選び、全部使用中なら一番古いものを奪う

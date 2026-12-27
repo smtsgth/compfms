@@ -163,10 +163,16 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .pos { color: var(--dim); min-width: 12em; }
 .hint { color: var(--dim); font-size: 12px; }
 
-/* 曲リスト一覧 (.plist は曲リスト 1 つ。.on は順に再生する対象)。見出しを押すと .plsongs が開閉する */
+#polyLimit { width: 120px; }
+#polyLimitV { min-width: 4.5em; } /* 「制限なし」と数字で幅が変わらないように */
+
+/* 曲リスト一覧 (.plist は曲リスト 1 つ。.on は順に再生する対象)。見出しを押すと .plsongs が開閉する。
+   一番上の見出し (h3) を押すと、一覧の全体が開閉する */
 .playlists { margin-bottom: 12px; }
 .playlists h3 { margin: 0 0 6px; font-size: 13px; color: var(--dim); }
+.playlists h3 .pltoggle { width: 100%; padding: 2px 4px; font: inherit; color: inherit; }
 #playLists { display: grid; gap: 6px; }
+#playLists[hidden] { display: none; }
 #playLists .empty { margin: 0; color: var(--dim); font-size: 13px; }
 .plist { border: 1px solid var(--border); border-radius: 8px; background: var(--field); min-width: 0; }
 .plist.on { border-color: var(--accent); }
@@ -176,6 +182,7 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .pltoggle[aria-expanded="true"]::before { content: "▾"; }
 .pltarget { flex: none; font-size: 11px; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 6px; }
 .plhead select.mini { width: auto; max-width: 104px; }
+@media (max-width: 700px) { .plhead { flex-wrap: wrap; justify-content: flex-end; } .plhead .pltoggle { flex: 1 1 100%; } } /* リストの名前を 1 行目、ほかを 2 行目に */
 /* 一括出力の進み具合 */
 .listexport { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; }
 .listexport[hidden] { display: none; }
@@ -183,8 +190,11 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .listexport .mini { flex: none; }
 .plhead .mini { flex: none; padding: 2px 10px; font-size: 13px; }
 .plsongs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); align-content: start; max-height: 260px; overflow-y: auto; border-top: 1px solid var(--border); padding: 4px 6px; }
-.plsong { display: block; width: 100%; text-align: left; border-color: transparent; background: none; padding: 3px 8px; font-size: 13px; overflow-wrap: anywhere; }
+.plsong { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; width: 100%; text-align: left; border-color: transparent; background: none; padding: 3px 8px; font-size: 13px; overflow-wrap: anywhere; }
 .plsong.cur { background: var(--accent-soft); font-weight: 600; }
+/* 曲の長さと作曲者 (曲リスト一覧と曲選択画面で共通)。長さは曲名の行の右端、作曲者は曲名の下 */
+.len { flex: none; font-size: 12px; font-weight: 400; color: var(--dim); font-variant-numeric: tabular-nums; }
+.by { grid-column: 1 / -1; font-size: 11px; font-weight: 400; color: var(--dim); }
 
 /* 再生 */
 .player-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
@@ -355,6 +365,14 @@ input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px soli
 .score-inner canvas { position: sticky; left: 0; top: 0; display: block; touch-action: none; }
 .files { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .files .inline { white-space: nowrap; }
+/* 保存のボタン: 「保存」の見出しと形式のボタンを、1 つの枠につなげる。狭い画面では枠の中で折り返す
+   (線は枠の地の色を 1px の隙間から見せて引くので、折り返しても途切れない) */
+.savegroup { display: inline-flex; flex-wrap: wrap; gap: 1px; max-width: 100%; border: 1px solid var(--border); border-radius: 6px; background: var(--border); overflow: hidden; }
+.savegroup > * { flex: 1 0 auto; }
+.savelabel { display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; font-size: 13px; color: var(--dim); background: var(--panel); }
+.savegroup button { border: none; border-radius: 0; }
+@media (max-width: 700px) { .savegroup button { padding: 6px 7px; font-size: 14px; } .savelabel { padding: 0 6px; } } /* スマホの幅でも 1 行に収める */
+.savegroup button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tracks { max-height: 300px; overflow-y: auto; }
 
 /* 画面が狭いとき (〜1000px): 楽譜とパート一覧・プレイヤーの MML と状態を 1 列にし、オペレータは 2 列、ドラムパッドは 6 列にする。
@@ -437,8 +455,8 @@ input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px soli
 .tabs .cat { padding: 5px 12px; font-weight: 600; }
 .tabs .cat.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .tabs.subtabs .tab.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); font-weight: 600; }
-.songlist .song { display: flex; flex-direction: column; gap: 1px; }
-.songlist .song .yomi { font-size: 11px; font-weight: 400; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.songlist .song { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline; gap: 1px 8px; }
+.songlist .song .yomi { grid-column: 1 / -1; font-size: 11px; font-weight: 400; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* タブの行は縮ませず、曲の一覧だけをスクロールさせる (曲が多い組でも下段のタブが隠れない) */
 .dlg-head, .tabs { flex: 0 0 auto; }
 .tabs.cats { max-height: 26vh; }
@@ -494,7 +512,7 @@ input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px soli
 .irow.patchrow .patch-icon { justify-content: center; }
 .dlg-box.patchbox { height: auto; max-height: min(88vh, 640px); width: min(760px, 100%); }
 .patchlist { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); min-height: 0; flex: 0 1 auto; }
-.songlist .song.patchbtn { flex-direction: row; align-items: center; gap: 8px; padding: 6px 10px; }
+.songlist .song.patchbtn { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 6px 10px; }
 .patchbtn .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .irow.patchrow select { cursor: pointer; }
 .irow.clefrow { grid-template-columns: 58px 1fr; } .irow.clefrow .seg button { text-align: center; padding: 3px 8px; font-size: 12px; } .irow.clefrow .seg { text-align: left; }

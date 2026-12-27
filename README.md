@@ -29,7 +29,7 @@ npm run test:wasm   # 音源の出力が、JS 版と WebAssembly 版 (SIMD あ�
 | `npm run bundle:worklet` | 音源ワークレット (`src/Synth/Worklet.purs`) を 1 つの JS (`output-es/fm-worklet.txt`) にまとめる。アプリはこれを文字列として埋め込み、その文字列から作った URL で読み込む |
 | `npm run bundle:app` | アプリ本体を `dist/app.js` にまとめる。`.txt` (ワークレットの JS・字形データ) は文字列として、`.wasm` はバイト列として埋め込む (`--loader:.txt=text --loader:.wasm=binary`) |
 | `npm test` | `tools/test.mjs`。MML の決まりと SoundFont の鳴らし方を短い例で、内蔵の全曲の変換結果を記録 (`tools/data/test_songs.json`) との比較で確かめる (`build` のあとに実行する) |
-| `npm run test:update` | 内蔵曲の記録を、いまの出力で書き直す。曲を足したり変えたりしたときと、意図して動作を変えたときに実行する |
+| `npm run test:update` | 内蔵曲の記録と、曲の一覧に載せる長さ (`seconds`) を、いまの出力で書き直す。曲を足したり変えたりしたときと、意図して動作を変えたときに実行する |
 | `npm run test:wasm` | `tools/test_wasm.mjs`。JS・WebAssembly (SIMD なし)・WebAssembly (SIMD) の出力が一致するか確かめる (`build` のあとに実行する) |
 | `npm run bench:wasm` | `bench/wasm/bench.mjs`。3 つの音源の速さを比べる。引数でブロック数を変えられる (`node bench/wasm/bench.mjs 3000`) |
 
@@ -58,7 +58,7 @@ WebAssembly 版と JS 版の出力はビット単位で一致します (`npm run
   - 状態は Float64Array に持ち、オペレータごとに区間をまとめて計算 (サンプルごとの処理で割り当てをしない)
   - 264 ボイス (0〜223: メロディのトラック最大 32 と和音、224〜247: リズムトラック R、248〜263: 鍵盤・パッド)、サンプル単位で正確な発音タイミング
 - **音色**: GM の並びに準拠したメロディ楽器 128 音色 (`@0`〜`@127`) + 拡張音色 32 (`@128`〜`@159`: FM エレピ・ベル、FM ベース・リード、チップチューン、パッド・効果) + ドラムキット 18 音色
-- **再生** (MML プレイヤー): 再生 / 停止 / ループ、曲リスト一覧 (リストごとに曲を開閉でき、そこから再生できます)、トラックモニタ、オシロスコープ、WAV 書き出し、MML ファイルの保存 / 読み込み (編集中の曲は自動保存)、サンプル曲 37 曲 + テスト用 5 曲
+- **再生** (MML プレイヤー): 再生 / 停止 / ループ、同時発音数の上限 (スライダー)、曲リスト一覧 (曲の作曲者と長さ、リスト全体の長さを表示。リストごとに曲を開閉でき、一覧の全体も折り畳めます。そこから再生できます)、トラックモニタ、オシロスコープ、WAV 書き出し、MML ファイルの保存 / 読み込み (編集中の曲は自動保存)、サンプル曲 37 曲 + テスト用 5 曲
 - **MIDI** (`src/Midi.purs`): スタンダード MIDI ファイルの読み込み (MML / 楽譜に変換。和音のまとめ、ドラムの対応づけ、テンポ・拍子・調) と書き出し
 - **MusicXML** (`src/MusicXml.purs`): 楽譜ソフト (MuseScore・Finale・Sibelius など) の `.musicxml` / `.xml` / `.mxl` (圧縮) の読み込みと、`.musicxml` (4.0) への書き出し
   - 読み込み: 声部ごとにパートを分け、移調楽器は実音に直します。繰り返し・1 番かっこ・D.C.・D.S.・Coda・Fine は展開し、強弱記号・スタッカート・スラー・テンポの変化も演奏に反映します
@@ -123,7 +123,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/App/Player.purs` | MML プレイヤー (先読みスケジューラ・トラックモニタ)、WAV 書き出し |
 | `src/App/PatchEditor.purs` | 音色エディタ (パラメータ、アルゴリズム図、エンベロープ図) と、音色を選ぶダイアログ |
 | `src/App/Visuals.purs` / `.js` | オシロスコープ (大きさが変わったときだけ測り、無音が続く間は描き直さない) とピアノロール |
-| `src/App/SongPicker.purs` | タブ付きの曲選択画面 (「曲を選ぶ…」ボタン。上段は作曲者、下段はその作曲者のグループ。曲名・読み・作曲者で絞り込み。読みの表示は「読み」の釦で切り替え) と曲リスト (プレイリスト。先頭の「★ 曲リスト」タブ。曲の ＋ または「このタブの曲を全て追加」で追加、行の ⠿ をドラッグまたは ▲▼ で並べ替え、🔀 でシャッフル、✕ で削除。ブラウザに保存。「名前を付けて保存」で複数の曲リストを名前付きで残せる。「JSON で書き出す」「JSON を読み込む」でファイルにも保存・復元できる。保存した曲リストや JSON は「追加で読み込む」でいまのリストの後ろに足せる。「リスト再生」で続けて再生) |
+| `src/App/SongPicker.purs` | タブ付きの曲選択画面 (「曲を選ぶ…」ボタン。上段は作曲者、下段はその作曲者のグループ。曲名・読み・作曲者で絞り込み。曲の長さも表示。読みの表示は「読み」の釦で切り替え) と曲リスト (プレイリスト。先頭の「★ 曲リスト」タブ。曲の ＋ または「このタブの曲を全て追加」で追加、行の ⠿ をドラッグまたは ▲▼ で並べ替え、🔀 でシャッフル、✕ で削除。ブラウザに保存。「名前を付けて保存」で複数の曲リストを名前付きで残せる。「JSON で書き出す」「JSON を読み込む」でファイルにも保存・復元できる。保存した曲リストや JSON は「追加で読み込む」でいまのリストの後ろに足せる。「リスト再生」で続けて再生) |
 | `tools/make_readings.py` | `songs/index.json` の、まだ読み (`reading`) か作曲者のない曲に書き足す。すでにある読みは書き換えない (`--check` で漢字の残りと表との違いを確かめる。内蔵曲の分は `src/Songs/index.json` に直接書く) |
 | `tools/make_titles.py` | `songs/titles.json` (曲名・作曲者名の原題と英語。楽譜の PDF / TeX で使う) を作る。クラシック曲を足したら `tools/data/titles.json` に題名を書き足して実行する |
 | `tools/data/` | 上の 2 つと `make_credits.py` が使う表。`composers.json` 作曲者 (読み・正式名・生没年・原名・英語)、`readings.json` 曲名の言葉の読み、`titles.json` 原題と英語の題、`sources.json` 出典と権利。ほかに `corpus.json` (`corpus_to_midi.py` が取り出す曲) 、`tombeau.json` (`orchestrate_tombeau.mjs` の楽器と、区間ごとの割り振り)、`test_songs.json` (`test.mjs` が比べる内蔵曲の記録) |
@@ -151,7 +151,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/Presets.json` | プリセット音色 178 種の値 (並び順が音色番号) |
 | `src/Instruments.json` | 楽器の対応表。打楽器 (MML の文字・GM のドラム番号・五線上の位置・符頭) と、MusicXML を読むときの楽器名 → GM の番号、強弱記号 → ベロシティ |
 | `src/Songs.purs` / `.js` | 内蔵のサンプル曲の組み立て (全音色を順番に鳴らす 2 曲はここで作る) |
-| `src/Songs/` | 内蔵曲。1 曲 1 ファイルの `.mml` と、一覧 `index.json` (分類・曲名・読み・作曲者。この順に並ぶ) |
+| `src/Songs/` | 内蔵曲。1 曲 1 ファイルの `.mml` と、一覧 `index.json` (分類・曲名・読み・作曲者・長さ。この順に並ぶ) |
 | `songs/` | 全曲版の MML 968 曲と、このアプリのオリジナル曲 (acid jazz 50 曲、`aj-*.mml`)、一覧 `index.json`。曲を選んだときに読み込む。全曲版は music21 のコーパス、Mutopia Project、DCMLab、ASAP、NIFC などの公開データから `tools/` のスクリプトで作った (下記) |
 | `tools/compose_acid_jazz.mjs` / `acid_jazz_songs.mjs` | オリジナル曲 (acid jazz) を作るスクリプトと、曲ごとの内容 (コード進行・メロディ・編成・伴奏の型) |
 | `tools/corpus_to_midi.py` / `tools/midi_to_mml.mjs` | `songs/` を作る手順: music21 のコーパス → MIDI → (アプリの MIDI 読み込みと同じ変換で) MML |
@@ -173,7 +173,7 @@ R l8 [BH H SH H BH BH SH H]2
 
 | 直すもの | 場所 | 反映のしかた |
 |---|---|---|
-| 内蔵曲 | `src/Songs/*.mml`。曲を足すときは `.mml` を置き、`src/Songs/index.json` に 1 行足す (`group`・`name`・`file`・`reading`・`composer`) | `npm run build` |
+| 内蔵曲 | `src/Songs/*.mml`。曲を足すときは `.mml` を置き、`src/Songs/index.json` に 1 行足す (`group`・`name`・`file`・`reading`・`composer`) | `npm run build`、続けて `npm run test:update` (曲の長さ `seconds` が一覧に書かれる) と、もう一度 `npm run build` |
 | プリセット音色 | `src/Presets.json` (項目は下の表)。「音色編集」の「JSON 書き出し」と同じ形式なので、アプリで作った音色のファイル (`fm-bank.json`) で置き換えてもよい | `npm run build` (値が範囲の外だと、ビルドがそこで止まる) |
 | 表示文字列 | `src/UiText.json` (画面ごとに分けてある。`{name}` のような部分には値が入る)。`index.html` に書いてある見出し・ボタン・ヘルプの文は `index.html` を直接直す | `npm run build` (キーや `{…}` の名前を書き間違えると、ビルドがそこで止まる)。`index.html` は再読み込みするだけ |
 | 色 | `css/style.css` の先頭の CSS 変数 | 再読み込みするだけ (ビルド不要) |
@@ -254,6 +254,7 @@ node tools/compose_acid_jazz.mjs                  # --reset で消えた Acid Ja
 は、[Mutopia Project](https://www.mutopiaproject.org/) の MIDI から変換しています (パブリックドメイン)。
 平均律は Mutopia に揃っていない曲は入っていません。追加するには MIDI を取得して一覧 JSON を作り、
 `node tools/midi_to_mml.mjs list.json <MIDI のディレクトリ> songs --credit "Mutopia Project より"` を実行します (`index.json` に追記します。`--reset` を付けると作り直します)。
+曲の長さ (`seconds`) は、曲を足した後に `npm run test:update` で書きます。
 
 シンフォニア 15 曲は、各パートを平均音高の高い順に右から左へ振り分けた「定位つき」版も別の曲として入れています
 (元の MML は変更していません。`songs/bach-bwv787-pan.mml` のように `-pan` が付きます)。
