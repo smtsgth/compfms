@@ -262,6 +262,7 @@ schedule env = do
       Ref.write out.cursor env.cursor
       Ref.write out.loopOffset env.loopOffset
       -- 同時発音数の上限: 上限を超えるボイスの発音だけを送らない (止める命令は常に送る)
+      -- 送るたびに読むので、演奏中に変えてもすぐ効く
       lim <- D.getInt melodicVoices =<< D.qs "#polyLimit"
       ps <- Ref.read env.polyState
       let limited = limitVoices lim ps out.batch

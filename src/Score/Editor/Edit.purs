@@ -411,7 +411,7 @@ refreshInspector env = do
     dis "#scQ" p.rhythm
     field "#scClef" p.clef
     dis "#scClef" p.rhythm
-    -- 音部記号の釦
+    -- 音部記号の釦。リズムパートには音部記号の選択がないので、どれも光らせず、押せなくする
     D.markChosen "#scClefBtns button" "clef" \v -> v == p.clef && not p.rhythm
     D.qsa "#scClefBtns button" >>= traverse_ \b -> D.setDisabled b p.rhythm
     -- パートの並べ替えと削除の釦 (端のパートや、最後の 1 つでは押せない)
@@ -428,6 +428,7 @@ refreshToolbar env = do
     noSel = Set.isEmpty st.sel
     s = st.score
   -- 音長のボタンは、data-len (ティック) がいまの音長と同じものを光らせる
+  -- (属性の値は文字なので、数に直してから比べる)。入力モードのボタンは data-mode がいまのモードのもの
   D.markChosen "#scLens button" "len" \l -> N.fromString l == Just st.baseLen
   D.markChosen "#scMode button" "mode" (_ == st.mode)
   let

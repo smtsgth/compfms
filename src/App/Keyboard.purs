@@ -121,6 +121,7 @@ voiceOn env key patch note pan = do
       h2 <- Ref.read env.held
       -- 初期化を待つ間に離されていなければ鳴らす
       when (Map.lookup key h2 == Just v) do
+        -- 強さは鳴らす瞬間のつまみの値。音の強さとの関係は velocityCurve で曲線にする
         vel <- D.getNumber defaultVelocity =<< D.qs "#velocity"
         Au.postEvents [ { t: 0.0, on: true, v, note, gain: N.pow (vel / maxVelocity) velocityCurve, pan, patch, modDepth: 0 } ]
 
@@ -382,6 +383,7 @@ hintOn row = do
 -- | キー表示の入切 (上段 Q〜P と下段 Z〜/ を別々に)。選択は localStorage に覚える
 setupKeyHintMode :: Env -> Effect Unit
 setupKeyHintMode env = do
+  -- どれか 1 つを選ぶ組ではなく、上段 (upper) と下段 (lower) を別々に入切する。押すたびに、覚えてある状態を反対にする
   D.onChoose "#kbdHintBtns button" "row" \row -> do
     cur <- hintOn row
     void (D.lsSet (hintKey row) (if cur then "0" else "1"))

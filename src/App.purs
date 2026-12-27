@@ -232,6 +232,7 @@ restoreSong env lib songSel = do
 setupSongSelect :: Env -> Ref.Ref (Array SP.LibSong) -> D.Element -> D.Element -> Effect Unit
 setupSongSelect env lib songSel mml = do
   D.on songSel "change" \_ -> do
+    -- 値は曲の番号。「編集中の曲」は負の数
     i <- D.getInt (-1) songSel
     last <- Ref.read env.lastSel
     if i < 0 then D.setValue songSel last

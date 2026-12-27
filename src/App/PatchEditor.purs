@@ -467,6 +467,7 @@ initPatchPicker selector = do
       D.setHTML fams ""
       D.setHTML list ""
       opts <- D.options sel
+      -- 項目ごとの音色番号。番号のない項目は -1 になり、下の一覧には出ない
       nums <- traverse (D.getInt (-1)) opts
       let
         -- 選択欄にある音色の系統 (メロディ用の欄に、ドラムの系統のタブを出さないため)
@@ -500,7 +501,7 @@ initPatchPicker selector = do
     unless off do
       D.preventDefault e
       open
-  -- 閉じる操作: × のボタン、背景、Esc
+  -- 閉じる操作: × のボタン、背景、Esc (選ばずに閉じたときは、選択欄の値は元のまま)
   D.dismissible dlg "#patchDlgClose"
 
 -- | 音色ダイアログの系統のタブ (on は開いている系統)

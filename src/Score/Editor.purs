@@ -389,6 +389,7 @@ setupKeySelect env = do
     void (D.lsSet keyLangKey lang)
     fillKeys
   D.on ks "change" \_ -> do
+    -- 値は調号の数 (♯ は正、♭ は負)。言語の欄で変わるのは調の名前の表示だけで、この値は同じ
     key <- D.getInt 0 ks
     edit env \st -> st { score = st.score { key = Just key } }
 
@@ -615,6 +616,7 @@ setupTranspose env refocus = do
       D.setText msg ""
     setOpen o
     unless o refocus
+  -- 範囲を選ぶボタン (data-scope の値を覚える)。前の結果の表示は、範囲が変わると合わなくなるので消す
   D.onChoose "#trScope button" "scope" \v -> do
     Ref.write v scope
     showScope
