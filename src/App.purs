@@ -8,7 +8,7 @@ import App.Bank (preset, songKey)
 import App.Env (Env, HeldKey(..), getPatch, newEnv, showErrors)
 import App.Keyboard (setupKeyboard, updateKeyboardUI, voiceOff, voiceOn)
 import App.PatchEditor (initPatchPicker, setupPatchEditor)
-import App.Player (ensureAudio, exportWav, fmodN, fmtTime, masterGain, play, renderSong, safeName, stop, updateAudioBadge, updatePlayerUI)
+import App.Player (ensureAudio, exportWav, fmtTime, masterGain, play, renderSong, safeName, songTime, stop, updateAudioBadge, updatePlayerUI)
 import App.Visuals (Scope, drawScope, newScope)
 import App.SongPicker as SP
 import Audio as Au
@@ -634,24 +634,6 @@ appApi env mml =
   , patchName: \i -> maybe "?" _.name <$> getPatch env i
   , onSongLoaded: \f -> Ref.modify_ (_ `A.snoc` f) env.songLoaded
   }
-
--- | 再生中なら曲の中の位置 (秒、ループ分は折り返す)。
--- | 再生していないときと、まだ鳴り始める時刻の前は Nothing
-songTime :: Env -> Effect (Maybe Number)
-songTime env = do
-  pl <- Ref.read env.playing
-  ms <- Ref.read env.song
-  hn <- Au.hasNode
-  case ms of
-    Just song | pl && hn -> do
-      now <- Au.currentTime
-      start <- Ref.read env.startTime
-      loop <- D.getChecked =<< D.qs "#chkLoop"
-      let t = now - start
-      pure
-        if t < 0.0 then Nothing
-        else Just (if loop && song.duration > 0.0 then fmodN t song.duration else t)
-    _ -> pure Nothing
 
 -- | 試聴: ms ミリ秒だけ鳴らす。鍵盤と同じボイスを使う。
 -- | 呼ぶたびに別の番号 (KPreview) にするので、続けて呼んでも、前の音の消音は後の音に影響しない

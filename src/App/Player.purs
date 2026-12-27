@@ -119,6 +119,31 @@ loopOn = do
   li <- D.getChecked =<< D.qs "#chkList"
   pure (l && not li)
 
+-- | 再生中の曲。止まっているときと、音声の準備ができていないときは Nothing
+playingSong :: Env -> Effect (Maybe Mml.Song)
+playingSong env = do
+  pl <- Ref.read env.playing
+  ready <- Au.hasNode
+  if pl && ready then Ref.read env.song else pure Nothing
+
+-- | 鳴らし始めてからの時間 t (秒) を、曲の中の位置に直す。繰り返すときは、曲の長さごとに先頭へ戻る
+positionIn :: Boolean -> Mml.Song -> Number -> Number
+positionIn loop song t
+  | loop && song.duration > 0.0 = fmodN t song.duration
+  | otherwise = t
+
+-- | 楽譜エディタに渡す、曲の中の再生位置 (秒)。
+-- | 再生していないときと、まだ鳴り始める時刻の前は Nothing
+songTime :: Env -> Effect (Maybe Number)
+songTime env = playingSong env >>= case _ of
+  Nothing -> pure Nothing
+  Just song -> do
+    now <- Au.currentTime
+    start <- Ref.read env.startTime
+    loop <- loopOn
+    let t = now - start
+    pure (if t < 0.0 then Nothing else Just (positionIn loop song t))
+
 -- | MML 入力欄のテキストを曲にする。音色の指定にはいまの音色バンクを使う
 compileSong :: Env -> Effect Mml.Song
 compileSong env = do
@@ -243,38 +268,34 @@ limitVoices lim st0 batch = A.foldl step { state: st0, out: [] } batch
 
 -- | 先読みしてワークレットへ時刻指定のイベントを送る
 schedule :: Env -> Effect Unit
-schedule env = do
-  pl <- Ref.read env.playing
-  ms <- Ref.read env.song
-  hn <- Au.hasNode
-  case ms of
-    Just song | pl && hn -> do
-      sr <- Au.sampleRate
-      now <- Au.currentTime
-      hidden <- D.docHidden
-      loop <- loopOn
-      start <- Ref.read env.startTime
-      c0 <- Ref.read env.cursor
-      lo0 <- Ref.read env.loopOffset
-      bank <- Ref.read env.bank
-      -- 背景タブではタイマーが間引かれるので多めに
-      let out = collect song start (now + (if hidden then hiddenLookAhead else lookAhead)) loop c0 lo0
-      Ref.write out.cursor env.cursor
-      Ref.write out.loopOffset env.loopOffset
-      -- 同時発音数の上限: 上限を超えるボイスの発音だけを送らない (止める命令は常に送る)
-      -- 送るたびに読むので、演奏中に変えてもすぐ効く
-      lim <- D.getInt melodicVoices =<< D.qs "#polyLimit"
-      ps <- Ref.read env.polyState
-      let limited = limitVoices lim ps out.batch
-      Ref.write limited.state env.polyState
-      -- 鳴らす時刻をサンプル数に直して音源へ送る。画面用には、時刻が来たら反映するように列に足す
-      Au.postEvents (limited.out <#> \b -> toEngineEvent bank b.ev (N.round (b.t * sr)))
-      unless (A.null out.batch) $ Ref.modify_ (_ <> map (\b -> { time: b.t, ev: b.ev }) out.batch) env.uiQueue
-      -- 余韻が消えるまで待ってから止め、次の曲へ進む処理 (リスト再生) を呼ぶ
-      when (not loop && out.cursor >= A.length song.events && now > start + out.loopOffset + song.duration + endTailSeconds) do
-        stop env
-        join (Ref.read env.onEnd)
-    _ -> pure unit
+schedule env = playingSong env >>= case _ of
+  Nothing -> pure unit
+  Just song -> do
+    sr <- Au.sampleRate
+    now <- Au.currentTime
+    hidden <- D.docHidden
+    loop <- loopOn
+    start <- Ref.read env.startTime
+    c0 <- Ref.read env.cursor
+    lo0 <- Ref.read env.loopOffset
+    bank <- Ref.read env.bank
+    -- 背景タブではタイマーが間引かれるので多めに
+    let out = collect song start (now + (if hidden then hiddenLookAhead else lookAhead)) loop c0 lo0
+    Ref.write out.cursor env.cursor
+    Ref.write out.loopOffset env.loopOffset
+    -- 同時発音数の上限: 上限を超えるボイスの発音だけを送らない (止める命令は常に送る)
+    -- 送るたびに読むので、演奏中に変えてもすぐ効く
+    lim <- D.getInt melodicVoices =<< D.qs "#polyLimit"
+    ps <- Ref.read env.polyState
+    let limited = limitVoices lim ps out.batch
+    Ref.write limited.state env.polyState
+    -- 鳴らす時刻をサンプル数に直して音源へ送る。画面用には、時刻が来たら反映するように列に足す
+    Au.postEvents (limited.out <#> \b -> toEngineEvent bank b.ev (N.round (b.t * sr)))
+    unless (A.null out.batch) $ Ref.modify_ (_ <> map (\b -> { time: b.t, ev: b.ev }) out.batch) env.uiQueue
+    -- 余韻が消えるまで待ってから止め、次の曲へ進む処理 (リスト再生) を呼ぶ
+    when (not loop && out.cursor >= A.length song.events && now > start + out.loopOffset + song.duration + endTailSeconds) do
+      stop env
+      join (Ref.read env.onEnd)
 
 -- | 「パートの鳴っている状態」の行 (名前・音色・音名・メーター) を曲のパートごとに作る
 buildTrackMonitor :: Env -> Mml.Song -> Effect Unit
@@ -389,8 +410,7 @@ updatePosition env now = do
       loop <- loopOn
       let
         e0 = if pl then max 0.0 (now - start) else 0.0
-        e1 = if loop && song.duration > 0.0 then fmodN e0 song.duration else e0
-        el = min e1 song.duration
+        el = min (positionIn loop song e0) song.duration
       pos <- D.qs "#position"
       D.setText pos (fmtTime el <> " / " <> fmtTime song.duration)
       drawRoll kbdLow kbdHigh el rollSeconds loop song.duration

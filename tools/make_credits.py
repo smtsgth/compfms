@@ -65,17 +65,16 @@ for c, n in sorted(comp_counts.items(), key=lambda kv: by_year(kv[0])):
     j, orig, y = COMPOSERS.get(c, (c, '', ''))
     o.append(f'| {c} | {j}' + (f' ({orig})' if orig else '') + f' | {y} | {n} |')
 o += ['', '## 曲ごとの一覧\n']
+# 見出しと、その組の曲 (es) の表を書く
+def song_table(title, es):
+    o.append(f'### {title} ({len(es)} 曲)\n')
+    o.append('| 曲名 | ファイル |\n|---|---|')
+    o.extend(f"| {e['name']} | `songs/{e['file']}` |" for e in es)
+    o.append('')
 for (s, g), es in sorted(groups.items()):
-    o.append(f'### {g} — {formal(group_comp[g])} / {s} ({len(es)} 曲)\n')
-    o.append('| 曲名 | ファイル |\n|---|---|')
-    o += [f"| {e['name']} | `songs/{e['file']}` |" for e in es]
-    o.append('')
+    song_table(f'{g} — {formal(group_comp[g])} / {s}', es)
 for g in dict.fromkeys(e['group'] for e in originals):
-    es = [e for e in originals if e['group'] == g]
-    o.append(f'### {g} — 本アプリのオリジナル曲 ({len(es)} 曲)\n')
-    o.append('| 曲名 | ファイル |\n|---|---|')
-    o += [f"| {e['name']} | `songs/{e['file']}` |" for e in es]
-    o.append('')
+    song_table(f'{g} — 本アプリのオリジナル曲', [e for e in originals if e['group'] == g])
 open(os.path.join(root, 'CREDITS.md'), 'w', encoding='utf8').write('\n'.join(o))
 
 # 画面のダイアログ (index.html の目印の間)
