@@ -15,6 +15,8 @@
 -- |   - 移調楽器は実際に鳴る高さに直す
 -- |   - 強弱記号 = 音量、スタッカート = 短いゲート、スラーとテヌート = 切らないゲート
 -- |   - 装飾音 (音価のない小さな音符) は、次の音の頭に短く入れる (次の音がその分短くなる。詳しくは placeGraces)
+-- |   - クレッシェンド・ディミヌエンド (くさび形の記号と cresc. dim. の文字) は、音ごとに少しずつ音量を変える (applyDynamics)
+-- |   - トリル・モルデント・ターン・トレモロは、実際に弾く音に展開する (expandOrnament)
 -- |   - 拍子は曲の先頭のものだけを使う
 module MusicXml
   ( Xml
@@ -49,7 +51,7 @@ import Presets (centerPan, maxNote)
 import Score.Editor.Base (clefOf, drumHeadOf, drumPosOf)
 import Score.Model as SM
 import UiText as Txt
-import Util (at, clampI, divF, fmtNum, modP, parseNum, sortWithImpl, toN, truncI)
+import Util (at, clampI, clampN, divF, fmtNum, modP, parseNum, sortWithImpl, toN, truncI)
 
 -- ------------------------------------------------------------------ XML の木
 -- | XML の要素 1 つ: 名前、属性、文字 (子の要素があれば空)、子の要素
@@ -197,12 +199,27 @@ type MNote =
   , drum :: Int
   , voice :: String
   , staff :: Int
-  , vel :: Number
+  , vel :: Number -- 始まりの強さ (音に書かれた指定がなければ、applyDynamics が決めるまで -1)
+  , velEnd :: Number -- 終わりの強さ (トレモロなど、細かい音に展開するときに使う)
   , q :: Number -- ゲート (指定がなければ -1)
   , inst :: Int -- 楽器の番号 (Instrument の配列の何番目か)
   , tieStart :: Boolean
   , tieStop :: Boolean
+  , step :: Int -- 楽譜に書かれた高さの全音階番号 (移調する前。ドラムは -1)
+  , alter :: Int -- 楽譜に書かれた変化 (♯ なら 1)
+  , ornament :: Maybe Ornament
   }
+
+-- | 装飾記号。高さは、主な音からの半音の数 (上は正、下は負)
+data Ornament
+  = Trill { upper :: Int, fromUpper :: Boolean } -- 上の音と交互に。fromUpper なら上の音から始める
+  | Mordent Int -- 主な音 → 隣の音 → 主な音
+  | Turn { first :: Int, second :: Int, late :: Boolean } -- 主な音を回り込む 4 つの音。late なら、主な音を伸ばしてから
+  | Tremolo { unit :: Number, fast :: Boolean, side :: Int } -- 同じ音の連打 (side = 0) か、2 つの音の交互 (1 つ目が 1、2 つ目が 2)
+
+-- | だんだん強く・弱くする記号の、始まりか終わり。up は Just true がクレッシェンド、Just false がディミヌエンド、Nothing が終わり。
+-- | words は、終わりの記号がない文字 (cresc. など) か
+type Wedge = { at :: Number, number :: String, up :: Maybe Boolean, words :: Boolean }
 
 -- | 弾く順を決める記号。back は繰り返しの終わりで弾く回数 (0 なら記号なし)、ending は「1 番かっこ」の番号
 type Marks =
@@ -240,6 +257,8 @@ mergeMarks a b =
 type Measure =
   { len :: Number
   , notes :: Array MNote
+  , dynamics :: Array { at :: Number, vel :: Number }
+  , wedges :: Array Wedge
   , tempos :: Array { at :: Number, bpm :: Number }
   , marks :: Marks
   , dropped :: { grace :: Int, drums :: Int } -- 省いた音の数
@@ -259,7 +278,7 @@ type RPart =
 type Reading =
   { divisions :: Number -- duration の単位 (4 分音符 1 つの数)
   , transpose :: Int -- 書かれた音から実音への半音の数 (移調楽器)
-  , vel :: Number -- 今の強弱
+  , fifths :: Int -- 今の調号 (書かれたまま。トリルの隣の音を決めるのに使う)
   , slurs :: Map.Map String String -- かかっているスラー (番号 → 声部)
   , meters :: Array { index :: Int, meter :: SM.Meter }
   , key :: Maybe Int
@@ -272,7 +291,8 @@ type Reading =
   , chordAt :: Number -- 直前の音の始まり (和音の 2 つ目からの音を、ここに置く)
   , voiceEnds :: Map.Map String Number -- 声部 → 最後の音か休符の終わり
   , notes :: List MNote -- 読んだ音 (新しい順。配列の末尾に足すと、長い小節で遅いため)
-  , dynamics :: Array { at :: Number, vel :: Number } -- 強弱の指定 (音に当てはめるのは、小節を読み終えてから)
+  , dynamics :: Array { at :: Number, vel :: Number } -- 強弱の指定 (音に当てはめるのは、パートを読み終えてから)
+  , wedges :: Array Wedge
   , tempos :: Array { at :: Number, bpm :: Number }
   , marks :: Marks
   , dropped :: { grace :: Int, drums :: Int }
@@ -356,26 +376,22 @@ readPart insts xs =
   let
     r = foldl step { st: initial, out: Nil } xs
   in
-    { insts, measures: A.reverse (A.fromFoldable r.out), meters: r.st.meters, key: r.st.key, clefs: r.st.clefs, shared: r.st.shared }
+    { insts, measures: applyDynamics (A.reverse (A.fromFoldable r.out)), meters: r.st.meters, key: r.st.key, clefs: r.st.clefs, shared: r.st.shared }
   where
   initial =
-    { divisions: 1.0, transpose: 0, vel: baseVelocity, slurs: Map.empty, meters: [], key: Nothing, clefs: Map.empty, shared: Set.empty, index: 0
-    , cursor: 0.0, end: 0.0, chordAt: 0.0, voiceEnds: Map.empty, notes: Nil, dynamics: [], tempos: [], marks: noMarks, dropped: { grace: 0, drums: 0 }, graces: [], stolen: 0.0
+    { divisions: 1.0, transpose: 0, fifths: 0, slurs: Map.empty, meters: [], key: Nothing, clefs: Map.empty, shared: Set.empty, index: 0
+    , cursor: 0.0, end: 0.0, chordAt: 0.0, voiceEnds: Map.empty, notes: Nil, dynamics: [], wedges: [], tempos: [], marks: noMarks, dropped: { grace: 0, drums: 0 }, graces: [], stolen: 0.0
     }
   step acc x =
     let
-      -- 小節ごとの値だけを初めに戻す (分解能・移調・強弱・スラーなどは、前の小節から続く)
-      st0 = acc.st { cursor = 0.0, end = 0.0, chordAt = 0.0, voiceEnds = Map.empty, notes = Nil, dynamics = [], tempos = [], marks = noMarks, dropped = { grace: 0, drums: 0 }, graces = [], stolen = 0.0 }
+      -- 小節ごとの値だけを初めに戻す (分解能・移調・スラーなどは、前の小節から続く)
+      st0 = acc.st { cursor = 0.0, end = 0.0, chordAt = 0.0, voiceEnds = Map.empty, notes = Nil, dynamics = [], wedges = [], tempos = [], marks = noMarks, dropped = { grace: 0, drums: 0 }, graces = [], stolen = 0.0 }
       read = foldl (readElement insts) st0 (allKids x)
       -- 小節の終わりに残った装飾音は、その声部の最後の音の終わりに入れる
       st = gracesBefore (\v -> Map.lookup v read.voiceEnds) read
-      -- 強弱は、後の声部を書く途中に出てくることもあるので、時刻順に並べ直してから音に当てはめる
-      dyns = sortWithImpl (\a b -> a.at - b.at) st.dynamics
-      -- 音の強さ: 音に書かれた値、なければその時刻までの最後の強弱記号、なければ小節の前から続く強弱
-      withVel n = if n.vel >= 0.0 then n else n { vel = foldl (\v d -> if d.at <= n.at then d.vel else v) acc.st.vel dyns }
     in
-      { st: st { index = st.index + 1, vel = maybe acc.st.vel _.vel (A.last dyns) }
-      , out: { len: st.end, notes: map withVel (A.reverse (A.fromFoldable st.notes)), tempos: st.tempos, marks: st.marks, dropped: st.dropped } : acc.out
+      { st: st { index = st.index + 1 }
+      , out: { len: st.end, notes: A.reverse (A.fromFoldable st.notes), dynamics: st.dynamics, wedges: st.wedges, tempos: st.tempos, marks: st.marks, dropped: st.dropped } : acc.out
       }
 
 -- | 小節の中の要素 1 つを読む。cursor が今の時刻で、音符と forward で進み、backup で戻る (2 つ目の声部を書くとき)
@@ -416,6 +432,7 @@ readAttributes st x =
     st
       { divisions = maybe st.divisions (\d -> if d > 0.0 then d else st.divisions) (kidNum "divisions" x)
       , transpose = transpose
+      , fifths = fromMaybe st.fifths (kid "key" x >>= kidInt "fifths")
       , key = case st.key of
           Nothing -> clampI (-SM.maxKeyAccs) SM.maxKeyAccs <<< concert <$> (kid "key" x >>= kidInt "fifths")
           k -> k
@@ -447,6 +464,11 @@ readMark when' st x = case nameOf x of
     Just vel -> st { dynamics = A.snoc st.dynamics { at: when', vel } }
     Nothing -> st
   "metronome" -> maybe st (\bpm -> st { tempos = A.snoc st.tempos { at: when', bpm } }) (metronomeBpm x)
+  "wedge" -> case attr "type" x of
+    Just "crescendo" -> wedge (fromMaybe "1" (attr "number" x)) (Just true) false
+    Just "diminuendo" -> wedge (fromMaybe "1" (attr "number" x)) (Just false) false
+    Just "stop" -> wedge (fromMaybe "1" (attr "number" x)) Nothing false
+    _ -> st
   "segno" -> st { marks = st.marks { segno = true } }
   "coda" -> st { marks = st.marks { coda = true } }
   "words"
@@ -454,9 +476,12 @@ readMark when' st x = case nameOf x of
     | matches "^\\W*(d\\.?\\s?s\\.|d\\.?\\s?s$|dal\\s?segno)" t -> st { marks = st.marks { dalSegno = true } }
     | matches "^\\W*(to|al)\\s+coda\\W*$" t -> st { marks = st.marks { toCoda = true } }
     | matches "^\\W*fine\\W*$" t -> st { marks = st.marks { fine = true } }
+    | matches "^\\W*(cresc|rinforz)" t -> wedge "" (Just true) true
+    | matches "^\\W*(dim(\\b|in)|decresc)" t -> wedge "" (Just false) true
   _ -> st
   where
   t = textOf x
+  wedge number up words = st { wedges = A.snoc st.wedges { at: when', number, up, words } }
 
 -- | メトロノーム記号 (♩. = 60 など) → 1 分あたりの 4 分音符の数。「約 60」「60-66」のような書き方は、最初の数を使う
 metronomeBpm :: Xml -> Maybe Number
@@ -551,7 +576,13 @@ readNote insts st0 x =
           Nothing -> st3 { dropped = st3.dropped { drums = st3.dropped.drums + 1 } }
           Just p ->
             let
-              n = noteAt p start len slurred
+              -- 和音の連打の印は、最初の音にだけ書かれる
+              ornament = case ornamentOf st3 p start x, st3.notes of
+                Nothing, prev : _ | chord -> case prev.ornament of
+                  Just (Tremolo t) -> Just (Tremolo t)
+                  _ -> Nothing
+                o, _ -> o
+              n = (noteAt p start len slurred) { ornament = ornament }
               st4 = if chord then st3 else placeGraces n st3
             in
               st4 { notes = n { at = start + st4.stolen, len = len - st4.stolen } : st4.notes }
@@ -587,6 +618,10 @@ readNote insts st0 x =
     , voice
     , staff: fromMaybe 1 (kidInt "staff" x)
     , vel: fromMaybe (-1.0) (velocityAttr x)
+    , velEnd: -1.0
+    , step: p.step
+    , alter: p.alter
+    , ornament: Nothing
     , q:
         if A.elem "staccatissimo" articulations || A.elem "spiccato" articulations then qStaccatissimo
         else if A.elem "staccato" articulations then qStaccato
@@ -628,7 +663,7 @@ placeGraces n st =
   if A.null mine then st
   else if n.drum >= 0 then put (n.at - total graceTicks) graceTicks st
   else if (n.tieStop && not tied) || each < 1.0 then before
-  else if A.any _.early mine && before.dropped.grace == st.dropped.grace then before
+  else if (A.any _.early mine || endsTrill) && before.dropped.grace == st.dropped.grace then before
   else put n.at each st { stolen = total each }
   where
   -- この音と同じ声部の装飾音。別の声部の装飾音は、graces に残しておく
@@ -637,6 +672,11 @@ placeGraces n st =
   -- (後打音の指定があっても前の音がなければ、普通の装飾音として拍の頭に置く)
   before = gracesBefore (at' n.at n.voice) st
   total len = len * toN (A.length mine)
+  -- トリルの後の 2 つ以上の装飾音は、トリルの結びの音なので、トリルの終わりに入れる
+  endsTrill = A.length mine > 1 && any (\m -> m.voice == n.voice && N.abs (m.at + m.len - n.at) < 0.5 && isTrill m) st.notes
+  isTrill m = case m.ornament of
+    Just (Trill _) -> true
+    _ -> false
   -- 装飾音から n へタイでつながっているか
   tied = A.any (A.any _.tieStart <<< _.notes) mine
   -- 装飾音 1 つの長さ
@@ -673,6 +713,203 @@ gracesBefore timeOf st = foldl one st { graces = A.filter (not <<< isJust <<< ti
       if each < 1.0 || not (any isPrev s.notes) then s { dropped = s.dropped { grace = s.dropped.grace + foldl (\c g -> c + A.length g.notes) 0 mine } }
       else s { notes = foldl (flip Cons) (map (\m -> if isPrev m then m { len = m.len - total } else m) s.notes) (graceNotes (end - total) each mine) }
 
+-- ---------------------------------------------------------------- 強弱
+-- | 行き先の強さが書かれていないクレッシェンド・ディミヌエンドで変える量 (ベロシティ。強弱記号 1 段くらい)
+wedgeStep :: Number
+wedgeStep = 16.0
+
+-- | 強弱記号のない所で終わるとき、この長さ (4 分音符) まで後の強弱記号を行き先とみなす
+wedgeReach :: Number
+wedgeReach = tpq
+
+-- | cresc. などの文字が効く長さの上限 (4 分音符 16 個) と、行き先のないときの長さ (同 8 個)
+wordsReach :: Number
+wordsReach = tpq * 16.0
+
+wordsLen :: Number
+wordsLen = tpq * 8.0
+
+-- | 強さが変わる区間。t0 から t1 へ、v0 から v1 まで少しずつ変わり、その後は v1 が続く (強弱記号は t0 = t1)
+type Ramp = { t0 :: Number, t1 :: Number, v0 :: Number, v1 :: Number }
+
+-- | 強弱記号とクレッシェンド・ディミヌエンドを、パートの全部の音に当てはめる。
+-- | 小節をまたぐことが多いので、パートを読み終えてから、書かれた順の通しの時刻で計算する
+-- | (繰り返しを展開する前なので、繰り返した所も同じ強弱になる)。
+-- |   - 行き先は、終わりのすぐ近くにある強弱記号 (p < f なら f)。ないか、向きが逆なら wedgeStep だけ変える
+-- |   - 音に直接書かれた強さ (dynamics 属性) は、そのまま使う
+applyDynamics :: Array Measure -> Array Measure
+applyDynamics ms = A.zipWith (\t m -> m { notes = map (withVel t) m.notes }) starts ms
+  where
+  starts = A.cons 0.0 (A.scanl (\t m -> t + m.len) 0.0 ms)
+  collect f = A.concat (A.zipWith (\t m -> map (\d -> d { at = t + d.at }) (f m)) starts ms)
+  collectWedges = A.concat (A.zipWith (\t m -> map (\w -> w { at = t + w.at }) m.wedges) starts ms)
+  dyns = sortWithImpl (\a b -> a.at - b.at) (collect _.dynamics)
+  -- 同じ時刻なら、前の記号の終わりを先に見る
+  wedges = sortWithImpl (\a b -> if a.at /= b.at then a.at - b.at else order a - order b) collectWedges
+  order w = if isJust w.up then 1.0 else 0.0
+
+  -- 記号の始まりと終わりを組にする (同じ番号のうち、先に始まったものから閉じる)
+  spans = closed.done <> map (\w -> { t0: w.at, t1: w.at + wordsLen, up: w.up == Just true }) closed.open
+  closed = foldl close { open: [], done: [] } (A.mapWithIndex Tuple wedges)
+  close acc (Tuple i w)
+    | w.words = acc { done = A.snoc acc.done (wordSpan i w) }
+    | isJust w.up = acc { open = A.snoc acc.open w }
+    | otherwise = case A.findIndex (\o -> o.number == w.number) acc.open of
+        Just k -> acc
+          { open = fromMaybe acc.open (A.deleteAt k acc.open)
+          , done = acc.done <> maybe [] (\o -> [ { t0: o.at, t1: w.at, up: o.up == Just true } ]) (A.index acc.open k)
+          }
+        Nothing -> acc
+  -- 文字の終わりは、次の強弱記号か、次の別の記号の始まり
+  wordSpan i w =
+    let
+      nexts = A.mapMaybe identity
+        [ _.at <$> A.find (\d -> d.at > w.at) dyns
+        , _.at <$> A.find (\o -> isJust o.up && o.at > w.at) (A.drop (i + 1) wedges)
+        ]
+      next = foldl min N.infinity nexts
+    in { t0: w.at, t1: if next - w.at <= wordsReach then next else w.at + wordsLen, up: w.up == Just true }
+
+  -- 新しい順に並べた区間。同じ時刻なら、強弱記号を先に入れる (p と < が同時なら、p から始まる)
+  ramps = foldl addRamp Nil (sortWithImpl (\a b -> a.t0 - b.t0) (map (\d -> { t0: d.at, t1: d.at, to: Just d.vel, up: true }) dyns <> map (\w -> { t0: w.t0, t1: w.t1, to: Nothing, up: w.up }) spans))
+  addRamp rs x = case x.to of
+    Just v -> { t0: x.t0, t1: x.t0, v0: v, v1: v } : rs
+    Nothing ->
+      let
+        v0 = levelAt rs x.t0
+        goal = A.find (\d -> d.at > x.t0 && d.at <= x.t1 + wedgeReach) dyns
+        step = clampN 1.0 (toN maxNote) (if x.up then v0 + wedgeStep else v0 - wedgeStep)
+        v1 = case goal of
+          Just d | (d.vel > v0) == x.up && d.vel /= v0 -> d.vel
+          _ -> step
+      in
+        { t0: x.t0, t1: max x.t0 (min x.t1 (maybe x.t1 _.at goal)), v0, v1 } : rs
+
+  -- 時刻 t の強さ (最後に始まった区間の値)
+  levelAt :: List Ramp -> Number -> Number
+  levelAt rs t = case rs of
+    Nil -> baseVelocity
+    r : rest
+      | r.t0 > t -> levelAt rest t
+      | t >= r.t1 -> r.v1
+      | otherwise -> r.v0 + (r.v1 - r.v0) * (t - r.t0) / (r.t1 - r.t0)
+  withVel t n
+    | n.vel >= 0.0 = n { velEnd = n.vel }
+    -- 終わりの強さは、次の音と同時に始まる強弱記号を拾わないように、終わりの直前で見る
+    | otherwise = n { vel = levelAt ramps (max t (t + n.at)), velEnd = levelAt ramps (max t (t + n.at + n.len - 1.0)) }
+
+-- ---------------------------------------------------------------- 装飾記号
+-- | 音符に付いた装飾記号を読む。隣の音は調号どおりの音 (同じ小節に臨時記号の付いた音があれば、その高さ)。
+-- | 記号に添えられた臨時記号 (accidental-mark) があれば、それを使う。ドラムのトリルは連打にする
+ornamentOf :: Reading -> Pitch -> Number -> Xml -> Maybe Ornament
+ornamentOf st p start x = A.head (A.mapMaybe one marks)
+  where
+  marks = A.concatMap allKids (A.concatMap (kids "ornaments") (kids "notations" x))
+  accidentals = A.filter (\m -> nameOf m == "accidental-mark") marks
+  one m = case nameOf m of
+    "trill-mark"
+      | p.drum >= 0 -> Just (Tremolo { unit: tpq / 8.0, fast: true, side: 0 })
+      | otherwise -> Just (Trill { upper: near 1, fromUpper: attr "start-note" m == Just "upper" })
+    "mordent" | p.drum < 0 -> Just (Mordent (near (-1)))
+    "inverted-mordent" | p.drum < 0 -> Just (Mordent (near 1))
+    "turn" | p.drum < 0 -> Just (Turn { first: near 1, second: near (-1), late: false })
+    "delayed-turn" | p.drum < 0 -> Just (Turn { first: near 1, second: near (-1), late: true })
+    "inverted-turn" | p.drum < 0 -> Just (Turn { first: near (-1), second: near 1, late: false })
+    "delayed-inverted-turn" | p.drum < 0 -> Just (Turn { first: near (-1), second: near 1, late: true })
+    "tremolo" ->
+      let
+        written = fromMaybe 3 (Int.fromString (textOf m))
+        lines = if written < 1 then 3 else min 5 written -- 0 本は「拍に合わせない、速い連打」
+        side = case attr "type" m of
+          Just "start" -> 1
+          Just "stop" -> 2
+          _ -> 0
+      in Just (Tremolo { unit: max 1.0 (N.floor (tpq / N.pow 2.0 (toN (lines + flags)))), fast: lines >= 3, side })
+    _ -> Nothing
+  -- 音符の旗の数 (8 分音符 = 1)。連打の細かさは、旗と斜線を合わせた数で決まる
+  flags = case kidText "type" x of
+    Just "eighth" -> 1
+    Just "16th" -> 2
+    Just "32nd" -> 3
+    _ -> 0
+  -- 全音階で 1 つ上 (dir = 1) か下 (-1) の音までの、半音の数
+  near dir =
+    let
+      d = p.step + dir
+      natural k = 12 * divF k 7 + at 0 (modP k 7) SM.naturalPC
+      mark = A.find (\a -> attr "placement" a == Just (if dir > 0 then "above" else "below")) accidentals
+      marked = (if A.length accidentals == 1 && not (isJust (attr "placement" =<< A.head accidentals)) then A.head accidentals else mark) >>= accOf <<< textOf
+      -- notes は新しい順だが、別の声部は時刻が前後するので、時刻の一番遅いものを選ぶ
+      earlier = foldl (\m n -> if n.step == d && n.at <= start && maybe true (\o -> n.at > o.at) m then Just n else m) Nothing st.notes
+      alter = fromMaybe (maybe (at 0 (modP d 7) (SM.keyAccs (clampI (-SM.maxKeyAccs) SM.maxKeyAccs st.fifths))) _.alter earlier) marked
+      gap = dir * (natural d + alter - natural p.step - p.alter)
+    in
+      dir * clampI 1 3 gap
+  accOf t = case t of
+    "sharp" -> Just 1
+    "flat" -> Just (-1)
+    "natural" -> Just 0
+    "double-sharp" -> Just 2
+    "flat-flat" -> Just (-2)
+    _ -> Nothing
+
+-- | 装飾記号の細かい音 1 つに使う長さの候補 (64 分・32 分・16 分 3 連・16 分・8 分音符) と、その時間の下限 (秒)。
+-- | 下限以上で一番短いものを使うので、速い曲でも遅い曲でも、およそ 1 秒に 6〜12 個になる
+ornamentUnits :: Array Number
+ornamentUnits = [ 3.0, 6.0, 8.0, 12.0, 24.0 ]
+
+ornamentMinSec :: Number
+ornamentMinSec = 0.08
+
+-- | 装飾記号の付いた音を、実際に弾く音に展開する (記号がないか、短すぎて入らなければ、そのまま)。
+-- | タイをつないだ後に使うので、小節をまたぐトリルも最後まで続く。bpmAt は時刻 → テンポ。
+-- | 強さは、始まりの強さから終わりの強さまで少しずつ変える (トレモロのクレッシェンド)
+expandOrnament :: (Number -> Number) -> PNote -> Array PNote
+expandOrnament bpmAt n = case n.m.ornament of
+  Nothing -> [ n ]
+  Just o -> case o of
+    Trill t ->
+      let
+        unit = fit 3.0
+        -- 最後は主な音で終わる。余りは最後の音に足す
+        total = truncI (n.len / unit)
+        count = if (modP total 2 == 1) /= t.fromUpper then total else total - 1
+        isUpper i = (modP i 2 == 1) /= t.fromUpper
+      in
+        if unit < 1.0 || count < 2 then [ n ] else sequence unit (map (\i -> if isUpper i then t.upper else 0) (A.range 0 (count - 1)))
+    Mordent d -> let unit = fit 4.0 in if unit < 1.0 then [ n ] else sequence unit [ 0, d, 0 ]
+    Turn t ->
+      let
+        unit = fit (if t.late then 8.0 else 4.0)
+        hold = n.len - unit * 4.0
+        turn = [ t.first, 0, t.second, 0 ]
+      in
+        if unit < 1.0 then [ n ]
+        else if t.late then A.cons (piece 0.0 hold 0) (A.mapWithIndex (\i d -> piece (hold + unit * toN i) unit d) turn)
+        else sequence unit turn
+    Tremolo t
+      | t.side == 0 ->
+          let
+            unit = if t.fast then max t.unit quick else t.unit
+            count = truncI (N.ceil (n.len / unit))
+          in if count < 2 then [ n ] else map (\i -> let off = unit * toN i in piece off (min unit (n.len - off)) 0) (A.range 0 (count - 1))
+      | otherwise ->
+          -- 2 つの音は、それぞれ全体の半分の長さで続けて書かれている。1 つ目の始まりから 2 つ目の終わりまで、交互に弾く
+          let
+            unit = if t.fast then max t.unit quick else t.unit
+            count = truncI (n.len / unit) -- 1 つの音を弾く回数
+            from = if t.side == 1 then 0.0 else unit - n.len
+          in if count < 1 then [ n ] else map (\i -> piece (from + unit * 2.0 * toN i) unit 0) (A.range 0 (count - 1))
+  where
+  quick = fromMaybe 24.0 (A.find (\u -> u * 60.0 / (bpmAt n.tick * tpq) >= ornamentMinSec) ornamentUnits)
+  -- 音を count 個以上に分けられる長さ
+  fit count = min quick (N.floor (n.len / count))
+  -- unit ごとに高さを変えて並べ、最後の音は終わりまで伸ばす
+  sequence unit ds = A.mapWithIndex (\i d -> let off = unit * toN i in piece off (if i == A.length ds - 1 then n.len - off else unit) d) ds
+  piece off len d =
+    let v = n.m.vel + (n.m.velEnd - n.m.vel) * clampN 0.0 1.0 (off / n.len)
+    in { tick: n.tick + off, len, m: n.m { note = if n.m.drum >= 0 then n.m.note else clampI SM.noteMin SM.noteMax (n.m.note + d), vel = v, ornament = Nothing } }
+
 -- | 音符に付いたスラーの始まりと終わりを、かかっているスラーに反映する (終わりの音には、もうかかっていない)
 readSlurs :: String -> Reading -> Xml -> Reading
 readSlurs voice st x = st { slurs = foldl one st.slurs (A.concatMap (kids "slur") (kids "notations" x)) }
@@ -685,8 +922,11 @@ readSlurs voice st x = st { slurs = foldl one st.slurs (A.concatMap (kids "slur"
       Just "stop" -> Map.delete n m
       _ -> m
 
+-- | 読み取った音の高さ。step と alter は書かれたままの高さ (MNote と同じ)
+type Pitch = { note :: Int, drum :: Int, inst :: Int, step :: Int, alter :: Int }
+
 -- | 音の高さ (実音のノート番号) か、ドラムの番号。対応のない打楽器は Nothing
-pitchOf :: Array Instrument -> Int -> Xml -> Maybe { note :: Int, drum :: Int, inst :: Int }
+pitchOf :: Array Instrument -> Int -> Xml -> Maybe Pitch
 pitchOf insts transpose x = case kid "pitch" x, kid "unpitched" x of
   Just p, _ ->
     let
@@ -697,7 +937,7 @@ pitchOf insts transpose x = case kid "pitch" x, kid "unpitched" x of
     in
       -- 打楽器のチャンネルのパートでは、五線に書かれた音も、GM のドラム番号として読む
       if maybe false _.drumChannel instrument then drum (Just (note - transpose))
-      else Just { note: clampI SM.noteMin SM.noteMax note, drum: -1, inst }
+      else Just { note: clampI SM.noteMin SM.noteMax note, drum: -1, inst, step: 7 * fromMaybe 4 (kidInt "octave" p) + step, alter }
   _, Just u ->
     let
       pos = fromMaybe "" (kidText "display-step" u) <> fromMaybe "" (kidText "display-octave" u)
@@ -711,7 +951,7 @@ pitchOf insts transpose x = case kid "pitch" x, kid "unpitched" x of
   where
   inst = fromMaybe 0 (kid "instrument" x >>= \i -> A.findIndex (\q -> q.id == idOf i) insts)
   instrument = A.index insts inst
-  drum n = n >>= gmToDrum <#> \c -> { note: -1, drum: Mml.drumIndex c, inst }
+  drum n = n >>= gmToDrum <#> \c -> { note: -1, drum: Mml.drumIndex c, inst, step: -1, alter: 0 }
 
 -- | 音名 (この中の位置が、音名の番号 0〜6)
 stepNames :: String
@@ -814,7 +1054,7 @@ performPart played p = A.fromFoldable (Map.values r.notes)
     in
       acc
         { notes = case before of
-            Just i -> Map.update (\b -> Just b { len = end - b.tick }) i acc.notes
+            Just i -> Map.update (\b -> Just b { len = end - b.tick, m = b.m { velEnd = n.velEnd } }) i acc.notes
             Nothing -> Map.insert idx { tick, len: end - tick, m: n } acc.notes
         , count = if isJust before then acc.count else acc.count + 1
         , open = Map.insert n.note (if n.tieStart then A.snoc others idx else others) acc.open
@@ -893,7 +1133,7 @@ buildScore opts title parts =
     endTick = max bar (N.ceil (N.round timeline.t / bar) * bar)
     -- パートごとの音量の設定は、一番大きいパートを基準にした割合で使う
     loudest = foldl (\m p -> foldl (\v i -> max v i.volume) m p.insts) 1.0 parts
-    performed = map (\p -> let all = performPart played p in { p, melodic: A.filter (\n -> n.m.drum < 0) all, drums: A.filter (\n -> n.m.drum >= 0) all }) parts
+    performed = map (\p -> let all = A.concatMap (expandOrnament bpmAt) (performPart played p) in { p, melodic: A.filter (\n -> n.m.drum < 0) all, drums: A.filter (\n -> n.m.drum >= 0) all }) parts
     lanes = A.concatMap (\x -> map (\l -> map (toQNote loudest x.p l.staff) l.notes) (lanesOf x.p.shared x.melodic)) performed
     kept = limitLanes opts.maxParts lanes
     melParts = A.zipWith melodyPart (partNames (A.length kept.lanes)) kept.lanes
@@ -911,6 +1151,7 @@ buildScore opts title parts =
     -- 弱起で前に入れた休符の間も、曲の最初のテンポにする
     lead = map (\t -> if t.tick <= pickup then t { tick = 0.0 } else t) tempos
     clean = squash (shiftTempos 0.0 endTick (map (\t -> t { bpm = Mml.clampBpm (N.round (t.bpm * 100.0) / 100.0) }) lead))
+    bpmAt t = foldl (\b x -> if x.tick <= t then x.bpm else b) firstBpm clean
     sumOf f = foldl (\m p -> foldl (\n x -> n + f x.dropped) m p.measures) 0 parts
     warn n message = if n > 0 then [ message { count: show n } ] else []
     warnings =
