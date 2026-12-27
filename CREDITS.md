@@ -1,6 +1,6 @@
 # 外部から取り込んだ曲の出典
 
-`songs/` の外部から取り込んだ曲 (全 968 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
+`songs/` の外部から取り込んだ曲 (全 966 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
 
 いずれも元のデータを MML に変換したもので、読みやすくするための手直し (小節の頭の揃え直し、細かいテンポ変更の整理など) を含む曲があります。
 
@@ -9,7 +9,7 @@
 | 出典 | 曲数 | 内容 | ライセンス・権利 |
 |---|---|---|---|
 | [music21 コーパス](https://github.com/cuthbertLab/music21) | 238 | バッハの 4 声のコラール、弦楽四重奏曲、歌曲など | music21 は「各曲は米国で著作権が切れているか、利用を許諾されたもの」としている。商用利用に制限のある符号化が含まれる場合があり、詳細は music21 の `corpus/license.txt` を参照 |
-| [Mutopia Project](https://www.mutopiaproject.org/) | 355 | バッハのインヴェンション、シンフォニア (定位つき版を含む)、平均律クラヴィーア曲集、オルガン曲 (コラール前奏曲など)、ヘンデルのオルガン曲、名曲集、モーツァルト・ベートーヴェン・シューベルト・メンデルスゾーン・シューマン・ドビュッシーの管弦楽曲、室内楽曲、歌曲、ピアノ曲など | パブリックドメイン (各曲の個別ライセンスは Mutopia の曲ページで確認できる)。パッヘルベルのカノンは CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)、楽譜入力 Michael Fischer v. Mollard、MML に変換。ほかに CC BY / CC BY-SA の曲があり、各 MML の冒頭 (曲名の行) に Mutopia の番号・ライセンス・楽譜入力者を書いた (アヴェ・ヴェルム・コルプス K. 618: CC BY 4.0, Klaus Rettinghaus。ホルン協奏曲 K. 447・K. 495、英雄交響曲: CC BY-SA 3.0, Jay Anderson。月光 第 1 楽章: CC BY-SA 2.5, Stewart Holmes。無言歌 Op. 19-6: CC BY 3.0, Ryan Prince。弦楽八重奏曲 Op. 20: CC BY-SA 4.0, Alexander Klein。子供のためのアルバム Op. 68: CC BY-SA 2.5 / 3.0, Philippe Hézaine。アラベスク 第 2 番: CC BY-SA 4.0, Knute Snortum)。テンポ・強弱・音色を調整して MML に変換し、CC BY-SA の曲は MML も同じライセンス |
+| [Mutopia Project](https://www.mutopiaproject.org/) | 353 | バッハのインヴェンション、シンフォニア (定位つき版を含む)、平均律クラヴィーア曲集、オルガン曲 (コラール前奏曲など)、ヘンデルのオルガン曲、名曲集、モーツァルト・ベートーヴェン・シューベルト・メンデルスゾーン・シューマン・ドビュッシーの管弦楽曲、室内楽曲、歌曲、ピアノ曲など | パブリックドメイン (各曲の個別ライセンスは Mutopia の曲ページで確認できる)。パッヘルベルのカノンは CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)、楽譜入力 Michael Fischer v. Mollard、MML に変換。ほかに CC BY / CC BY-SA の曲があり、各 MML の冒頭 (曲名の行) に Mutopia の番号・ライセンス・楽譜入力者を書いた (アヴェ・ヴェルム・コルプス K. 618: CC BY 4.0, Klaus Rettinghaus。ホルン協奏曲 K. 447・K. 495、英雄交響曲: CC BY-SA 3.0, Jay Anderson。月光 第 1 楽章: CC BY-SA 2.5, Stewart Holmes。無言歌 Op. 19-6: CC BY 3.0, Ryan Prince。弦楽八重奏曲 Op. 20: CC BY-SA 4.0, Alexander Klein。子供のためのアルバム Op. 68: CC BY-SA 2.5 / 3.0, Philippe Hézaine。アラベスク 第 2 番: CC BY-SA 4.0, Knute Snortum)。テンポ・強弱・音色を調整して MML に変換し、CC BY-SA の曲は MML も同じライセンス |
 | [フレデリック・ショパン研究所 (NIFC) の初版譜データ (Humdrum)](https://github.com/pl-wnifc/humdrum-chopin-first-editions) | 38 | ショパンのワルツ (14 曲)、練習曲 Op. 10・Op. 25 (全 24 曲) | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)。First Editions of Fryderyk Chopin's Music, Copyright 2017-2021 The Fryderyk Chopin Institute (https://nifc.pl), https://chopinscores.org 。楽譜データを演奏用に変換し、テンポ・装飾音・強弱を補った |
 | [Digital and Cognitive Musicology Lab (DCMLab, EPFL) の楽譜データ](https://github.com/DCMLab) | 97 | ドビュッシーのピアノ曲、シューマンの子供の情景・リーダークライス、シューベルトの冬の旅、ベートーヴェンのピアノソナタの一部 | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。元データは debussy_*、schumann_kinderszenen、schumann_liederkreis、schubert_winterreise、beethoven_piano_sonatas の各リポジトリ。楽譜データを演奏用に変換し、一部のテンポを補った。変換した MML も同じライセンス |
 | [ASAP dataset (Foscarin ほか, ISMIR 2020) の楽譜 MIDI](https://github.com/fosfrancesco/asap-dataset) | 43 | ベートーヴェンのピアノソナタ、シューベルトの即興曲・ソナタ、シューマンのクライスレリアーナなど | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。一部のテンポと強弱を調整した。変換した MML も同じライセンス |
@@ -44,7 +44,7 @@
 | パッヘルベル | ヨハン・パッヘルベル (Johann Pachelbel) | 1653–1706 | 1 |
 | ペツォールト | クリスティアン・ペツォールト (Christian Petzold) | 1677–1733 | 1 |
 | ヴィヴァルディ | アントニオ・ヴィヴァルディ (Antonio Vivaldi) | 1678–1741 | 2 |
-| バッハ | ヨハン・ゼバスティアン・バッハ (Johann Sebastian Bach) | 1685–1750 | 410 |
+| バッハ | ヨハン・ゼバスティアン・バッハ (Johann Sebastian Bach) | 1685–1750 | 408 |
 | ヘンデル | ゲオルク・フリードリヒ・ヘンデル (George Frideric Handel) | 1685–1759 | 5 |
 | ハイドン | フランツ・ヨーゼフ・ハイドン (Franz Joseph Haydn) | 1732–1809 | 10 |
 | ボッケリーニ | ルイジ・ボッケリーニ (Luigi Boccherini) | 1743–1805 | 1 |
@@ -438,7 +438,7 @@
 | インヴェンション 第14番 BWV 785 | `songs/bach-bwv785.mml` |
 | インヴェンション 第15番 BWV 786 | `songs/bach-bwv786.mml` |
 
-### バッハ オルガン曲 — ヨハン・ゼバスティアン・バッハ (Johann Sebastian Bach, 1685–1750) / Mutopia Project (104 曲)
+### バッハ オルガン曲 — ヨハン・ゼバスティアン・バッハ (Johann Sebastian Bach, 1685–1750) / Mutopia Project (102 曲)
 
 | 曲名 | ファイル |
 |---|---|
@@ -457,7 +457,6 @@
 | Vom Himmel hoch, da komm' ich her BWV 606 | `songs/bach-org-bwv606.mml` |
 | Vom Himmel kam der Engel Schaar BWV 607 | `songs/bach-org-vom_himmel_kam_der_engel_schaar.mml` |
 | In dulci jubilo BWV 608 | `songs/bach-org-in_dulci_jubilo.mml` |
-| Lobt Gott, ihr Christen allzugleich BWV 609 | `songs/bach-org-lobt.mml` |
 | Lobt Gott, ihr Christen allzugleich BWV 609 | `songs/bach-org-bwv609.mml` |
 | Jesu, meine Freude BWV 610 | `songs/bach-org-bwv610.mml` |
 | Christum wir sollen loben schon BWV 611 | `songs/bach-org-bwv611.mml` |
@@ -474,7 +473,6 @@
 | O Mensch, bewein dein' Sünde gross BWV 622 | `songs/bach-org-omenschmut.mml` |
 | Wir danken dir, Herr Jesu Christ BWV 623 | `songs/bach-org-bwv623.mml` |
 | Hilf Gott, dass mir's gelinge BWV 624 | `songs/bach-org-bwv624.mml` |
-| Christ lag in Todesbanden BWV 625 | `songs/bach-org-christ_lag_in_todesbanden.mml` |
 | Christ lag in Todesbanden BWV 625 | `songs/bach-org-christlagmut.mml` |
 | Jesus Christus, unser Heiland BWV 626 | `songs/bach-org-bwv626.mml` |
 | Christ ist erstanden BWV 627 | `songs/bach-org-bwv627.mml` |

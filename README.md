@@ -152,7 +152,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/Instruments.json` | 楽器の対応表。打楽器 (MML の文字・GM のドラム番号・五線上の位置・符頭) と、MusicXML を読むときの楽器名 → GM の番号、強弱記号 → ベロシティ |
 | `src/Songs.purs` / `.js` | 内蔵のサンプル曲の組み立て (全音色を順番に鳴らす 2 曲はここで作る) |
 | `src/Songs/` | 内蔵曲。1 曲 1 ファイルの `.mml` と、一覧 `index.json` (分類・曲名・読み・作曲者・長さ。この順に並ぶ) |
-| `songs/` | 全曲版の MML 968 曲と、このアプリのオリジナル曲 (acid jazz 50 曲、`aj-*.mml`)、一覧 `index.json`。曲を選んだときに読み込む。全曲版は music21 のコーパス、Mutopia Project、DCMLab、ASAP、NIFC などの公開データから `tools/` のスクリプトで作った (下記) |
+| `songs/` | 全曲版の MML 966 曲と、このアプリのオリジナル曲 (acid jazz 50 曲、`aj-*.mml`)、一覧 `index.json`。曲を選んだときに読み込む。全曲版は music21 のコーパス、Mutopia Project、DCMLab、ASAP、NIFC などの公開データから `tools/` のスクリプトで作った (下記) |
 | `tools/compose_acid_jazz.mjs` / `acid_jazz_songs.mjs` | オリジナル曲 (acid jazz) を作るスクリプトと、曲ごとの内容 (コード進行・メロディ・編成・伴奏の型) |
 | `tools/corpus_to_midi.py` / `tools/midi_to_mml.mjs` | `songs/` を作る手順: music21 のコーパス → MIDI → (アプリの MIDI 読み込みと同じ変換で) MML |
 | `src/Icons.purs` / `.js` | 楽器のアイコンの描画 |
