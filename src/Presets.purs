@@ -16,6 +16,10 @@ module Presets
   , Pitch
   , Patch
   , presetBank
+  , Drum
+  , NamePattern
+  , instruments
+  , drumOf
   , drumKeys
   , extFirst
   , drumFirst
@@ -39,6 +43,8 @@ module Presets
 import Prelude
 
 import Data.Array as A
+import Data.Maybe (Maybe)
+import Data.String as S
 import Data.Tuple (Tuple)
 import Data.Tuple.Nested ((/\))
 
@@ -71,9 +77,32 @@ type Patch =
   , pan :: Int
   }
 
--- | ドラムの PC キーの並び (ドラム番号の順。Mml.drums と同じ並び)
+-- | 打楽器 1 つ。key リズムトラックと PC キーの文字、gm 書き出すときの GM のドラム番号、
+-- | from この打楽器として読み込む GM のドラム番号、line 五線上の位置 (第 1 線が 0)、head 符頭の形 (Score.Editor.Base の drumHeadOf)
+type Drum = { key :: String, gm :: Int, from :: Array Int, line :: Int, head :: String }
+
+-- | 楽器の名前に合う正規表現と、GM の番号
+type NamePattern = { pattern :: String, number :: Int }
+
+-- | 楽器の対応表 (src/Instruments.json)。
+-- | drums 打楽器 (並び順がドラム番号)、programsByName・drumsByName 番号の書かれていない MusicXML のための、名前から番号を決める表、
+-- | drumsByPosition ドラム譜の位置 ("C5" など) と符頭の形から GM のドラム番号を決める表 (無いものは負の数)、
+-- | dynamics 強弱記号とベロシティ
+foreign import instruments ::
+  { drums :: Array Drum
+  , programsByName :: Array NamePattern
+  , drumsByName :: Array NamePattern
+  , drumsByPosition :: Array { at :: String, normal :: Int, cross :: Int }
+  , dynamics :: Array { mark :: String, velocity :: Number }
+  }
+
+-- | 文字 (B, S, H …) の打楽器
+drumOf :: String -> Maybe Drum
+drumOf key = A.find (\d -> d.key == key) instruments.drums
+
+-- | 打楽器の文字の並び (ドラム番号の順)。リズムトラックの文字と、PC キーで鳴らすときのキーになる
 drumKeys :: String
-drumKeys = "BSHOCYTMLPWKFGUNXQ"
+drumKeys = S.joinWith "" (map _.key instruments.drums)
 
 -- | 拡張音色 (GM 128 音の外に足した音色) の最初の番号
 extFirst :: Int
@@ -85,7 +114,7 @@ drumFirst = 160
 
 -- | ドラム音色の数
 drumCount :: Int
-drumCount = 18
+drumCount = A.length instruments.drums
 
 -- | 音色バンクの大きさ (メロディ + 拡張 + ドラム)
 bankSize :: Int

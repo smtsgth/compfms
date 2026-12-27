@@ -1,3 +1,4 @@
+import texTemplate from '../tex-template.js';
 import glyphData from '../glyphs.txt';
 
 // PDF を書く描画先 (Canvas 2D の代わりに使う) と、ZIP の組み立て。
@@ -241,3 +242,9 @@ const zip = async (files, compress) => {
 export const zipImpl = (files) => (compress) => (onDone) => (onError) => () => {
   zip(files, compress).then((b) => onDone(b)(), (e) => onError(String(e?.message ?? e))());
 };
+
+// ================================================================== TeX
+// ひな形 (src/Score/sheet.tex) に値を入れる。1 回でまとめて置き換えるので、曲名などに {{…}} があっても、もう一度置き換わることはない
+export const texDocument = (values) => (russian) => texTemplate
+  .replace(/\{\{#russian\}\}\n([\s\S]*?)\{\{\/russian\}\}\n/, (_, lines) => (russian ? lines : ''))
+  .replace(/\{\{(\w+)\}\}/g, (_, name) => values[name]);

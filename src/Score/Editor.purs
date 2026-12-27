@@ -120,16 +120,19 @@ newEnv api = do
   -- 初めの状態: 空の楽譜、入力モード、8 分音符
   st <- Ref.new
     { score: SM.emptyScore, cur: 0, cursor: 0.0, sel: Set.empty, mode: "input", baseLen: eighth, dotted: false, triplet: false, chordMode: false }
+  -- 編集の履歴とコピーした音、MML への書き出し
   undoStack <- Ref.new []
   redoStack <- Ref.new []
   clip <- Ref.new Nothing
   nextId <- Ref.new 1
   exportTimer <- Ref.new 0
   lastExported <- Ref.new ""
+  -- 表示: 横の倍率 (1 ティックの px)、表示領域の大きさ、画面の画素の倍率
   ppt <- Ref.new 1.0
   viewW <- Ref.new 0.0
   viewH <- Ref.new 0.0
   dpr <- Ref.new 1.0
+  -- マウスとタッチの操作の途中の状態と、描き直しの予約
   hover <- Ref.new Nothing
   rubber <- Ref.new Nothing
   playTick <- Ref.new Nothing
@@ -138,6 +141,7 @@ newEnv api = do
   drag <- Ref.new Nothing
   touches <- Ref.new Map.empty
   touch <- Ref.new Nothing
+  -- 全体図
   maps <- Ref.new []
   mapDirty <- Ref.new true
   pure
@@ -526,14 +530,17 @@ setupTranspose env refocus = do
   isOpen <- Ref.new false
   semiEl <- D.qs "#trSemi"
   msg <- D.qs "#trMsg"
+  -- 移調する範囲 ("sel" 選択した音、"part" このパート、それ以外は全体)
   scope <- Ref.new "part"
   let
+    -- 範囲のボタンのうち、選んでいるものを目立たせる
     showScope = do
       sc <- Ref.read scope
       btns <- D.qsa "#trScope button"
       for_ btns \b -> do
         v <- D.getData b "scope"
         D.setClass b "on" (v == sc)
+    -- 入力欄の半音数。数字でなければ 0、範囲の外なら端の値
     semiNow = do
       v <- D.getValue semiEl
       pure (clampI (-maxTranspose) maxTranspose (fromMaybe 0 (Int.fromString (S.trim v))))
@@ -549,6 +556,7 @@ setupTranspose env refocus = do
     showMsg ok text = do
       D.setClass msg "ok" ok
       D.setText msg text
+  -- 開くときに範囲を選び直し、閉じたら楽譜に操作を戻す
   D.on toggle "click" \_ -> do
     o <- not <$> Ref.read isOpen
     when o do

@@ -807,5 +807,17 @@
     "d_bd", "d_sn", "d_chh", "d_ohh", "d_crash", "d_ride", "d_ht", "d_mt",
     "d_lt", "d_clap", "d_rim", "d_cow", "d_ft", "d_hc", "d_lc", "d_tamb",
     "d_shaker", "d_claves"
-  ]
+  ],
+
+  "ui": {
+    "playlist": { "size": 24, "svg": "<path d='M3 6h11M3 11h11M3 16h7'/><path d='M15 13.5v7l6-3.5z' fill='currentColor'/>" },
+    "loop": { "size": 24, "svg": "<path d='M4 12V9.5A3.5 3.5 0 0 1 7.5 6H19M16 2.5L19.5 6 16 9.5M20 12v2.5a3.5 3.5 0 0 1-3.5 3.5H5M8 14.5L4.5 18 8 21.5'/>" },
+    "keyboard": { "size": 16, "svg": "<rect x='1' y='2' width='14' height='12' rx='1.5' fill='#fff' stroke='currentColor'/><path d='M5.5 2v7M10.5 2v7M1 9h14' stroke='currentColor' fill='none'/><rect x='4' y='2' width='3' height='7' fill='currentColor'/><rect x='9' y='2' width='3' height='7' fill='currentColor'/>" },
+    "follow": { "size": 24, "svg": "<circle cx='12' cy='12' r='6.5'/><circle cx='12' cy='12' r='2' fill='currentColor'/><path d='M12 2v4M12 18v4M2 12h4M18 12h4'/>" },
+    "minimap": { "size": 24, "svg": "<rect x='3' y='4' width='18' height='16' rx='2'/><path d='M15 4v16M17 8h2M17 11.5h2M17 15h2M6 9h6M6 12h6M6 15h6'/>" },
+    "fallingNotes": { "size": 24, "svg": "<path d='M3 15h18v6H3zM9 15v6M15 15v6'/><path d='M5 5h2.5v7H5zM10.7 2h2.5v6h-2.5zM16.5 7H19v5h-2.5z' fill='currentColor'/>" },
+    "reading": { "size": 24, "svg": "<path d='M3 7h9M7.5 4v3M4.5 18c5-1 7-4 7.5-7M5.5 11c1 3 3 5 6 7M16 6h5M16 11h5M16 16h5'/>" },
+    "close": { "size": 16, "svg": "<path d='M3 3l10 10M13 3L3 13' stroke='currentColor' stroke-width='2' stroke-linecap='round' fill='none'/>" },
+    "tremolo": { "size": 24, "svg": "<path d='M2 12h2l1.5-3 2 7 2.5-12 2.5 16 2.5-12 2 7 1.5-3h2.5'/>" }
+  }
 }

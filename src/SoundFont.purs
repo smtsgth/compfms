@@ -27,7 +27,7 @@ import Effect (Effect)
 import Effect.Ref as Ref
 import Midi (drumToGM)
 import Mml as Mml
-import Presets (drumFirst, extFirst, presetBank)
+import Presets (centerPan, drumFirst, extFirst, maxNote, middleC, presetBank)
 import Synth.Types (EngineEvent)
 import Web.Dom (File)
 
@@ -269,12 +269,56 @@ gExclusive = 57
 gRootKey :: Int
 gRootKey = 58
 
+-- | 時間の指定の「0 秒」にあたる値。時間は 1 秒を 0 とするセント (1200 で 2 倍) で書かれ、-12000 で約 1 ミリ秒になる
+noTime :: Int
+noTime = -12000
+
+-- | カットオフの上限 (8.176 Hz を 0 とするセント。約 20 kHz)。これ以上はフィルタが開いたままとみなす
+openCutoff :: Int
+openCutoff = 13500
+
+-- | カットオフの下限 (約 19 Hz)
+minCutoff :: Int
+minCutoff = 1500
+
+-- | セントで書かれた深さ (LFO やエンベロープで動かす幅) の上限。±10 オクターブ
+maxDepth :: Int
+maxDepth = 12000
+
+-- | 音量の下がりの上限 (1/10 dB 単位。規格の最大 144 dB)
+maxAttenuation :: Int
+maxAttenuation = 1440
+
+-- | 音量の揺れの上限 (1/10 dB 単位)
+maxTremolo :: Int
+maxTremolo = 240
+
+-- | 鍵の高さで変えた時間の上限 (約 100 秒)
+maxTime :: Int
+maxTime = 8000
+
+-- | 0 セントの周波数 (Hz)。ノート番号 0 の高さ
+centZeroHz :: Number
+centZeroHz = 8.176
+
+-- | 位置の指定のうち、大まかな方の 1 目盛り (サンプル数)
+coarseStep :: Int
+coarseStep = 32768
+
+-- | 波形のサンプルレートとして受け付ける範囲 (Web Audio の AudioBuffer が必ず扱える 3000〜384000 Hz)
+sampleRateOf :: Sample -> Number
+sampleRateOf s = Int.toNumber (clamp 3000 384000 s.rate)
+
+-- | モジュレーションホイール (MML の m) を最大にしたときのビブラートの深さ (セント。規格の標準の割り当て)
+wheelVibrato :: Number
+wheelVibrato = 50.0
+
 -- | 指定が無いときの値 (ここに無いものは 0)
 defaults :: Gens
 defaults = Map.fromFoldable
-  [ Tuple gFilterFc 13500, Tuple gDelay (-12000), Tuple gAttack (-12000), Tuple gHold (-12000), Tuple gDecay (-12000)
-  , Tuple gRelease (-12000), Tuple gModDelay (-12000), Tuple gModAttack (-12000), Tuple gModHold (-12000), Tuple gModDecay (-12000)
-  , Tuple gModLfoDelay (-12000), Tuple gVibLfoDelay (-12000)
+  [ Tuple gFilterFc openCutoff, Tuple gDelay noTime, Tuple gAttack noTime, Tuple gHold noTime, Tuple gDecay noTime
+  , Tuple gRelease noTime, Tuple gModDelay noTime, Tuple gModAttack noTime, Tuple gModHold noTime, Tuple gModDecay noTime
+  , Tuple gModLfoDelay noTime, Tuple gVibLfoDelay noTime
   , Tuple gScaleTuning 100, Tuple gRootKey (-1)
   ]
 
@@ -515,7 +559,7 @@ bufferOf :: Font -> Int -> Sample -> Int -> Int -> Effect Buffer
 bufferOf font id s start end =
   -- 開始位置をずらす指定があるときは、別の波形として作る
   cached font.buffers (id * 100000 + start - s.start)
-    (sampleBuffer font.view (font.smpl + start * 2) (end - start) (Int.toNumber (clamp 3000 384000 s.rate)))
+    (sampleBuffer font.view (font.smpl + start * 2) (end - start) (sampleRateOf s))
 
 -- | 1 つの鳴らし方を、時刻 t に始める
 startRegion :: forall ctx node. Font -> ctx -> node -> EngineEvent -> Int -> Region -> Number -> Effect (Maybe Sounding)
@@ -524,31 +568,32 @@ startRegion font ctx out ev key r t = case A.index font.samples r.sample of
   Just s -> do
     let
       g = r.gens
-      offset fine coarse = gen g fine + gen g coarse * 32768
+      offset fine coarse = gen g fine + gen g coarse * coarseStep
       start = clamp s.start (s.end - 1) (s.start + offset gStartOffset gStartCoarse)
       end = clamp (start + 1) s.end (s.end + offset gEndOffset gEndCoarse)
       loopStart = s.loopStart + offset gLoopStartOffset gLoopStartCoarse
       loopEnd = s.loopEnd + offset gLoopEndOffset gLoopEndCoarse
-      rate = Int.toNumber (clamp 3000 384000 s.rate)
+      rate = sampleRateOf s
       -- 1 と 3 はループする
       loop = gen g gSampleModes `mod` 2 == 1 && loopStart >= start && loopEnd <= end && loopEnd > loopStart
-      root = if gen g gRootKey >= 0 then gen g gRootKey else if s.key <= 127 then s.key else 60
+      root = if gen g gRootKey >= 0 then gen g gRootKey else if s.key <= maxNote then s.key else middleC
       cents = Int.toNumber ((key - root) * gen g gScaleTuning + gen g gCoarseTune * 100 + gen g gFineTune + s.correction)
-      fc = clamp 1500 13500 (gen g gFilterFc)
-      keyScaled oper perKey = seconds (clamp (-12000) 8000 (gen g oper + (60 - key) * gen g perKey))
-      attenuation = attenuationFactor * Int.toNumber (clamp 0 1440 (gen g gAttenuation)) / 10.0
+      fc = clamp minCutoff openCutoff (gen g gFilterFc)
+      -- 高い音ほど短くする指定のある時間 (中央のドを基準に、1 鍵ごとに perKey の分だけ変える)
+      keyScaled oper perKey = seconds (clamp noTime maxTime (gen g oper + (middleC - key) * gen g perKey))
+      attenuation = attenuationFactor * Int.toNumber (clamp 0 maxAttenuation (gen g gAttenuation)) / 10.0
       sustainDb = Int.toNumber (clamp 0 1000 (gen g gSustain)) / 10.0
       release = clamp minRelease maxRelease (seconds (gen g gRelease))
-      envCents = Int.toNumber (clamp (-12000) 12000 (gen g gModEnvToFc))
+      envCents = depth gModEnvToFc
       -- モジュレーションの sustain は、最大からの下がり (0.1% 単位)。decay は全部下がりきるまでの時間
       modDrop = Int.toNumber (clamp 0 1000 (gen g gModSustain)) / 1000.0
-      depth i = Int.toNumber (clamp (-12000) 12000 (gen g i))
+      depth i = Int.toNumber (clamp (-maxDepth) maxDepth (gen g i))
       lfoCutoff = depth gModLfoToFc
       -- カットオフが開いたままで、動かないときは、フィルタを通さない
-      filtered = fc < 13500 || envCents < 0.0 || lfoCutoff /= 0.0
-      hertz c = 8.176 * pow 2.0 (Int.toNumber c / 1200.0)
+      filtered = fc < openCutoff || envCents < 0.0 || lfoCutoff /= 0.0
+      hertz c = centZeroHz * pow 2.0 (Int.toNumber c / 1200.0)
       -- 音量の揺れ (指定は 0.1 dB 単位)。大きくなりすぎないように ±24 dB までにする
-      tremolo = Int.toNumber (clamp (-240) 240 (gen g gModLfoToVolume)) / 10.0
+      tremolo = Int.toNumber (clamp (-maxTremolo) maxTremolo (gen g gModLfoToVolume)) / 10.0
     buffer <- bufferOf font r.sample s start end
     voice <- startVoice ctx out buffer
       { speed: pow 2.0 (cents / 1200.0)
@@ -556,14 +601,15 @@ startRegion font ctx out ev key r t = case A.index font.samples r.sample of
       , loopStart: Int.toNumber (loopStart - start) / rate
       , loopEnd: Int.toNumber (loopEnd - start) / rate
       , gain: max 1.0e-4 (ev.gain * outputLevel * amplitude attenuation)
-      , pan: clamp (-1.0) 1.0 (Int.toNumber (gen g gPan) / 500.0 + Int.toNumber (ev.pan - 64) / 63.0)
+      , pan: clamp (-1.0) 1.0 (Int.toNumber (gen g gPan) / 500.0 + Int.toNumber (ev.pan - centerPan) / 63.0)
       , delay: seconds (gen g gDelay)
       , attack: seconds (gen g gAttack)
       , hold: keyScaled gHold gKeyToHold
-      -- decay は 100 dB 下がる時間なので、サステインの大きさまでの分にする
+      -- 規格の decay は 100 dB 下がる時間なので、サステインの大きさまでの分にする
       , decay: max 0.001 (keyScaled gDecay gKeyToDecay * sustainDb / 100.0)
       , sustain: amplitude sustainDb
       , cutoff: if filtered then hertz fc else 0.0
+      -- 規格の Q は 0 で平ら、Web Audio の Q は -3.01 dB で平らなので、その分をずらす
       , q: Int.toNumber (gen g gFilterQ) / 10.0 - 3.01
       , envCents
       , envSustain: envCents * (1.0 - modDrop)
@@ -574,7 +620,7 @@ startRegion font ctx out ev key r t = case A.index font.samples r.sample of
       , vibDelay: seconds (gen g gVibLfoDelay)
       , vibFreq: hertz (gen g gVibLfoFreq)
       -- MML の m (ビブラートの深さ) は、SoundFont の標準の割り当て (モジュレーションホイール) と同じく、最大 ±50 セントを足す
-      , vibPitch: depth gVibLfoToPitch + Int.toNumber ev.modDepth / 127.0 * 50.0
+      , vibPitch: depth gVibLfoToPitch + Int.toNumber ev.modDepth / 127.0 * wheelVibrato
       , lfoDelay: seconds (gen g gModLfoDelay)
       , lfoFreq: hertz (gen g gModLfoFreq)
       , lfoPitch: depth gModLfoToPitch

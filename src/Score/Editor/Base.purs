@@ -4,14 +4,16 @@ module Score.Editor.Base where
 import Prelude
 
 import Data.Array as A
+import Data.Foldable (foldl)
 import Data.Map as Map
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Number as N
 import Data.Set as Set
 import Data.String.CodeUnits as SCU
 import Effect (Effect)
 import Effect.Ref as Ref
 import Mml as Mml
+import Presets (drumOf, instruments)
 import Score.Model as SM
 import Score.Model (Part, SNote, Score)
 import Util (AppApi, at, cssVar, divF, modP, toN, truncI)
@@ -140,53 +142,21 @@ monoFont size = size <> " ui-monospace, Consolas, monospace"
 uiFont :: String -> String
 uiFont size = size <> " system-ui, sans-serif"
 
--- | 打楽器の五線上の位置の下端と上端 (下の drumPosOf の最小と最大)
+-- | 打楽器の五線上の位置の下端 (src/Instruments.json の "line" の最小)
 drumPosMin :: Int
-drumPosMin = -2
+drumPosMin = foldl min 0 (map _.line instruments.drums)
 
 -- | 打楽器の五線上の位置の上端
 drumPosMax :: Int
-drumPosMax = 13
+drumPosMax = foldl max 0 (map _.line instruments.drums)
 
 -- | 打楽器の五線上の位置 (ト音記号の第 1 線 = 0、1 つ上の間 = 1 …)
 drumPosOf :: String -> Int
-drumPosOf k = case k of
-  "B" -> 1
-  "F" -> 2
-  "L" -> 3
-  "P" -> 4
-  "S" -> 5
-  "W" -> 5
-  "M" -> 6
-  "T" -> 7
-  "Y" -> 8
-  "H" -> 9
-  "O" -> 9
-  "C" -> 10
-  "K" -> 11
-  "U" -> 11
-  "N" -> 12
-  "G" -> 13
-  "X" -> -1
-  "Q" -> -2
-  _ -> 0
+drumPosOf = maybe 0 _.line <<< drumOf
 
--- | 打楽器の符頭の形
+-- | 打楽器の符頭の形: "n" ふつうの黒丸、"x" ×印、"xo" 丸の付いた×印、"d" ひし形、"t" 三角
 drumHeadOf :: String -> String
-drumHeadOf k = case k of
-  "P" -> "x"
-  "W" -> "x"
-  "Y" -> "x"
-  "H" -> "x"
-  "O" -> "xo"
-  "C" -> "x"
-  "K" -> "d"
-  "U" -> "t"
-  "N" -> "x"
-  "G" -> "t"
-  "X" -> "x"
-  "Q" -> "d"
-  _ -> "n"
+drumHeadOf = maybe "n" _.head <<< drumOf
 
 -- | ドラム番号 → 打楽器用の 1 線譜の上の位置
 drumPos :: Int -> Int

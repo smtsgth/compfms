@@ -16,6 +16,7 @@ import Data.String.Regex (replace) as Re
 import Data.String.Regex.Flags (noFlags) as Re
 import Data.String.Regex.Unsafe (unsafeRegex) as Re
 import Data.Tuple (Tuple(..))
+import Data.Tuple.Nested ((/\))
 import Effect (Effect, foreachE, forE)
 import Effect.Ref as Ref
 import Icons as Icons
@@ -295,11 +296,13 @@ setupMap :: Env -> String -> String -> Effect Unit
 setupMap env id kind = do
   cv <- D.qs id
   ctx <- D.getContext cv
+  -- 下地を描いておく、画面に出さないキャンバス
   base <- D.newCanvas
   baseCtx <- D.getContext base
   dims <- Ref.new { w: 0.0, h: 0.0, dpr: 1.0 }
   Ref.modify_ (_ `A.snoc` { kind, cv, ctx, base, baseCtx, dims }) env.maps
   let
+    -- 押した位置が画面の中央に来るように、楽譜をスクロールする
     apply e = do
       r <- D.rect cv
       if kind == "h" then do
@@ -429,6 +432,7 @@ drawMapAcross env mh = do
   let
     hx tick = ((gutter + tick * ppt) / contentW) * dh.w
     barW = hx bar - hx 0.0
+    -- 小節線を何小節ごとに描くか。縮小されて線の間が詰まるときは、間引いて 4・16 小節ごとにする
     step = if barW >= 4.0 then 1 else if barW >= 1.0 then 4 else 16
     lastTick = (contentW - gutter) / ppt
     nBars = Int.floor (lastTick / bar)
@@ -444,6 +448,15 @@ drawMapAcross env mh = do
       D.fillRect c 0.0 y0 dh.w band
     let m = min 1.5 (band * 0.15)
     drawMiniNotes c p 0.0 dh.w (y0 + m) (y0 + band - m) hx (darker (trackColor p.name) (cssVar "--part-lightness-map"))
+
+-- | 縦の全体図の右の余白 (px)
+mapRight :: Number
+mapRight = 3.0
+
+-- | 縦の全体図で、パートの名前を書く行の高さの下限 (px)
+mapNameRow :: Number
+mapNameRow = 13.0
+
 -- | 縦の全体図の下地 (パートの一覧): 行ごとの色・音の並び・名前とアイコン
 drawMapDown :: Env -> MapView -> Effect Unit
 drawMapDown env mv = do
@@ -460,12 +473,15 @@ drawMapDown env mv = do
   D.setFill cv colGutter
   D.fillRect cv 0.0 0.0 dv.w dv.h
   let
-    vy py = (py / contentH) * dv.h
+    vy py = (py / contentH) * dv.h -- 楽譜の上の高さ → 全体図の上の高さ
   sl <- D.scrollLeft env.scroller
   cw0 <- D.clientWidth env.scroller
   let
+    -- いま見えている範囲: 始まりの時刻と長さ (ティック)。左端の見出しの幅 (gutter) は音符がないので除く
     tA = max 0.0 ((sl - gutter) / ppt)
     tSpan = max 1.0 (cw0 / ppt - (if sl < gutter then (gutter - sl) / ppt else 0.0))
+    x0 = 8.0 -- 音の並びと名前の左端 (パートの色の帯の右)
+    noteX t = x0 + ((t - tA) / tSpan) * (dv.w - x0 - mapRight)
   forWithIndex_ parts \r p -> do
     let
       y0 = vy (header + toN r * staffH)
@@ -479,22 +495,25 @@ drawMapDown env mv = do
     D.setFill cv colMapSep
     D.fillRect cv 0.0 (y1 - 1.0) dv.w 1.0
     -- 音の並び (横は今見えている範囲だけ)
-    let top = if hgt >= mapTallRow then y0 + 18.0 else y0 + 2.0
-    when (y1 - 3.0 > top) $ drawMiniNotes cv p 8.0 (dv.w - 3.0) top (y1 - 3.0) (\t -> 8.0 + ((t - tA) / tSpan) * (dv.w - 11.0)) (darker col (cssVar "--part-lightness-list"))
-    -- 名前とアイコン
-    when (hgt >= 13.0) do
+    let
+      top = if hgt >= mapTallRow then y0 + 18.0 else y0 + 2.0 -- 高い行では、名前の下に描く
+      bottom = y1 - 3.0
+    when (bottom > top) $ drawMiniNotes cv p x0 (dv.w - mapRight) top bottom noteX (darker col (cssVar "--part-lightness-list"))
+    -- 名前とアイコン (低い行には入らないので描かない)。音の並びに重なっても読めるように、下に地の色を敷く
+    when (hgt >= mapNameRow) do
       let
         fs = clampN 9.0 12.0 (N.floor (hgt * 0.55))
-        ty = if hgt >= mapTallRow then y0 + 9.0 else y0 + hgt / 2.0
+        ty = if hgt >= mapTallRow then y0 + 9.0 else y0 + hgt / 2.0 -- 文字の中心の高さ
+        wide = dv.w >= mapWideWidth
       D.setFont cv (uiFont ("bold " <> fmtNum fs <> "px"))
       D.setTextBaseline cv "middle"
       D.setTextAlign cv "left"
       tw <- D.measureText cv p.name
       D.setFill cv colMapNameBg
-      D.fillRect cv 7.0 (ty - fs / 2.0 - 1.0) (min (dv.w - 8.0) (tw + (if dv.w >= mapWideWidth then 22.0 else 4.0))) (fs + 2.0)
+      D.fillRect cv (x0 - 1.0) (ty - fs / 2.0 - 1.0) (min (dv.w - 8.0) (tw + (if wide then 22.0 else 4.0))) (fs + 2.0)
       D.setFill cv colMapName
-      D.fillText cv p.name 8.0 (ty + 0.5)
-      when (dv.w >= mapWideWidth) $ Icons.draw cv (partIconKey p) (10.0 + tw + 2.0) (ty - 7.0) 14.0
+      D.fillText cv p.name x0 (ty + 0.5)
+      when wide $ Icons.draw cv (partIconKey p) (x0 + tw + 4.0) (ty - 7.0) 14.0
   Ref.write false env.mapDirty
 
 -- | 全体図 (横 = 曲全体の音の並び、縦 = パートの一覧) を更新する。
@@ -601,40 +620,47 @@ drawPartLabel :: Env -> D.Ctx -> St -> View -> Int -> Effect Unit
 drawPartLabel env c st v r = for_ (A.index st.score.parts r) \p -> do
   pname <- env.api.patchName p.patch
   let
-    top = rowTop v r
-    y = top + 2.0
+    left = 4.0 -- 見出しの左端
+    y = rowTop v r + 2.0
     h = 25.0 -- ト音記号の上端にかからない高さ
+    chipX = left + 3.0 -- トラック名の札の左端
+    textY = y + h / 2.0 + 0.5 -- 文字の中心の高さ
+    iconSize = h - 4.0
     label = if p.rhythm then Txt.score.drumPartLabel else "@" <> show p.patch <> "  " <> pname
     isCur = r == st.cur
     nameFont = uiFont "bold 14px"
     labelFont = uiFont "14px"
   D.setFont c nameFont
   nw <- D.measureText c p.name
-  let chipW = max 28.0 (nw + 12.0)
+  let chipW = max 28.0 (nw + 12.0) -- 札の幅。1 文字の名前でも細くなりすぎないようにする
   D.setFont c labelFont
   textW <- D.measureText c label
-  let w = chipW + 8.0 + (h - 4.0) + 7.0 + textW + 10.0
+  let
+    iconX = chipX + chipW + 8.0
+    labelX = iconX + iconSize + 7.0
+    w = labelX + textW + 7.0 - left
+  -- 地と枠。編集中のパートは色を変える。枠は 0.5 ずらして、1px の線をくっきり描く
   D.setFill c (if isCur then colLabelBgCur else colLabelBg)
-  roundRect c 4.0 y w h 6.0
+  roundRect c left y w h 6.0
   D.fill c
   D.setStroke c (if isCur then colLabelEdgeCur else colLabelEdge)
   D.setLineWidth c 1.0
-  roundRect c 4.5 (y + 0.5) (w - 1.0) (h - 1.0) 6.0
+  roundRect c (left + 0.5) (y + 0.5) (w - 1.0) (h - 1.0) 6.0
   D.stroke c
+  -- トラック名の札 → アイコン → 音色の番号と名前
   D.setFill c (trackColor p.name)
-  roundRect c 7.0 (y + 3.0) chipW (h - 6.0) 4.0
+  roundRect c chipX (y + 3.0) chipW (h - 6.0) 4.0
   D.fill c
   D.setFill c colChipText
   D.setFont c nameFont
   D.setTextAlign c "center"
   D.setTextBaseline c "middle"
-  D.fillText c p.name (7.0 + chipW / 2.0) (y + h / 2.0 + 0.5)
-  let ix = 7.0 + chipW + 8.0
-  Icons.draw c (partIconKey p) ix (y + 2.0) (h - 4.0)
+  D.fillText c p.name (chipX + chipW / 2.0) textY
+  Icons.draw c (partIconKey p) iconX (y + 2.0) iconSize
   D.setTextAlign c "left"
   D.setFill c colLabelText
   D.setFont c labelFont
-  D.fillText c label (ix + (h - 4.0) + 7.0) (y + h / 2.0 + 0.5)
+  D.fillText c label labelX textY
 
 -- | 角丸の四角形の経路を作る (塗り・線は呼び出し側)
 roundRect :: D.Ctx -> Number -> Number -> Number -> Number -> Number -> Effect Unit
@@ -747,6 +773,7 @@ drawGhostNote :: D.Ctx -> St -> View -> Int -> Part -> Hover -> Effect Unit
 drawGhostNote c st v r p h = do
   let
     k = curKeyOf st.score
+    -- 五線上の位置 (下の線が 0)
     pos = if p.rhythm then drumPos h.value else (SM.spell h.value k).d - clefRef (clefOf p)
     x = xOf v h.tick + headOff
     y = yOfPos v r pos
@@ -755,6 +782,7 @@ drawGhostNote c st v r p h = do
   D.setStroke c colGhost
   if p.rhythm then drumHead c x y (drumHeadOf (Mml.drumChar h.value)) colGhost false
   else noteHead c x y (if st.baseLen >= whole / 2.0 then "hollow" else "filled")
+  -- 符頭の右上に、音名 (和音に足すときは「(和音)」を付ける) か、打楽器の名前を書く
   D.setFont c (uiFont "10px")
   D.setTextBaseline c "middle"
   D.fillText c (if p.rhythm then at "" h.value Txt.names.drums else if h.join then Txt.score.chordPreview { note: noteLabel k h.value } else noteLabel k h.value) (x + 9.0) (y - 8.0)
@@ -901,11 +929,13 @@ drumItems st _ inBar b0 b1 isCur =
   let
     groups = groupByTick (A.filter (\n -> n.tick >= b0) inBar)
     color = if isCur then colNote else colOther
+    -- 同じ時刻の音を 1 つの和音として、左から順に置く。前の音符の長さに隠れる音は飛ばす
     step acc (Tuple gi g) =
       if g.tick < acc.pos0 then acc
       else
         let
           next = maybe b1 _.tick (A.index groups (gi + 1))
+          -- 音符の長さは、次の音か小節の終わりまで。書ける形 (付点・3 連符を含む) のうち、入る最大のものを使い、残りは休符で埋める
           len = min (fromMaybe 0.0 (maximum (map _.len g.notes))) (min (next - g.tick) (b1 - g.tick))
           sh = fromMaybe shape3 (A.head (shapesOf len))
           it =
@@ -1195,27 +1225,17 @@ drumHead c x y kind color hollow = do
   D.setLineWidth c 1.5
   case kind of
     "n" -> noteHead c x y (if hollow then "hollow" else "filled")
-    "d" -> do
-      D.beginPath c
-      D.moveTo c x (y - 4.0)
-      D.lineTo c (x + 4.0) y
-      D.lineTo c x (y + 4.0)
-      D.lineTo c (x - 4.0) y
-      D.closePath c
-      if hollow then D.stroke c else D.fill c
-    "t" -> do
-      D.beginPath c
-      D.moveTo c x (y - 4.0)
-      D.lineTo c (x + 4.2) (y + 3.4)
-      D.lineTo c (x - 4.2) (y + 3.4)
-      D.closePath c
-      if hollow then D.stroke c else D.fill c
+    -- ひし形 (カウベルなど)
+    "d" -> polygon [ 0.0 /\ -4.0, 4.0 /\ 0.0, 0.0 /\ 4.0, -4.0 /\ 0.0 ]
+    -- 上向きの三角 (コンガ)
+    "t" -> polygon [ 0.0 /\ -4.0, 4.2 /\ 3.4, -4.2 /\ 3.4 ]
+    -- × 印 (シンバル・ハイハットなど)。"xo" は、上に「開く」の小さな丸を付ける
     _ -> do
       D.beginPath c
-      D.moveTo c (x - 3.5) (y - 3.5)
-      D.lineTo c (x + 3.5) (y + 3.5)
-      D.moveTo c (x + 3.5) (y - 3.5)
-      D.lineTo c (x - 3.5) (y + 3.5)
+      D.moveTo c (x - cross) (y - cross)
+      D.lineTo c (x + cross) (y + cross)
+      D.moveTo c (x + cross) (y - cross)
+      D.lineTo c (x - cross) (y + cross)
       D.stroke c
       when (kind == "xo") do
         D.beginPath c
@@ -1223,6 +1243,14 @@ drumHead c x y kind color hollow = do
         D.setLineWidth c 1.0
         D.stroke c
   D.setLineWidth c 1.0
+  where
+  cross = 3.5 -- × 印の中心から端まで (px)
+  -- 中心からの位置 (px) を順に結んだ多角形
+  polygon corners = do
+    D.beginPath c
+    forWithIndex_ corners \i (dx /\ dy) -> (if i == 0 then D.moveTo else D.lineTo) c (x + dx) (y + dy)
+    D.closePath c
+    if hollow then D.stroke c else D.fill c
 
 -- | 加線 (五線の外の音のための短い線)
 ledger :: D.Ctx -> View -> Number -> Int -> Int -> Int -> String -> Boolean -> Boolean -> Effect Unit

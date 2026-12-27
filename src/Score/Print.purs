@@ -44,6 +44,10 @@ foreign import makePdfImpl :: { title :: String, composer :: String, width :: Nu
 -- | 描画先に、新しいページを足す (続きはそのページに描かれる)
 foreign import newPage :: D.Ctx -> Effect Unit
 
+-- | TeX の文書を作る。ひな形 (src/Score/sheet.tex) の {{名前}} を、その名前の値に置き換える。
+-- | 2 つ目の引数は、ロシア語のための設定 (ひな形の {{#russian}} の部分) を入れるか
+foreign import texDocument :: forall values. Record values -> Boolean -> String
+
 -- | ファイルを ZIP にまとめる (compress は、中身を圧縮するか。WAV はほとんど縮まないので圧縮しない)
 foreign import zipImpl :: Array { name :: String, blob :: D.Blob } -> Boolean -> (D.Blob -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 
@@ -261,6 +265,7 @@ sheetPdf sheet = makePdfImpl { title: sheet.title, composer: sheet.composer, wid
 drawSheet :: Sheet -> D.Ctx -> Effect Unit
 drawSheet sheet c = forWithIndex_ lay.pages \i page -> do
   newPage c
+  -- 最初のページの上に題名と作曲者、全ページの下にページ番号
   when (i == 0) do
     -- 長い題名は、紙の幅に収まるまで文字を小さくする
     D.setFont c "bold 20px serif"
@@ -270,6 +275,7 @@ drawSheet sheet c = forWithIndex_ lay.pages \i page -> do
     text "11px serif" "right" sheet.composer (pageW - margin) (margin + 42.0)
   text "9px serif" "center" (show (i + 1) <> " / " <> show (A.length lay.pages)) (pageW / 2.0) (pageH - margin / 2.0)
   D.save c
+  -- 余白の分だけ内側に移し、楽譜の大きさ (scale) に合わせてから、段を順に描く
   D.translate c margin (margin + (if i == 0 then titleH else 0.0))
   D.scale c lay.scale lay.scale
   for_ page \{ y, system } -> do
@@ -282,6 +288,7 @@ drawSheet sheet c = forWithIndex_ lay.pages \i page -> do
   bars = barsOf sheet.score
   lastBar = maybe 0.0 _.b0 (A.last bars)
   lay = layout sheet.score (map (measure sheet.score) bars)
+  -- 書体とそろえ方を指定して文字を書く (題名・作曲者・ページ番号)
   text font align s x y = do
     D.setFont c font
     D.setTextAlign c align
@@ -307,27 +314,12 @@ drawSystem sheet c width lastBar sys = do
     line x y w h = D.fillRect c x y w h
   -- 段の左端の縦線 (パートが 2 つ以上のとき、全部の五線をつなぐ)
   case A.head sys.rows, A.last sys.rows of
-    Just top, Just bottom | A.length sys.rows > 1 -> line names (top.y - staffSpan) 1.0 (bottom.y - top.y + staffSpan)
+    Just top, Just bottom | A.length sys.rows > 1 -> line names (top.y - staffSpan) barLineW (bottom.y - top.y + staffSpan)
     _, _ -> pure unit
   for_ sys.rows \{ part, y } -> for_ (A.index score.parts part) \p -> do
     let clef = clefOf p
-    for_ (A.range 0 (staffLines - 1)) \i -> line names (y - toN i * ls) (right - names) 0.7
-    -- パート名: 最初の段は文字と音色の名前、2 段目からは文字だけ
-    D.setTextAlign c "right"
-    D.setTextBaseline c "middle"
-    if sys.first then do
-      D.setFont c (uiFont "bold 11px")
-      when (parts > 1) $ D.fillText c p.name (names - 6.0) (y - staffSpan / 2.0 - 7.0)
-      let label = partName sheet p
-      -- 長い名前は、幅に収まる大きさまで縮める
-      D.setFont c (uiFont "10px")
-      w <- D.measureText c label
-      D.setFont c (uiFont (fmtNum (min 10.0 (10.0 * (names - 8.0) / max 1.0 w)) <> "px"))
-      D.fillText c label (names - 6.0) (y - staffSpan / 2.0 + (if parts > 1 then 7.0 else 0.0))
-    else when (parts > 1) do
-      D.setFont c (uiFont "bold 10px")
-      D.fillText c p.name (names - 6.0) (y - staffSpan / 2.0)
-    D.setTextAlign c "left"
+    for_ (A.range 0 (staffLines - 1)) \i -> line names (y - toN i * ls) (right - names) staffLineW
+    drawPartName sheet c sys.first names y p
     D.save c
     D.translate c names 0.0
     drawClefKey c (curKeyOf score) clef y
@@ -345,17 +337,59 @@ drawSystem sheet c width lastBar sys = do
       drawItems c st view 0 (map join (at [] part m.bar.parts)) m.bar.b0 m.bar.b1 p.rhythm
       let xEnd = x + m.width * stretch
       if m.bar.b0 == lastBar then do
-        line (xEnd - 5.0) (y - staffSpan) 1.0 (staffSpan + 0.7)
-        line (xEnd - 2.5) (y - staffSpan) 2.5 (staffSpan + 0.7)
-      else line (xEnd - 0.5) (y - staffSpan) 1.0 (staffSpan + 0.7)
+        -- 終止線 (細い線と太い線)
+        line (xEnd - 5.0) (y - staffSpan) barLineW barLineH
+        line (xEnd - 2.5) (y - staffSpan) 2.5 barLineH
+      else line (xEnd - 0.5) (y - staffSpan) barLineW barLineH
   -- 段の上に、最初の小節の番号とテンポ
   for_ (A.head placed) \{ m } -> unless sys.first do
     D.setFont c (uiFont "9px")
     D.setTextAlign c "left"
     D.setTextBaseline c "alphabetic"
-    D.fillText c (show (truncI (m.bar.b0 / barTicks score) + 1)) names 9.0
+    D.fillText c (show (truncI (m.bar.b0 / barTicks score) + 1)) names aboveY
   for_ placed \{ m, x } -> for_ (A.filter (\t -> t.tick >= m.bar.b0 && t.tick < m.bar.b1) marks) \t ->
-    drawTempo c (max (names + 26.0) ((viewAt { x, stretch, y: 0.0 } m).x t.tick + 4.0)) 9.0 t.bpm
+    -- 段の先頭では、小節番号と重ならない所まで右に寄せる
+    drawTempo c (max (names + 26.0) ((viewAt { x, stretch, y: 0.0 } m).x t.tick + 4.0)) aboveY t.bpm
+
+-- | 五線の左のパート名。最初の段は文字と音色の名前、2 段目からは文字だけ (パートが 1 つなら書かない)。
+-- | names は五線の左端の x、y は五線の一番下の線
+drawPartName :: Sheet -> D.Ctx -> Boolean -> Number -> Number -> SM.Part -> Effect Unit
+drawPartName sheet c first names y p = do
+  let
+    several = A.length sheet.score.parts > 1
+    x = names - 6.0 -- 五線との間を少し空ける
+    middle = y - staffSpan / 2.0
+  D.setTextAlign c "right"
+  D.setTextBaseline c "middle"
+  if first then do
+    D.setFont c (uiFont "bold 11px")
+    when several $ D.fillText c p.name x (middle - 7.0)
+    let label = partName sheet p
+    -- 長い名前は、幅に収まる大きさまで縮める
+    D.setFont c (uiFont "10px")
+    w <- D.measureText c label
+    D.setFont c (uiFont (fmtNum (min 10.0 (10.0 * (names - 8.0) / max 1.0 w)) <> "px"))
+    D.fillText c label x (middle + (if several then 7.0 else 0.0))
+  else when several do
+    D.setFont c (uiFont "bold 10px")
+    D.fillText c p.name x middle
+  D.setTextAlign c "left"
+
+-- | 五線の線の太さ (px)
+staffLineW :: Number
+staffLineW = 0.7
+
+-- | 小節線の太さ
+barLineW :: Number
+barLineW = 1.0
+
+-- | 小節線の長さ (一番下の線の太さまで届かせる)
+barLineH :: Number
+barLineH = staffSpan + staffLineW
+
+-- | 段の上に書く小節番号とテンポの、文字の下端の高さ (段の上端から)
+aboveY :: Number
+aboveY = 9.0
 
 -- | テンポ (♩ = 120)。♩ は、符頭の記号と線で描く
 drawTempo :: D.Ctx -> Number -> Number -> Number -> Effect Unit
@@ -395,66 +429,31 @@ type Cell = { t :: Number, tex :: String, acc :: Boolean }
 -- | どこかのパートで音が始まる時刻ごとに 1 列とし、その時刻に始まる音のないパートには \sk (1 列分の空き) を書く。
 -- | 音の高さは、五線の一番下の線を 0 とした位置の数で書く (音部記号によらず、画面の楽譜の位置と同じ)
 sheetTex :: Sheet -> String
-sheetTex sheet = S.joinWith "\n" (preamble <> body <> [ "\\Endpiece", "\\endmuflex", "\\end{music}", "\\end{document}", "" ])
+sheetTex sheet = texDocument
+  { heading: oneLine sheet.title
+  , paper: if count > a4Parts then "a3paper" else "a4paper"
+  , maxParts: show (max defaultPool (count + 1))
+  , maxTies: show (max defaultPool (min maxTies (count * tiePool)))
+  , title: texText sheet.title
+  , composer: texText sheet.composer
+  , size: if count > normalSizeParts then "\\smallmusicsize" else "\\normalmusicsize"
+  , indent: if count > 1 then "24mm" else "16mm" -- 最初の段の左に、楽器の名前を書く幅
+  , count: show count
+  , instruments: S.joinWith "\n" (A.concat (A.mapWithIndex instrument (A.reverse parts)))
+  , gap: if count > 6 then "1" else if count > 1 then "3" else "0" -- 五線の間に足すすき間 (五線の線の間隔の何倍か)
+  , key: show (curKeyOf score)
+  , num: show score.meter.num
+  , den: show score.meter.den
+  , bars: S.joinWith "\n" (A.concat (A.mapWithIndex barTex bars))
+  }
+  (A.any isCyrillic [ sheet.title, sheet.composer ])
   where
   score = sheet.score
   parts = score.parts
   count = A.length parts
   bars = barsOf score
   marks = tempoMarks score
-  -- パートが多いと A4 に 1 段が入らないので、紙を大きくする
-  paper = if count > 14 then "a3paper" else "a4paper"
-  preamble =
-    [ "% " <> oneLine sheet.title
-    , "% FM Synth Player が書き出した楽譜 (MusiXTeX)。TeX Live の musixtex が必要です。"
-    , "% PDF にする手順 (ファイル名が song.tex のとき。3 つとも必要):"
-    , "%   lualatex song"
-    , "%   musixflx song"
-    , "%   lualatex song"
-    , "\\documentclass[" <> paper <> "]{article}"
-    , "\\usepackage[margin=15mm]{geometry}"
-    , "\\usepackage{iftex}"
-    , "% 文字の種類ごとの命令: \\jptext 日本語、\\lttext 欧文、\\rutext ロシア語"
-    , "% (LuaLaTeX は luatexja と fontspec、pdfLaTeX は CJKutf8 と T1・T2A の書体を使う)"
-    , "\\newcommand\\jptext[1]{#1}\\newcommand\\lttext[1]{#1}\\newcommand\\rutext[1]{#1}"
-    , "\\newcommand\\jpcjk[1]{\\begin{CJK}{UTF8}{min}#1\\end{CJK}}"
-    , "\\newcommand\\ltlua[1]{{\\ltjsetparameter{jacharrange={-2,-3,-8}}#1}}"
-    , "\\newcommand\\rulua[1]{\\ltlua{\\rufont #1}}"
-    , "\\newcommand\\rupdf[1]{{\\fontencoding{T2A}\\selectfont #1}}"
-    , "\\ifLuaTeX\\IfFileExists{luatexja.sty}{\\usepackage{luatexja}\\let\\lttext\\ltlua}{}\\fi"
-    , "\\ifPDFTeX"
-    , "\\IfFileExists{t2aenc.def}{\\usepackage[T2A,T1]{fontenc}\\let\\rutext\\rupdf}{\\usepackage[T1]{fontenc}}"
-    , "\\IfFileExists{CJKutf8.sty}{\\usepackage{CJKutf8}\\let\\jptext\\jpcjk}{}"
-    , "\\fi"
-    ] <> (if A.any isCyrillic [ sheet.title, sheet.composer ] then russian else []) <>
-    [ "\\usepackage{musixtex}"
-    , "\\input{musixper}"
-    , "\\setmaxinstruments{" <> show (max 6 (count + 1)) <> "}"
-    , "\\setmaxcxxviiibeams{" <> show (max 6 (count + 1)) <> "}"
-    , "\\setmaxgroups{" <> show (max 6 (count + 1)) <> "}"
-    , "\\setmaxslurs{" <> show (max 6 (min 100 (count * tiePool))) <> "}"
-    , "\\begin{document}"
-    , "\\begin{center}{\\LARGE" <> texText sheet.title <> "}\\end{center}"
-    , "\\hfill" <> texText sheet.composer <> "\\par\\medskip"
-    , "\\begin{music}"
-    , if count > 4 then "\\smallmusicsize" else "\\normalmusicsize"
-    , "\\parindent" <> (if count > 1 then "24mm" else "16mm")
-    , "\\instrumentnumber{" <> show count <> "}"
-    ]
-      <> A.concat (A.mapWithIndex instrument (A.reverse parts))
-      <>
-        [ "\\interinstrument=" <> (if count > 6 then "1" else if count > 1 then "3" else "0") <> "\\Interligne"
-        , "\\generalsignature{" <> show (curKeyOf score) <> "}"
-        , "\\generalmeter{\\meterfrac{" <> show score.meter.num <> "}{" <> show score.meter.den <> "}}"
-        , "\\startmuflex\\startpiece"
-        ]
-  -- LuaLaTeX の標準の書体にはキリル文字がないので、ある書体を探して使う (最初に見つかったもの)
-  russian =
-    [ "\\let\\rufont\\relax"
-    , "\\newcommand\\tryfont[1]{\\ifx\\rufont\\relax\\IfFontExistsTF{#1}{\\newfontfamily\\rufont{#1}}{}\\fi}"
-    , "\\ifLuaTeX\\usepackage{fontspec}\\ifx\\lttext\\ltlua\\let\\rutext\\rulua\\fi"
-    , "\\tryfont{cmunrm.otf}\\tryfont{FreeSerif}\\tryfont{Times New Roman}\\tryfont{Libertinus Serif}\\tryfont{DejaVu Serif}\\tryfont{DejaVuSerif.ttf}\\fi"
-    ]
+  -- 1 パート分の設定: 名前、五線の数、音部記号 (MusiXTeX の楽器は下から数えるので、パートを逆の順に渡す)
   instrument i p =
     let n = show (i + 1)
     in
@@ -466,8 +465,8 @@ sheetTex sheet = S.joinWith "\n" (preamble <> body <> [ "\\Endpiece", "\\endmufl
           _ -> "\\setclef{" <> n <> "}{\\treble}"
       ]
   -- パートごとに全部の小節を続けて書き (タイの番号を覚えておくため)、最後に小節ごとにまとめ直す
-  written = A.reverse (A.mapWithIndex (partCells score bars (min tiePool (100 / max 1 count))) parts)
-  body = A.concat (A.mapWithIndex barTex bars)
+  written = A.reverse (A.mapWithIndex (partCells score bars (min tiePool (maxTies / max 1 count))) parts)
+  -- 1 小節分。どこかのパートで音が始まる時刻ごとに 1 列とし、列ごとに全部のパートの音を & で並べる
   barTex i b =
     let
       cells = map (at [] i) written
@@ -488,6 +487,22 @@ sheetTex sheet = S.joinWith "\n" (preamble <> body <> [ "\\Endpiece", "\\endmufl
       [ "% " <> show (i + 1) <> (if accFirst then "\n\\hardspace{1.2\\Interligne}" else "") ]
         <> A.mapWithIndex column times
         <> (if i == A.length bars - 1 then [] else [ "\\bar" ])
+
+-- | A4 に 1 段が入るパートの数。これより多ければ紙を A3 にする
+a4Parts :: Int
+a4Parts = 14
+
+-- | ふつうの大きさの五線で書くパートの数。これより多ければ小さい五線にする
+normalSizeParts :: Int
+normalSizeParts = 4
+
+-- | MusiXTeX がはじめから用意している、楽器・連桁などの入れ物の数。これより少なくはしない
+defaultPool :: Int
+defaultPool = 6
+
+-- | 文書全体で同時に使えるタイの番号の数 (MusiXTeX の上限)
+maxTies :: Int
+maxTies = 100
 
 -- | 1 つのパートで同時に使うタイの番号の数 (和音の音ごとに 1 つ要る)
 tiePool :: Int
@@ -533,6 +548,7 @@ partCells score bars pool index p = (foldl barStep { open: Map.empty, out: [] } 
     let
       items = at [] index b.parts
       groups = beamGroups score b.b0 p.rhythm items
+      -- 1 小節まるごとの休みは、長さによらず全休符 1 つで書く
       whole' = case items of
         [ it ] -> it.rest && it.s == b.b0 && it.e == b.b1
         _ -> false
@@ -549,6 +565,7 @@ partCells score bars pool index p = (foldl barStep { open: Map.empty, out: [] } 
           heads = A.sortWith _.pos it.heads
           -- 前の音から続くタイを閉じ、次の音へ続くタイを開く
           closing = S.joinWith "" (map (\n -> "\\ttie" <> num n) (A.fromFoldable (Map.values open)))
+          -- このパートが使えるタイの番号 (パートごとに pool 個ずつ分けておく)
           free = A.range (index * pool) (index * pool + pool - 1)
           opened = if it.tieOut then A.zip (map _.pos heads) free else []
           opening = S.joinWith "" (map (\(Tuple pos n) -> "\\itie" <> (if up then "d" else "u") <> num n <> num pos) opened)
@@ -599,15 +616,19 @@ noteTex rhythm up it beam =
     "♭" -> "fl"
     _ -> "na"
   dots = if sh.dots > 0 then map (\h -> "\\pt" <> num h.pos) it.heads else []
+  -- ドラムの符頭は、ふつうの丸か × 印の 2 種類で書く
   kindOf h = if h.kind == "n" then "n" else "x"
+  -- 符尾の付かない音: z はその場、l と r は符頭 1 つ分だけ左右にずらして書く命令
   other i (Tuple h dx)
     | i == main = ""
     | otherwise = "\\" <> (if kindOf h == "x" then "xzq" else (if dx > 0.0 then "r" else if dx < 0.0 then "l" else "z") <> headTex) <> num h.pos
+  -- 符頭の種類 (w 全音符、h 2 分音符、q 黒い符頭) と、符尾の向き (u 上、l 下)
   headTex = case sh.typ of
     1 -> "w"
     2 -> "h"
     _ -> "q"
   dir = if up then "u" else "l"
+  -- 符尾の付く音。連桁に入っていれば連桁の命令、そうでなければ音符の種類ごとの命令。× 印の符頭には全音符と 64 分音符の命令がないので、近いもので代える
   mainTex = case A.index it.heads main of
     Nothing -> "\\sk"
     Just h ->

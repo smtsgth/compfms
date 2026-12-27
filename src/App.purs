@@ -28,6 +28,7 @@ import Effect (Effect, foreachE)
 import Effect.Ref as Ref
 import Midi as Midi
 import MusicXml as MX
+import Icons as Icons
 import Mml as Mml
 import Presets (Patch, drumFirst, extFirst, maxNote, presetBank)
 import Score.Model as SM
@@ -132,6 +133,7 @@ gmOf bank patch
 -- | 画面の更新ループを始める。楽譜エディタから呼ぶ操作を AppApi として返す
 init :: Effect AppApi
 init = do
+  Icons.fillUiIcons
   env <- newEnv -- 状態 (保存した音色バンクもここで読み込む)
   songSel <- D.qs "#songSelect"
   mml <- D.qs "#mml"
@@ -363,6 +365,7 @@ setupSongFiles env pk songSel mml = do
       t <- D.selectedText songSel
       let s = safeName (if fromMaybe (-1) (Int.fromString v) >= 0 then t else "song")
       pure (if s == "" then "song" else s)
+  -- 保存のボタン。MML・MIDI・MusicXML はその場で作れる。MIDI と MusicXML の楽器番号と名前は、いまの音色バンクから決める
   D.on' "#btnSaveMml" "click" do
     b <- baseName
     text <- D.getValue mml

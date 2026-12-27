@@ -244,12 +244,15 @@ advance pk auto playAfter delta = do
   lp <- D.getChecked =<< D.qs "#chkLoop"
   cur <- D.getValue pk.sel
   let
+    -- リストの曲のうち、このアプリにあるもの
     items = A.mapMaybe (\k -> A.find (\e -> keyOf e == k) es) ks
     n = A.length items
+    -- 次 (delta = 1) か前 (-1) の番号。リストにない曲を再生していたら、端から始める
     raw = case A.findIndex (\e -> e.value == cur) items of
       Just i -> i + delta
       Nothing -> if delta >= 0 then 0 else n - 1
     idx
+      -- 最後の曲の次は先頭に戻る。ただし自動で進んだときは、ループが切なら止まる
       | raw >= n = if auto && not lp then (-1) else 0
       | raw < 0 = n - 1
       | otherwise = raw
@@ -263,6 +266,7 @@ advance pk auto playAfter delta = do
 renderLists :: Picker -> Effect Unit
 renderLists pk = do
   host <- D.qs "#playLists"
+  -- 作り直すとスクロール位置が消えるので、先に覚えておき、最後に戻す
   scrolls <- D.qsa "#playLists .plsongs" >>= traverse \el -> Tuple <$> D.getData el "list" <*> D.scrollTop el
   es <- Ref.read pk.entries
   ks <- Ref.read pk.keys
@@ -295,29 +299,19 @@ listBlock pk { byKey, act, cur } name title keys = do
   D.setText toggle title
   D.setTitle toggle Txt.songPicker.listToggleTip
   songs <- element "div" "plsongs"
-  D.setData songs "list" name
+  D.setData songs "list" name -- 描き直しても、リストごとのスクロール位置を戻せるようにする印
   let
     show' opened = do
       D.setAttr toggle "aria-expanded" (if opened then "true" else "false")
       D.setHidden songs (not opened)
       D.setHTML songs ""
-      when opened (forWithIndex_ keys song)
-    song i k = do
-      b <- element "button" "plsong"
-      case Map.lookup k byKey of
-        Just e -> do
-          D.setText b (show (i + 1) <> ". " <> e.name)
-          D.setClass b "cur" (e.value == cur)
-          D.on b "click" \_ -> playFrom pk name e.value
-        Nothing -> do
-          D.setText b (show (i + 1) <> ". " <> unavailable k)
-          D.setDisabled b true
-      D.appendChild songs b
+      when opened $ forWithIndex_ keys \i k -> D.appendChild songs =<< songButton pk name cur i k (Map.lookup k byKey)
   opened0 <- A.elem name <$> Ref.read pk.openLists
   show' opened0
   D.on toggle "click" \_ -> do
     opened <- not <<< A.elem name <$> Ref.read pk.openLists
     Ref.modify_ (\xs -> if opened then A.snoc xs name else A.filter (_ /= name) xs) pk.openLists
+    -- どのリストを開いているかは、次にページを開いたときのために覚えておく
     void <<< D.lsSet openStoreKey <<< jsonStringify =<< Ref.read pk.openLists
     show' opened
   D.appendChild head toggle
@@ -326,6 +320,7 @@ listBlock pk { byKey, act, cur } name title keys = do
     D.setText mark Txt.songPicker.listTarget
     D.setTitle mark Txt.songPicker.listTargetTip
     D.appendChild head mark
+  -- リストの再生: 自動で次の曲へ進む設定 (#chkList) も入れて、最初の (このアプリにある) 曲から始める
   let first = A.head (A.mapMaybe (\k -> Map.lookup k byKey) keys)
   playAll <- miniButton Txt.songPicker.listPlay Txt.songPicker.listPlayTip $ for_ first \e -> do
     chk <- D.qs "#chkList"
@@ -333,22 +328,43 @@ listBlock pk { byKey, act, cur } name title keys = do
     playFrom pk name e.value
   D.setDisabled playAll (first == Nothing)
   D.appendChild head playAll
-  -- 一括出力: 形式を選ぶとすぐに始める (選択欄は見出しに戻しておき、同じ形式も続けて選べるようにする)
+  D.appendChild head =<< exportSelect pk (if name == "" then title else name) (A.mapMaybe (\k -> Map.lookup k byKey) keys)
+  D.appendChild box head
+  D.appendChild box songs
+  pure box
+
+-- | 曲リストの中の 1 曲のボタン (押すとそのリストをここから再生する)。
+-- | i は何曲目か (0 から)、k は曲の識別子、entry は曲 (このアプリに無ければ Nothing で、押せないボタンにする)
+songButton :: Picker -> String -> String -> Int -> String -> Maybe Entry -> Effect D.Element
+songButton pk list cur i k entry = do
+  b <- element "button" "plsong"
+  let number = show (i + 1) <> ". "
+  case entry of
+    Just e -> do
+      D.setText b (number <> e.name)
+      D.setClass b "cur" (e.value == cur)
+      D.on b "click" \_ -> playFrom pk list e.value
+    Nothing -> do
+      D.setText b (number <> unavailable k)
+      D.setDisabled b true
+  pure b
+
+-- | 曲リストの一括出力の選択欄。形式を選ぶとすぐに始める
+-- | (選択欄は見出しに戻しておき、同じ形式も続けて選べるようにする)
+exportSelect :: Picker -> String -> Array Entry -> Effect D.Element
+exportSelect pk listName entries = do
   out <- element "select" "mini"
   D.setTitle out Txt.songPicker.listExportTip
   D.setAttr out "aria-label" Txt.songPicker.listExportTip
   D.addOption out Txt.songPicker.listExport ""
   for_ exportFormats \(Tuple ext label) -> D.addOption out label ext
-  D.setDisabled out (first == Nothing)
+  D.setDisabled out (A.null entries)
   D.on out "change" \_ -> do
     format <- D.getValue out
     D.setValue out ""
     run <- Ref.read pk.onExport
-    run (if name == "" then title else name) format (A.mapMaybe (\k -> Map.lookup k byKey) keys)
-  D.appendChild head out
-  D.appendChild box head
-  D.appendChild box songs
-  pure box
+    run listName format entries
+  pure out
 
 -- | このアプリに無い曲の表示 (曲の識別子から曲名を取り出す)
 unavailable :: String -> String
@@ -576,6 +592,7 @@ renderTabs ui es { ac, ag, q, listLength } = do
         D.setValue ui.filterBox ""
         render ui
       D.appendChild ui.cats b
+  -- 曲リストのタブ、続いて作曲者のタブ (曲数付き)。作曲者を選ぶと、その最初のグループを開く
   catButton (listTab <> " (" <> show listLength <> ")") (q == "" && ac == listTab) do
     Ref.write listTab ui.composer
     Ref.write "" ui.group
@@ -583,6 +600,7 @@ renderTabs ui es { ac, ag, q, listLength } = do
     catButton (c <> " (" <> show (count (\e -> e.composer == c)) <> ")") (q == "" && c == ac) do
       Ref.write c ui.composer
       for_ (A.head (groupsOf c)) \g -> Ref.write g ui.group
+  -- 下段のタブ (選んだ作曲者のグループ)。グループが 1 つだけのときと、絞り込み中は出さない
   when (q == "" && A.length sub > 1) $ for_ sub \g -> do
     b <- D.createElement "button"
     D.setText b (subLabel ac g <> " (" <> show (count (\e -> e.composer == ac && e.group == g)) <> ")")
@@ -744,6 +762,7 @@ saveAs ui sv selN = do
 -- | 同じファイルをもう一度読み込めるように、値は毎回空にする
 importButton :: Dialog -> String -> String -> Boolean -> Effect D.Element
 importButton ui label title append = do
+  -- ファイルの選択欄は見た目を変えられないので、隠して、ボタンの形の label の中に入れる
   button <- D.createElement "label"
   D.setClass button "filebtn" true
   D.setClass button "mini" true
@@ -756,6 +775,7 @@ importButton ui label title append = do
   D.appendChild button input
   D.on input "change" \e -> do
     let files = D.evFiles e
+    -- 同じファイルをもう一度選んでも change が届くように、空に戻しておく
     D.setValue input ""
     for_ (A.head files) \f -> D.readFileBytes f \bytes ->
       case parsePlaylist (D.decodeUtf8 bytes) of
@@ -810,6 +830,7 @@ playlistRow ui { es, ks, cur } i k = do
       D.setText b (unavailable k)
       D.setDisabled b true
   D.appendChild row b
+  -- 並べ替えと削除のボタン (端の行では、その先へ動かすボタンを押せなくする)
   up <- miniButton "▲" Txt.songPicker.moveUp (changeKeys ui (swapAt i (i - 1)))
   D.setDisabled up (i == 0)
   down <- miniButton "▼" Txt.songPicker.moveDown (changeKeys ui (swapAt i (i + 1)))

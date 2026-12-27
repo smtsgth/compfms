@@ -312,6 +312,7 @@ partOf :: Mml.Track -> Part
 partOf t =
   let
     p0 = newPart t.name t.rhythm 0
+    -- パートの設定は、最初の音符の値にする。q (音の長さの割合) は、スラーでない最初の音から決める
     p = case A.head t.notes of
       Nothing -> p0
       Just f ->
@@ -323,6 +324,7 @@ partOf t =
           , modDepth = f.modDepth
           , q = maybe p0.q gateToQ (A.find (not <<< _.legato) t.notes)
           }
+    -- 音符ごとの値は、パートの設定と違うときだけ持たせる (同じなら -1 = 指定なし)
     conv n =
       if t.rhythm then (mkNote n.tick n.len (-1) n.drum) { vol = if n.vol /= p.vol then n.vol else -1 }
       else
@@ -346,6 +348,7 @@ importMML :: String -> { score :: Score, errors :: Array String }
 importMML text =
   let
     res = Mml.compile text
+    -- 拍子・調・音部記号は、MML では音に影響しないので、コメントの行 (#meter など) に書いてある
     meter = fromMaybe defaultMeter (meterOf text)
     clefs = clefsOf text
     withClef p = case A.find (\t -> fst t == p.name) clefs of
@@ -354,6 +357,7 @@ importMML text =
     parts0 = map (withClef <<< partOf) res.tracks
     parts = if A.null parts0 then [ newPart "A" false 0 ] else parts0
     endTick = if res.endTick == 0.0 then barTicksOf meter * defaultBars else res.endTick
+    -- 調が書かれていなければ、使われている音から推定する
     key = case keyOf text of
       Just k -> k
       Nothing -> detectKey parts

@@ -140,13 +140,16 @@ play env from0 = do
   showErrors song.errors
   if A.null song.events then showErrors (song.errors <> [ Txt.player.noNotes ])
   else ensureAudio env do
+    -- 前の再生を止めてから、状態を作り直す。曲の長さを超える位置からの再生は、先頭からにする
     stop env
     let fromSec = if from1 >= song.duration then 0.0 else from1
     now <- Au.currentTime
     Ref.write (Just song) env.song
     setRollNotes song.events trackColor
+    -- 曲の頭 (0 秒) にあたる、音声の時計の時刻。途中から始めるときは、その分だけ過去になる
     Ref.write (now + startDelay - fromSec) env.startTime
     let
+      -- 始める位置より前のイベントを飛ばす (計算の誤差で、ちょうどその位置の音を落とさないように、わずかに余裕を見る)
       skip i = case A.index song.events i of
         Just e | e.time < fromSec - 1.0e-9 -> skip (i + 1)
         _ -> i
@@ -154,6 +157,7 @@ play env from0 = do
     Ref.write 0.0 env.loopOffset
     Ref.write true env.playing
     buildTrackMonitor env song
+    -- すぐに 1 回予約し、あとは一定の間隔で少しずつ先の分を予約していく
     schedule env
     t <- D.setInterval scheduleIntervalMs (schedule env)
     Ref.write t env.timer
@@ -192,11 +196,13 @@ collect song start horizon loop = go []
   n = A.length song.events
   go acc c lo
     | c >= n =
+        -- 曲の終わりまで来たら、ループならイベントの先頭に戻り、時刻を 1 曲分後ろへずらす
         if loop && song.duration > 0.0 then go acc 0 (lo + song.duration)
         else { cursor: c, loopOffset: lo, batch: acc }
     | otherwise = case A.index song.events c of
         Nothing -> { cursor: c, loopOffset: lo, batch: acc }
         Just ev ->
+          -- t は、このイベントを鳴らす時刻 (音声の時計)。先読みの範囲 (horizon) を超えたら、次の回に回す
           let t = start + lo + ev.time
           in
             if t > horizon then { cursor: c, loopOffset: lo, batch: acc }
@@ -271,6 +277,7 @@ buildTrackMonitor :: Env -> Mml.Song -> Effect Unit
 buildTrackMonitor env song = do
   box <- D.qs "#tracks"
   D.setHTML box ""
+  -- トラックごとに 1 行 (名前の札・アイコン・音色名・鳴っている音・音量の棒)。変わる部分の要素は、毎回探さなくて済むように覚えておく
   views <- for' song.tracks \t -> do
     row <- D.createElement "div"
     D.setClassName row "trow"
@@ -419,6 +426,7 @@ exportWav env = do
   showErrors song.errors
   if A.null song.events then showErrors (song.errors <> [ Txt.player.noNotes ])
   else do
+    -- 書き出しには時間がかかるので、その間はボタンを押せなくして、文字も変えておく
     btn <- D.qs "#btnWav"
     label <- D.textOf btn
     D.setDisabled btn true
@@ -430,6 +438,7 @@ exportWav env = do
       done = do
         D.setDisabled btn false
         D.setText btn label
+    -- できたら保存する。失敗しても、ボタンは必ず元に戻す (done)
     renderSong env song
       (\blob -> do
         D.downloadBlobImpl ((if base == "" then "fm-song" else base) <> ".wav") blob

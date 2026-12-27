@@ -1,0 +1,55 @@
+%%% 楽譜の TeX 出力 (Score.Print の sheetTex) のひな形。%%% で始まる行は、この説明のためのもので出力しない。
+%%% {{名前}} はその曲の値に置き換わる (値は sheetTex が作る)。{{#russian}} 〜 {{/russian}} は、題名か作曲者名にロシア語があるときだけ出す。
+%%% 直したら npm run build で取り込み、PDF にできるか lualatex と pdflatex の両方で確かめる。
+% {{heading}}
+% FM Synth Player が書き出した楽譜 (MusiXTeX)。TeX Live の musixtex が必要です。
+% PDF にする手順 (ファイル名が song.tex のとき。3 つとも必要):
+%   lualatex song
+%   musixflx song
+%   lualatex song
+\documentclass[{{paper}}]{article}
+\usepackage[margin=15mm]{geometry}
+\usepackage{iftex}
+% 文字の種類ごとの命令: \jptext 日本語、\lttext 欧文、\rutext ロシア語
+% (LuaLaTeX は luatexja と fontspec、pdfLaTeX は CJKutf8 と T1・T2A の書体を使う)
+\newcommand\jptext[1]{#1}\newcommand\lttext[1]{#1}\newcommand\rutext[1]{#1}
+\newcommand\jpcjk[1]{\begin{CJK}{UTF8}{min}#1\end{CJK}}
+\newcommand\ltlua[1]{{\ltjsetparameter{jacharrange={-2,-3,-8}}#1}}
+\newcommand\rulua[1]{\ltlua{\rufont #1}}
+\newcommand\rupdf[1]{{\fontencoding{T2A}\selectfont #1}}
+\ifLuaTeX\IfFileExists{luatexja.sty}{\usepackage{luatexja}\let\lttext\ltlua}{}\fi
+\ifPDFTeX
+\IfFileExists{t2aenc.def}{\usepackage[T2A,T1]{fontenc}\let\rutext\rupdf}{\usepackage[T1]{fontenc}}
+\IfFileExists{CJKutf8.sty}{\usepackage{CJKutf8}\let\jptext\jpcjk}{}
+\fi
+%%% LuaLaTeX の標準の書体にはキリル文字がないので、ある書体を探して使う (最初に見つかったもの)
+{{#russian}}
+\let\rufont\relax
+\newcommand\tryfont[1]{\ifx\rufont\relax\IfFontExistsTF{#1}{\newfontfamily\rufont{#1}}{}\fi}
+\ifLuaTeX\usepackage{fontspec}\ifx\lttext\ltlua\let\rutext\rulua\fi
+\tryfont{cmunrm.otf}\tryfont{FreeSerif}\tryfont{Times New Roman}\tryfont{Libertinus Serif}\tryfont{DejaVu Serif}\tryfont{DejaVuSerif.ttf}\fi
+{{/russian}}
+\usepackage{musixtex}
+\input{musixper}
+%%% MusiXTeX が用意する入れ物の数 (楽器・連桁・括弧・タイ)。パートの数に合わせて増やす
+\setmaxinstruments{{{maxParts}}}
+\setmaxcxxviiibeams{{{maxParts}}}
+\setmaxgroups{{{maxParts}}}
+\setmaxslurs{{{maxTies}}}
+\begin{document}
+\begin{center}{\LARGE{{title}}}\end{center}
+\hfill{{composer}}\par\medskip
+\begin{music}
+{{size}}
+\parindent{{indent}}
+\instrumentnumber{{{count}}}
+{{instruments}}
+\interinstrument={{gap}}\Interligne
+\generalsignature{{{key}}}
+\generalmeter{\meterfrac{{{num}}}{{{den}}}}
+\startmuflex\startpiece
+{{bars}}
+\Endpiece
+\endmuflex
+\end{music}
+\end{document}

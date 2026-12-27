@@ -23,7 +23,7 @@ npm run test:wasm   # 音源の出力が、JS 版と WebAssembly 版 (SIMD あ�
 | コマンド | 内容 |
 |---|---|
 | `npm run build` | 次の 6 つを順に実行する (これだけでよい): `build:data` → `spago build` で PureScript をコンパイル → 字形データを `output-es/` へコピー → `build:wasm` → `bundle:worklet` → `bundle:app` |
-| `npm run build:data` | `tools/gen_data.mjs`。内蔵曲 (`src/Songs/`)・アイコン (`src/Icons.json`)・プリセット音色 (`src/Presets.json`) をまとめて `output-es/` に書き出し、表示文字列 (`src/UiText.json`) から `src/UiText.purs` を作る (ファイルの不足、名前の取り違え、範囲の外の値はここで止まる)。`spago build` はこのモジュールを使うので、単独で実行するときは先にこれを実行する |
+| `npm run build:data` | `tools/gen_data.mjs`。内蔵曲 (`src/Songs/`)・アイコン (`src/Icons.json`)・プリセット音色 (`src/Presets.json`)・楽器の対応表 (`src/Instruments.json`)・TeX のひな形 (`src/Score/sheet.tex`) をまとめて `output-es/` に書き出し、表示文字列 (`src/UiText.json`) から `src/UiText.purs` を作る (ファイルの不足、名前の取り違え、範囲の外の値はここで止まる)。`spago build` はこのモジュールを使うので、単独で実行するときは先にこれを実行する |
 | `npm run build:wasm` | WebAssembly の音源だけ作り直す (定数を `spago build` の結果から読むので、その後に実行する)。`wasm/gen.mjs` が AssemblyScript のソース 2 つ (`wasm/assembly/engine.ts` = SIMD あり、`engine-scalar.ts` = SIMD なし) を書き出し、`asc` が `output-es/engine-simd.wasm` と `output-es/engine.wasm` にする |
 | `npm run bundle:worklet` | 音源ワークレット (`src/Synth/Worklet.purs`) を 1 つの JS (`output-es/fm-worklet.txt`) にまとめる。アプリはこれを文字列として埋め込み、その文字列から作った URL で読み込む |
 | `npm run bundle:app` | アプリ本体を `dist/app.js` にまとめる。`.txt` (ワークレットの JS・字形データ) は文字列として、`.wasm` はバイト列として埋め込む (`--loader:.txt=text --loader:.wasm=binary`) |
@@ -121,8 +121,9 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/App/PatchEditor.purs` | 音色エディタ (パラメータ、アルゴリズム図、エンベロープ図) と、音色を選ぶダイアログ |
 | `src/App/Visuals.purs` / `.js` | オシロスコープ (大きさが変わったときだけ測り、無音が続く間は描き直さない) とピアノロール |
 | `src/App/SongPicker.purs` | タブ付きの曲選択画面 (「曲を選ぶ…」ボタン。上段は作曲者、下段はその作曲者のグループ。曲名・読み・作曲者で絞り込み。読みの表示は「読み」の釦で切り替え) と曲リスト (プレイリスト。先頭の「★ 曲リスト」タブ。曲の ＋ または「このタブの曲を全て追加」で追加、行の ⠿ をドラッグまたは ▲▼ で並べ替え、🔀 でシャッフル、✕ で削除。ブラウザに保存。「名前を付けて保存」で複数の曲リストを名前付きで残せる。「JSON で書き出す」「JSON を読み込む」でファイルにも保存・復元できる。保存した曲リストや JSON は「追加で読み込む」でいまのリストの後ろに足せる。「リスト再生」で続けて再生) |
-| `tools/make_readings.py` / `organ_readings.py` | `songs/index.json` の曲に、曲名の読み (`reading`) と作曲者を書く (内蔵曲の分は `src/Songs/index.json` に直接書く) |
-| `tools/make_titles.py` | `songs/titles.json` (曲名・作曲者名の原題と英語。楽譜の PDF / TeX で使う) を作る。クラシック曲を足したら題名を書き足して実行する |
+| `tools/make_readings.py` | `songs/index.json` の、まだ読み (`reading`) か作曲者のない曲に書き足す。すでにある読みは書き換えない (`--check` で漢字の残りと表との違いを確かめる。内蔵曲の分は `src/Songs/index.json` に直接書く) |
+| `tools/make_titles.py` | `songs/titles.json` (曲名・作曲者名の原題と英語。楽譜の PDF / TeX で使う) を作る。クラシック曲を足したら `tools/data/titles.json` に題名を書き足して実行する |
+| `tools/data/` | 上の 2 つと `make_credits.py` が使う表。`composers.json` 作曲者 (読み・正式名・生没年・原名・英語)、`readings.json` 曲名の言葉の読み、`titles.json` 原題と英語の題、`sources.json` 出典と権利 |
 | `src/App/Keyboard.purs` | 鍵盤・ドラムパッド・PC キーボードでの演奏 |
 | `src/SoundFont.purs` / `.js` | SoundFont (`.sf2`) の読み込みと、その波形での演奏 (Web Audio のノードで鳴らす) |
 | `src/Audio.purs` / `.js` | オーディオグラフの組み立てとワークレットへの接続、オシロスコープ、WAV 書き出し (16bit PCM への変換を含む)。JS は Web Audio API の呼び出しと、束ねたワークレットの JS・`.wasm` の埋め込み |
@@ -144,13 +145,15 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/Score/Print.purs` / `.js` | 楽譜の PDF・TeX 出力 (段組みと、MusiXTeX への変換)。JS は PDF ファイルの組み立て (画面と同じ描画の命令を PDF の命令に直す。記号用フォントを埋め込む) と、ZIP の書き出し |
 | `src/Presets.purs` / `.js` | 音色の型と定数、アルゴリズム (つなぎ方) の定義 |
 | `src/Presets.json` | プリセット音色 178 種の値 (並び順が音色番号) |
+| `src/Instruments.json` | 楽器の対応表。打楽器 (MML の文字・GM のドラム番号・五線上の位置・符頭) と、MusicXML を読むときの楽器名 → GM の番号、強弱記号 → ベロシティ |
 | `src/Songs.purs` / `.js` | 内蔵のサンプル曲の組み立て (全音色を順番に鳴らす 2 曲はここで作る) |
 | `src/Songs/` | 内蔵曲。1 曲 1 ファイルの `.mml` と、一覧 `index.json` (分類・曲名・読み・作曲者。この順に並ぶ) |
 | `songs/` | 全曲版の MML 968 曲と、このアプリのオリジナル曲 (acid jazz 50 曲、`aj-*.mml`)、一覧 `index.json`。曲を選んだときに読み込む。全曲版は music21 のコーパス、Mutopia Project、DCMLab、ASAP、NIFC などの公開データから `tools/` のスクリプトで作った (下記) |
 | `tools/compose_acid_jazz.mjs` / `acid_jazz_songs.mjs` | オリジナル曲 (acid jazz) を作るスクリプトと、曲ごとの内容 (コード進行・メロディ・編成・伴奏の型) |
 | `tools/corpus_to_midi.py` / `tools/midi_to_mml.mjs` | `songs/` を作る手順: music21 のコーパス → MIDI → (アプリの MIDI 読み込みと同じ変換で) MML |
 | `src/Icons.purs` / `.js` | 楽器のアイコンの描画 |
-| `src/Icons.json` | アイコンの図形 (SVG パスと色) と、音色の系統・GM 104〜127・ドラムとの対応表 |
+| `src/Icons.json` | 楽器のアイコンの図形 (SVG パスと色) と、音色の系統・GM 104〜127・ドラムとの対応表。`ui` は釦のアイコン (`index.html` の `<svg data-icon="名前">` に入る) |
+| `src/Score/sheet.tex` | TeX 出力のひな形 (前書きと、曲の値が入る場所) |
 | `src/UiText.json` | 画面に出す文字列 (ボタンの説明・確認の文・エラー文など) と、波形・音色の系統・ドラム・調の名前の表。`src/UiText.purs` はここから作る (コミットしない) |
 | `src/Util.purs` / `.js` | 共有の補助 (数値の書式・音名・トラックの色・楽譜エディタとアプリ本体の窓口など) |
 | `src/Web/Dom.purs` / `.js` | DOM と Canvas 2D への薄い接続 (FFI。1 つの API を呼ぶだけで、判断や計算は PureScript 側) |
@@ -158,7 +161,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `icons/` | ファビコン (`favicon.svg` と 16・32・180px の PNG) |
 | `tools/make-icons.js` | 上の PNG を作る開発用スクリプト (Playwright を使う) |
 | `tools/simplify_tempo.mjs` | 演奏を記録した MIDI から作った曲の、細かく刻まれたテンポ変更をまとめる。音の時刻のずれは既定で 0.03 秒以内 (`node tools/simplify_tempo.mjs [--tolerance 秒] songs/曲.mml …`。1 曲に 1 回だけ使う) |
-| `tools/gen_data.mjs` | `src/Songs/`・`src/Icons.json`・`src/Presets.json`・`src/UiText.json` を、ビルドのときにアプリに取り込める形にまとめる |
+| `tools/gen_data.mjs` | `src/Songs/`・`src/Icons.json`・`src/Presets.json`・`src/Instruments.json`・`src/Score/sheet.tex`・`src/UiText.json` を、ビルドのときにアプリに取り込める形にまとめる |
 
 ## 内蔵曲・音色・表示文字列・色・アイコンの直し方
 
@@ -168,7 +171,11 @@ R l8 [BH H SH H BH BH SH H]2
 | プリセット音色 | `src/Presets.json` (項目は下の表)。「音色編集」の「JSON 書き出し」と同じ形式なので、アプリで作った音色のファイル (`fm-bank.json`) で置き換えてもよい | `npm run build` (値が範囲の外だと、ビルドがそこで止まる) |
 | 表示文字列 | `src/UiText.json` (画面ごとに分けてある。`{name}` のような部分には値が入る)。`index.html` に書いてある見出し・ボタン・ヘルプの文は `index.html` を直接直す | `npm run build` (キーや `{…}` の名前を書き間違えると、ビルドがそこで止まる)。`index.html` は再読み込みするだけ |
 | 色 | `css/style.css` の先頭の CSS 変数 | 再読み込みするだけ (ビルド不要) |
-| アイコン | `src/Icons.json` (48×48 の枠の SVG パスを、書いた順に重ねて描く) | `npm run build` |
+| 楽器のアイコン | `src/Icons.json` の `icons` (48×48 の枠の SVG パスを、書いた順に重ねて描く) | `npm run build` |
+| 釦のアイコン | `src/Icons.json` の `ui` (`size` は枠の一辺、`svg` は中身の図形。色は文字の色になる) | `npm run build` |
+| 打楽器の対応・楽器名 | `src/Instruments.json` | `npm run build` (番号の重なりや範囲の外は、ビルドがそこで止まって知らせる) |
+| TeX のひな形 | `src/Score/sheet.tex` | `npm run build` |
+| 曲名の読み・原題・作曲者・出典 | `tools/data/*.json` | 対応する `tools/make_*.py` を実行する (ビルド不要) |
 
 内蔵曲・音色・表示文字列・アイコンはビルドのときに `dist/app.js` へ取り込むので、`index.html` を直接開いた場合も使えます。
 

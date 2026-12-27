@@ -244,6 +244,7 @@ buildGraph ctx opts gain = do
 ensure :: Effect (Array Patch) -> Effect Number -> Effect Unit -> (String -> Effect Unit) -> Effect Unit -> Effect Unit
 ensure getPatches getGain onState onError onReady = Ref.read live >>= case _ of
   Just l -> do
+    -- もう作ってあれば使い回す。ブラウザが止めている (suspended) ことがあるので、そのときは動かし直す。準備の途中なら、終わったら呼ぶ処理の列に足す
     st <- ctxState l.ctx
     when (st == "suspended") $ resume l.ctx
     case l.status of
@@ -252,6 +253,7 @@ ensure getPatches getGain onState onError onReady = Ref.read live >>= case _ of
       Failed -> pure unit
   Nothing -> do
     ctx <- newAudioContext
+    -- 準備 (ワークレットの読み込み) は時間がかかるので、先に「準備中」と記録して、2 重に作らないようにする
     Ref.write (Just { ctx, status: Waiting [ onReady ], node: Nothing, master: Nothing, analyser: Nothing }) live
     onStateChange ctx onState
     patches <- getPatches

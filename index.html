@@ -52,8 +52,8 @@
           <button id="btnStop" title="Esc">■ 停止</button>
           <button id="btnPrev" title="曲リストの前の曲">⏮</button>
           <button id="btnNext" title="曲リストの次の曲">⏭</button>
-          <label class="togglebtn" title="曲リストの順に、曲が終わると次の曲へ進みます"><input type="checkbox" id="chkList"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11M3 11h11M3 16h7"/><path d="M15 13.5v7l6-3.5z" fill="currentColor"/></svg>リスト再生</label>
-          <label class="togglebtn"><input type="checkbox" id="chkLoop" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V9.5A3.5 3.5 0 0 1 7.5 6H19M16 2.5L19.5 6 16 9.5M20 12v2.5a3.5 3.5 0 0 1-3.5 3.5H5M8 14.5L4.5 18 8 21.5"/></svg>ループ</label>
+          <label class="togglebtn" title="曲リストの順に、曲が終わると次の曲へ進みます"><input type="checkbox" id="chkList"><svg data-icon="playlist"></svg>リスト再生</label>
+          <label class="togglebtn"><input type="checkbox" id="chkLoop" checked><svg data-icon="loop"></svg>ループ</label>
           <label class="inline" title="演奏で同時に鳴らすメロディの音数の上限。重いときは小さくします。超えると、一番古く鳴り始めた音から消えます (WAV 書き出しには影響しません)">同時発音数 <select id="polyLimit"><option value="224">制限なし</option><option value="128">128</option><option value="96">96</option><option value="64">64</option><option value="48">48</option><option value="32">32</option><option value="16">16</option></select></label>
           <span id="position" class="mono pos">0:00.0 / 0:00.0</span>
           <!-- ファイルの入出力: MML・MIDI・MusicXML を開く、MML・MIDI・MusicXML・WAV に保存する -->
@@ -156,8 +156,8 @@
           <button id="scRest" title="カーソル位置に休符を入れる (R)">休符</button>
           <button id="scChord" class="toggle" title="和音入力 (H): クリックした位置の音に重ねる。キー入力では直前の和音の上に重ねる (Alt を押しながらでも同じ)">和音</button>
           <span class="sep"></span>
-          <button id="scSemiUp" title="選択した音を半音上げる (↑)"><svg class="kico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="1.5" fill="#fff" stroke="currentColor"/><path d="M5.5 2v7M10.5 2v7M1 9h14" stroke="currentColor" fill="none"/><rect x="4" y="2" width="3" height="7" fill="currentColor"/><rect x="9" y="2" width="3" height="7" fill="currentColor"/></svg> ♯ 半音↑</button>
-          <button id="scSemiDown" title="選択した音を半音下げる (↓)"><svg class="kico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="1.5" fill="#fff" stroke="currentColor"/><path d="M5.5 2v7M10.5 2v7M1 9h14" stroke="currentColor" fill="none"/><rect x="4" y="2" width="3" height="7" fill="currentColor"/><rect x="9" y="2" width="3" height="7" fill="currentColor"/></svg> ♭ 半音↓</button>
+          <button id="scSemiUp" title="選択した音を半音上げる (↑)"><svg data-icon="keyboard" class="kico" width="14" height="14"></svg> ♯ 半音↑</button>
+          <button id="scSemiDown" title="選択した音を半音下げる (↓)"><svg data-icon="keyboard" class="kico" width="14" height="14"></svg> ♭ 半音↓</button>
           <button id="scTranspose" title="選択・パート・曲全体を移調する欄を開く / 閉じる" aria-expanded="false" aria-controls="trPanel">移調</button>
           <button id="scDel" title="選択した音符を削除 (Delete)">削除</button>
           <span class="sep"></span>
@@ -193,13 +193,13 @@
           <option>2/4</option><option>3/4</option><option selected>4/4</option><option>5/4</option><option>6/4</option>
           <option>2/2</option><option>3/8</option><option>6/8</option><option>9/8</option><option>12/8</option>
         </select></label>
-        <label class="inline"><svg class="kico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1" y="2" width="14" height="12" rx="1.5" fill="#fff" stroke="currentColor"/><path d="M5.5 2v7M10.5 2v7M1 9h14" stroke="currentColor" fill="none"/><rect x="4" y="2" width="3" height="7" fill="currentColor"/><rect x="9" y="2" width="3" height="7" fill="currentColor"/></svg> 調 <select id="scKey" title="調号 (表示と入力に使います。音の高さは変わりません)"></select><select id="scKeyLang" title="調の名前の言語" aria-label="調の名前の言語"><option value="ja">日本語</option><option value="en">English</option><option value="de">Deutsch</option></select></label>
+        <label class="inline"><svg data-icon="keyboard" class="kico" width="14" height="14"></svg> 調 <select id="scKey" title="調号 (表示と入力に使います。音の高さは変わりません)"></select><select id="scKeyLang" title="調の名前の言語" aria-label="調の名前の言語"><option value="ja">日本語</option><option value="en">English</option><option value="de">Deutsch</option></select></label>
         <label class="inline">テンポ <input type="number" id="scTempo" min="20" max="400" value="120" class="num"></label>
         <button id="scTempoAt" title="カーソル位置でテンポを変える">テンポ変更…</button>
         <label class="inline">小節数 <input type="number" id="scBars" min="1" max="999" value="8" class="num"></label>
         <label class="inline">拡大 <input type="range" id="scZoom" min="0.3" max="3" step="0.05" value="1"></label>
-        <label class="togglebtn"><input type="checkbox" id="scFollow" checked><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>再生位置を追う</label>
-        <label class="togglebtn" title="楽譜の右のパート一覧 (ミニマップ) を出す / 隠す"><input type="checkbox" id="scVMapOn" checked><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M17 8h2M17 11.5h2M17 15h2M6 9h6M6 12h6M6 15h6"/></svg>右の小地図</label>
+        <label class="togglebtn"><input type="checkbox" id="scFollow" checked><svg data-icon="follow"></svg>再生位置を追う</label>
+        <label class="togglebtn" title="楽譜の右のパート一覧 (ミニマップ) を出す / 隠す"><input type="checkbox" id="scVMapOn" checked><svg data-icon="minimap"></svg>右の小地図</label>
         <span id="scStatus" class="hint mono"></span>
       </div>
       <div class="score-body">
@@ -311,7 +311,7 @@
           <button id="octUp" title="→">▶</button>
           <span class="inline">キー表示 <span class="seg" id="kbdHintBtns"><button type="button" class="toggle" data-row="upper" title="上段のキー (Q〜P) を鍵盤に表示 / 非表示">上段</button><button type="button" class="toggle" data-row="lower" title="下段のキー (Z〜/) を鍵盤に表示 / 非表示">下段</button></span></span>
           <!-- ピアノロールの表示の入切 -->
-          <label class="togglebtn" title="演奏中の音符を鍵盤の上に落ちる棒で表示します"><input type="checkbox" id="kbdFallOn" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h18v6H3zM9 15v6M15 15v6"/><path d="M5 5h2.5v7H5zM10.7 2h2.5v6h-2.5zM16.5 7H19v5h-2.5z" fill="currentColor"/></svg>ピアノロール</label>
+          <label class="togglebtn" title="演奏中の音符を鍵盤の上に落ちる棒で表示します"><input type="checkbox" id="kbdFallOn" checked><svg data-icon="fallingNotes"></svg>ピアノロール</label>
           <label class="inline" title="ピアノロールを 1 秒に何回描き直すか。大きいほど滑らかで、負荷が増えます">fps <input type="range" id="rollFps" min="15" max="60" step="1" value="15"><span id="rollFpsV" class="mono">15</span></label>
           <label class="inline" title="ピアノロールの縦の長さ。長くすると、先の音まで見えます">ロールの高さ <input type="range" id="rollHeight" min="80" max="600" step="10" value="150"></label>
           <label class="inline">ベロシティ <input type="range" id="velocity" min="1" max="127" value="100"></label>
@@ -330,11 +330,11 @@
     <div class="dlg-box" role="dialog" aria-label="曲の選択">
       <div class="dlg-head">
         <input type="text" id="songFilter" placeholder="曲名・読みで絞り込み">
-        <label class="togglebtn" title="曲名の下に読み (ひらがな) を表示します。表示しなくても、読みで絞り込めます"><input type="checkbox" id="songYomi" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M7.5 4v3M4.5 18c5-1 7-4 7.5-7M5.5 11c1 3 3 5 6 7M16 6h5M16 11h5M16 16h5"/></svg>読み</label>
+        <label class="togglebtn" title="曲名の下に読み (ひらがな) を表示します。表示しなくても、読みで絞り込めます"><input type="checkbox" id="songYomi" checked><svg data-icon="reading"></svg>読み</label>
       </div>
       <div class="patch-top">
         <div id="songCats" class="tabs cats"></div>
-        <button id="songDlgClose" class="xbtn" title="閉じる" aria-label="閉じる"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>
+        <button id="songDlgClose" class="xbtn" title="閉じる" aria-label="閉じる"><svg data-icon="close" width="16" height="16"></svg></button>
       </div>
       <div id="songTabs" class="tabs subtabs"></div>
       <div id="songList" class="songlist"></div>
@@ -346,14 +346,14 @@
     <div class="dlg-box patchbox" role="dialog" aria-label="楽器の選択">
       <div class="patch-top">
         <div id="patchFams" class="tabs"></div>
-        <button id="patchDlgClose" class="xbtn" title="閉じる" aria-label="閉じる"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>
+        <button id="patchDlgClose" class="xbtn" title="閉じる" aria-label="閉じる"><svg data-icon="close" width="16" height="16"></svg></button>
       </div>
       <div id="patchList" class="songlist patchlist"></div>
     </div>
   </div>
 
   <!-- ダイアログ ③ 曲の出典。credits:start と credits:end のコメントの間は tools/make_credits.py が自動で作り直す -->
-  <!-- (手で直さない。直すときは make_credits.py の SOURCES を直す) -->
+  <!-- (手で直さない。直すときは tools/data/sources.json を直して実行する) -->
   <div id="creditsDlg" class="dlg" hidden>
     <div class="dlg-box credits" role="dialog" aria-label="曲の出典">
       <div class="dlg-head">

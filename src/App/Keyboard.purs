@@ -16,6 +16,7 @@ import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Nullable (toMaybe)
 import Data.Number as N
+import Data.String as S
 import Data.String.CodeUnits as SCU
 import Data.Tuple (Tuple(..))
 import Icons as Icons
@@ -146,6 +147,7 @@ buildKeyboard :: Env -> Effect Unit
 buildKeyboard env = do
   kb <- D.qs "#keyboard"
   let pct x = numStr x <> "%"
+  -- 鍵を並べる。位置と幅は鍵盤全体に対する割合 (%) で決め、オクターブの C にだけ音名を書く
   forE kbdLow (kbdHigh + 1) \n -> do
     k <- D.createElement "div"
     D.setData k "note" (show n)
@@ -157,8 +159,10 @@ buildKeyboard env = do
     D.appendChild kb k
     Ref.modify_ (_ `A.snoc` Tuple n k) env.keyEls
   -- マウス・タッチ: ドラッグでグリッサンド
+  -- 指 (ポインタの番号) ごとの、いま鳴らしている鍵。鍵の外にあるときは Nothing
   pointers <- Ref.new (Map.empty :: Map.Map Int (Maybe Int))
   let
+    -- 画面の位置にある鍵のノート番号。ポインタをつかんでいる間は、イベントの対象が常に鍵盤になるので、位置から探す
     noteAt x y = do
       el <- toMaybe <$> D.elementFromPoint x y
       case el of
@@ -203,6 +207,7 @@ buildDrumPads env = do
     D.setTitle b (Txt.keyboard.drumPadTip { key: k })
     let id = drumFirst + i
     D.on b "pointerdown" \e -> when (D.evButton e == 0) do
+      -- つかんでおくと、指がパッドの外へずれても、離したことが届く
       D.setPointerCapture b (D.evPointerId e)
       D.setClass b "lit" true
       p <- fromMaybe (preset id) <$> getPatch env id
@@ -213,25 +218,24 @@ buildDrumPads env = do
         voiceOff env (KPad i)
     D.on b "pointerup" up
     D.on b "pointercancel" up
+    -- 右クリック (長押し) で、その音色を音色エディタで開く
     D.on b "contextmenu" \e -> do
       D.preventDefault e
       selectPatch env id
       D.scrollIntoView =<< D.qs ".editor"
     D.appendChild box b
 
--- | PC キーの下段 (Z〜/) → 最低音 (オクターブの C) からの半音数
+-- | PC キーの下段 (Z〜/ と、黒鍵になる 1 つ上の列) → 下段の最低音 (いまのオクターブの C) からの半音数。低い音から順に並べる
 lowerRow :: Array (Tuple String Int)
-lowerRow =
-  [ Tuple "KeyZ" 0, Tuple "KeyS" 1, Tuple "KeyX" 2, Tuple "KeyD" 3, Tuple "KeyC" 4, Tuple "KeyV" 5, Tuple "KeyG" 6, Tuple "KeyB" 7
-  , Tuple "KeyH" 8, Tuple "KeyN" 9, Tuple "KeyJ" 10, Tuple "KeyM" 11
-  , Tuple "Comma" 12, Tuple "KeyL" 13, Tuple "Period" 14, Tuple "Semicolon" 15, Tuple "Slash" 16 ]
+lowerRow = semitonesFrom 0 "KeyZ KeyS KeyX KeyD KeyC KeyV KeyG KeyB KeyH KeyN KeyJ KeyM Comma KeyL Period Semicolon Slash"
 
--- | 上段のキー (Q〜P と数字キー) → 下段の最低音からの半音数 (12 から。1 オクターブ上の鍵盤)
+-- | 上段のキー (Q〜P と数字キー) → 下段の最低音からの半音数 (1 オクターブ上の鍵盤)
 upperRow :: Array (Tuple String Int)
-upperRow =
-  [ Tuple "KeyQ" 12, Tuple "Digit2" 13, Tuple "KeyW" 14, Tuple "Digit3" 15, Tuple "KeyE" 16, Tuple "KeyR" 17, Tuple "Digit5" 18
-  , Tuple "KeyT" 19, Tuple "Digit6" 20, Tuple "KeyY" 21, Tuple "Digit7" 22, Tuple "KeyU" 23, Tuple "KeyI" 24, Tuple "Digit9" 25
-  , Tuple "KeyO" 26, Tuple "Digit0" 27, Tuple "KeyP" 28 ]
+upperRow = semitonesFrom 12 "KeyQ Digit2 KeyW Digit3 KeyE KeyR Digit5 KeyT Digit6 KeyY Digit7 KeyU KeyI Digit9 KeyO Digit0 KeyP"
+
+-- | 空白で区切ったキー (KeyboardEvent.code) に、半音数を first から順に付ける
+semitonesFrom :: Int -> String -> Array (Tuple String Int)
+semitonesFrom first codes = A.mapWithIndex (\i code -> Tuple code (first + i)) (S.split (S.Pattern " ") codes)
 
 -- | PC キーボードの割り当て (物理キー位置で判定するので配列に依存しない)
 keymap :: Map.Map String Int
@@ -243,6 +247,7 @@ setupPcKeys :: Env -> Effect Unit
 setupPcKeys env = do
   D.onWindow "keydown" \e -> unless (D.isTyping e || D.evCtrl e || D.evAlt e) do
     let code = D.evCode e
+    -- 左右の矢印はオクターブの切り替え。つまみ (range) を動かしているときは、そちらを優先する
     if code == "ArrowLeft" || code == "ArrowRight" then
       unless (D.targetIsRange e) do
         o <- Ref.read env.kbdOctave
@@ -251,9 +256,11 @@ setupPcKeys env = do
     else for_ (Map.lookup code keymap) \semi -> do
       D.preventDefault e
       ph <- Ref.read env.pcHeld
+      -- 押したままの自動の繰り返しでは鳴らし直さない
       unless (D.evRepeat e || Map.member code ph) do
         o <- Ref.read env.kbdOctave
         let note = Mml.noteOfC o + semi
+        -- 離したときに同じ音を止められるように、鳴らした音を覚える (押している間にオクターブが変わることがある)
         Ref.modify_ (Map.insert code note) env.pcHeld
         kbdNoteOn env note
   D.onWindow "keyup" \e -> do
@@ -261,7 +268,9 @@ setupPcKeys env = do
     for_ (Map.lookup (D.evCode e) ph) \note -> do
       let ph2 = Map.delete (D.evCode e) ph
       Ref.write ph2 env.pcHeld
+      -- 別のキーがまだ同じ音を押していれば、鳴らしたままにする
       unless (A.elem note (A.fromFoldable (Map.values ph2))) $ kbdNoteOff env note
+  -- 別の窓に移るとキーを離したことが届かないので、全部離したことにする
   D.onWindow "blur" \_ -> do
     ph <- Ref.read env.pcHeld
     for_ (Map.values ph) (kbdNoteOff env)
@@ -282,6 +291,7 @@ setOctave env o = do
 updateKeyboardUI :: Env -> Effect Unit
 updateKeyboardUI env = do
   tv <- Ref.read env.tracks
+  -- いま光らせる鍵とその色: 再生中の音 (パートの色) に、手で押している鍵を重ねる
   nowRef <- Ref.new (Map.empty :: Map.Map Int String)
   foreachE tv \t -> do
     st <- Ref.read t.st
@@ -291,6 +301,7 @@ updateKeyboardUI env = do
     KNote n -> Ref.modify_ (Map.insert n kbdColor) nowRef
     _ -> pure unit
   now <- Ref.read nowRef
+  -- 前の回と比べて、変わった鍵だけ画面を書き換える (毎フレーム呼ばれるため)
   last <- Ref.read env.lastKeyState
   els <- Ref.read env.keyEls
   foreachE els \(Tuple n el) -> do
@@ -329,6 +340,7 @@ updateKeyHints oct = do
   upOn <- hintOn "upper"
   loOn <- hintOn "lower"
   btns <- D.qsa "#kbdHintBtns button"
+  -- 切り替えボタンの見た目を合わせてから、キー名を鍵盤の上に並べ直す
   for_ btns \b -> do
     m <- D.getData b "row"
     D.setClass b "on" (if m == "upper" then upOn else loOn)

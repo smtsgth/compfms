@@ -48,7 +48,7 @@ import Data.Number as N
 import Data.String.CodeUnits as SCU
 import Data.Tuple (Tuple(..))
 import Mml as Mml
-import Presets (centerPan, maxNote)
+import Presets (centerPan, drumOf, instruments, maxNote)
 import Score.Model as SM
 import Util (clampI, fromCharCodes, sortWithImpl, toN, truncI, utf8Bytes)
 import UiText as Txt
@@ -216,40 +216,19 @@ maxDrumTicks = Mml.tpq / 4
 silentDb :: Number
 silentDb = -96.0
 
--- | ドラム (MML のリズムトラックの文字) → GM のドラム番号
+-- | ドラム (MML のリズムトラックの文字) → GM のドラム番号。知らない文字はスネアにする
 drumToGM :: Char -> Int
-drumToGM c = case c of
-  'B' -> 36
-  'S' -> 38
-  'H' -> 42
-  'O' -> 46
-  'C' -> 49
-  'Y' -> 51
-  'T' -> 50
-  'M' -> 47
-  'L' -> 45
-  'P' -> 39
-  'W' -> 37
-  'K' -> 56
-  'F' -> 41
-  'G' -> 62
-  'U' -> 64
-  'N' -> 54
-  'X' -> 70
-  'Q' -> 75
-  _ -> 38
-
--- | GM のドラム番号 → ドラムの文字 (対応がなければ Nothing)
-gmToDrum :: Int -> Maybe Char
-gmToDrum n = Map.lookup n table
+drumToGM c = maybe snareGM _.gm (drumOf (SCU.singleton c))
   where
-  table = Map.fromFoldable
-    [ Tuple 35 'B', Tuple 36 'B', Tuple 37 'W', Tuple 38 'S', Tuple 39 'P', Tuple 40 'S', Tuple 41 'F', Tuple 42 'H', Tuple 43 'F', Tuple 44 'H', Tuple 45 'L', Tuple 46 'O', Tuple 47 'M', Tuple 48 'T'
-    , Tuple 49 'C', Tuple 50 'T', Tuple 51 'Y', Tuple 52 'C', Tuple 53 'Y', Tuple 54 'N', Tuple 55 'C', Tuple 56 'K', Tuple 57 'C', Tuple 58 'Q', Tuple 59 'Y', Tuple 60 'G', Tuple 61 'U'
-    , Tuple 62 'G', Tuple 63 'G', Tuple 64 'U', Tuple 65 'T', Tuple 66 'L', Tuple 67 'K', Tuple 68 'K', Tuple 69 'X', Tuple 70 'X', Tuple 71 'Q', Tuple 72 'Q', Tuple 73 'X', Tuple 74 'X'
-    , Tuple 75 'Q', Tuple 76 'Q', Tuple 77 'Q', Tuple 78 'G', Tuple 79 'U', Tuple 80 'K', Tuple 81 'K', Tuple 82 'X', Tuple 27 'S', Tuple 28 'S', Tuple 29 'P', Tuple 30 'P', Tuple 31 'W'
-    , Tuple 32 'W', Tuple 33 'W', Tuple 34 'K'
-    ]
+  snareGM = 38
+
+-- | GM のドラム番号 → ドラムの文字 (対応がなければ Nothing)。対応は src/Instruments.json の "from"
+gmToDrum :: Int -> Maybe Char
+gmToDrum n = Map.lookup n drumLetters
+
+-- | gmToDrum で引く表。音符の数だけ引くので、起動時に 1 回だけ作っておく
+drumLetters :: Map.Map Int Char
+drumLetters = Map.fromFoldable (instruments.drums >>= \d -> d.from >>= \n -> maybe [] (\c -> [ Tuple n c ]) (SCU.charAt 0 d.key))
 
 -- | kind: "meta" / "on" / "off" / "cc" / "program"
 type MidiEvent =
@@ -409,16 +388,19 @@ readTrack bs end = do
   runningR <- Ref.new 0
   stopR <- Ref.new false
   while ((\p s e -> p < end && not s && e == Nothing) <$> Ref.read bs.pos <*> Ref.read stopR <*> Ref.read bs.err) do
+    -- イベントは「前のイベントからの時間」と中身の組。時間を足していって、曲の頭からの時刻にする
     dt <- vlq bs
     tick <- Ref.modify (_ + dt) tickR
     p <- Ref.read bs.pos
     let st0 = byteAt bs.d p
+    -- 最上位のビットが立っていれば、イベントの種類を表すバイト。立っていなければ、直前と同じ種類の省略形 (ランニングステータス)
     st <-
       if st0 .&. 0x80 /= 0 then do
         _ <- Ref.write (p + 1) bs.pos
         when (st0 < statusSysex) $ void $ Ref.write st0 runningR
         pure st0
       else Ref.read runningR
+    -- メタイベント (テンポ・拍子・トラック名など): 種類、長さ、中身
     if st == statusMeta then do
       typ <- u8 bs
       l2 <- vlq bs
@@ -432,6 +414,7 @@ readTrack bs end = do
       void $ Ref.modify (_ + l2) bs.pos
     else do
       let
+        -- 上の 4 ビットが種類、下の 4 ビットがチャンネル
         hi = st .&. 0xf0
         ch = st .&. 0x0f
       if hi == 0 then failWith bs Txt.midi.broken
@@ -439,11 +422,13 @@ readTrack bs end = do
         a <- u8 bs
         b <- if hi == statusProgram || hi == statusChannelPressure then pure 0 else u8 bs
         let ev kind = { tick, kind, ch, a, b, meta: 0, dat: [] }
+        -- 強さ 0 のノートオンは、ノートオフと同じ意味
         if hi == statusNoteOn && b > 0 then void $ STA.push (ev "on") evs
         else if hi == statusNoteOff || hi == statusNoteOn then void $ STA.push (ev "off") evs
         else if hi == statusControl then void $ STA.push (ev "cc") evs
         else if hi == statusProgram then void $ STA.push (ev "program") evs
         else pure unit
+  -- 途中で終わっても、次のトラックを正しい位置から読めるようにする
   _ <- Ref.write end bs.pos
   STA.freeze evs
 
@@ -618,6 +603,7 @@ buildScore opts ev =
 splitVoices :: Array RawNote -> { rhythm :: Maybe (Array Hit), droppedDrums :: Int, lanes :: Array (Array QNote) }
 splitVoices notes = foldl add { rhythm: Nothing, droppedDrums: 0, lanes: [] } order
   where
+  -- トラックとチャンネルの組ごとに分け、早く鳴り始めるものから順に並べる
   groupKeys = A.nub (map (\n -> Tuple n.track n.ch) notes)
   groups = map (\gk -> A.filter (\n -> Tuple n.track n.ch == gk) notes) groupKeys
   order = sortWithImpl (\x y -> start0 x - start0 y) groups
@@ -627,10 +613,12 @@ splitVoices notes = foldl add { rhythm: Nothing, droppedDrums: 0, lanes: [] } or
       list = sortWithImpl (\x y -> if x.start /= y.start then x.start - y.start else toN (x.note - y.note)) list0
       ch = fromMaybe 0 (_.ch <$> A.head list)
     in
+      -- 打楽器のチャンネルは、全部のトラックの分を 1 つのリズムにまとめる。対応する文字のない打楽器は数だけ覚えて、後で知らせる
       if ch == drumChannel then
         let hits = A.mapMaybe drumHit list
         in acc { rhythm = Just (fromMaybe [] acc.rhythm <> hits), droppedDrums = acc.droppedDrums + A.length list - A.length hits }
       else acc { lanes = acc.lanes <> melodicLanes list }
+  -- 打楽器の音 1 つ。時刻を音符の格子にそろえ、長さは 1 拍までにする
   drumHit n = gmToDrum n.note <#> \k ->
     let
       s = snap n.start
@@ -668,6 +656,7 @@ absI x = if x < 0 then -x else x
 mkPart :: String -> Array QNote -> SM.Part
 mkPart name ns =
   let
+    -- パートの設定は、音符の中でいちばん多い値にする。違う音にだけ個別の値を付けるので、MML が短くなる
     vol = mostCommon (map _.vol ns) Mml.defaultVol
     patch = mostCommon (map _.patch ns) 0
     pan = mostCommon (map _.pan ns) centerPan

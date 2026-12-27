@@ -70,7 +70,7 @@ import Control.Monad.ST.Ref (STRef)
 import Control.Monad.ST.Ref as Ref
 import Data.Array.NonEmpty as NEA
 import Data.Tuple.Nested ((/\))
-import Presets (centerPan, maxNote, maxPan)
+import Presets (centerPan, drumKeys, maxNote, maxPan)
 import Synth.Types as Types
 import Util (clampI, clampN, codeAt, fromCharCodes, parseNum, sortWithImpl, truncI, toN)
 import UiText as Txt
@@ -162,11 +162,10 @@ noteValues = [ 1, 2, 4, 8, 16, 32, 64 ]
 maxErrorsPerTrack :: Int
 maxErrorsPerTrack = 5
 
--- | リズムトラックの文字の並び。文字の位置がドラム番号 (0〜17) になる
--- | B バスドラム S スネア H クローズHH O オープンHH C クラッシュ Y ライド T ハイタム M ミッドタム L ロータム
--- | P クラップ W リム K カウベル F フロアタム G ハイコンガ U ローコンガ N タンバリン X シェイカー Q クラベス
+-- | リズムトラックの文字の並び ("BSHOCYTMLPWKFGUNXQ")。文字の位置がドラム番号 (0〜17) になる。
+-- | どの文字がどの打楽器かは src/Instruments.json の "drums"、画面に出す名前は src/UiText.json の names.drums にある
 drums :: String
-drums = "BSHOCYTMLPWKFGUNXQ"
+drums = drumKeys
 
 -- | ドラム番号 → リズムトラックの文字 (B, S, H …)
 drumChar :: Int -> String
@@ -427,8 +426,10 @@ splitTracks text = run do
   lastRef <- Ref.new Nothing
   let
     lines = Re.split (Re.unsafeRegex "\\r?\\n" Re.noFlags) text
+    -- ; から後ろはコメント。# か // で始まる行は、曲の情報などの行なので読み飛ばす
     reComment = Re.unsafeRegex ";.*$" Re.noFlags
     reSkip = Re.unsafeRegex "^\\s*(#|\\/\\/)" Re.noFlags
+    -- 行の先頭の「A 」「B1 」のような名前。名前のない行は、前の行の続きとみなす
     reHead = Re.unsafeRegex "^\\s*([A-Z]\\d*)(?:\\s+|$)(.*)$" Re.noFlags
   for_ (A.mapWithIndex (\i l -> { i, l }) lines) \{ i: li, l: raw } -> do
     let line = Re.replace reComment "" raw
@@ -440,6 +441,7 @@ splitTracks text = run do
           Just m | Just (Just n) <- NEA.index m 1 -> { name: n, body: fromMaybe "" (join (NEA.index m 2)) }
           _ -> { name: fromMaybe "A" lastName, body: line }
       ns <- STA.freeze names
+      -- 同じ名前の行は 1 本につなげる。間に空白を入れて、行をまたいで命令がくっつかないようにする
       case A.elemIndex nb.name ns of
         Just k -> do
           ss <- STA.freeze srcs
@@ -736,16 +738,19 @@ readLength :: forall r. Reader r -> Number -> ST r Number
 readLength rd def = do
   c <- peek rd
   t0 <-
+    -- %n はティックの数で直接書いた長さ
     if c == cPct then do
       advance rd 1
       n <- readUInt rd
       pure (fromMaybe def n)
     else do
+      -- n 分音符。数がなければ既定の長さ (l の指定か、和音の最初の長さ)
       n <- readUInt rd
       case n of
         Nothing -> pure def
         Just x | x <= 0.0 -> report rd Txt.mml.zeroLength *> pure def
         Just x -> pure (whole / x)
+  -- 付点: 1 つごとに、前に足した長さの半分を足す
   tR <- Ref.new t0
   dR <- Ref.new t0
   while ((_ == cDot) <$> peek rd) do
@@ -779,6 +784,7 @@ readPitch rd letter = do
 -- |   - 閉じ ' がないときと、音が 1 つもないときは Nothing
 readChord :: forall r. Reader r -> ST r (Maybe (Array Int))
 readChord rd = do
+  -- 和音の中の o < > は外に影響しないように、終わったらオクターブを戻す
   saveOct <- Ref.read rd.oct
   out <- Ref.new []
   let
@@ -788,6 +794,7 @@ readChord rd = do
         let ch = lower (codeAt i rd.src)
         advance rd 1
         if isWs ch then loop
+        -- 音名: 同じ高さが 2 回書かれていれば 1 つにする。音ごとの長さの指定は読み飛ばす (長さは閉じる引用符の後に書く)
         else if noteOff ch >= 0 then do
           m <- readPitch rd ch
           void $ Ref.modify (\xs -> if A.elem m xs then xs else A.snoc xs m) out
@@ -804,6 +811,7 @@ readChord rd = do
           loop
       else pure unit
   loop
+  -- ループを抜けたのは、閉じる引用符か、トラックの終わり
   c <- peek rd
   if c /= cQuote then do
     report rd Txt.mml.unclosedChord
@@ -815,6 +823,7 @@ readChord rd = do
     xs <- Ref.read out
     if A.null xs then pure Nothing
     else do
+      -- 低い音から並べる (この順番が、使うボイスの順番になる)
       let sorted = A.sort xs
       if A.length sorted > maxChord then do
         report rd (Txt.mml.chordTooBig { max: show maxChord })
@@ -899,6 +908,7 @@ readChordNotes :: forall r. Reader r -> Number -> ST r Unit
 readChordNotes rd len = do
   mp <- readChord rd
   for_ mp \pitches -> do
+    -- 最初の長さに、タイ (& か ^) でつないだ長さを足していく
     d0 <- readLength rd len
     durR <- Ref.new d0
     goR <- Ref.new true
@@ -907,9 +917,11 @@ readChordNotes rd len = do
       if not ok then void $ Ref.write false goR
       else do
         nc <- peek rd
+        -- "ceg"4&8 のように、長さだけを続けた書き方
         if isLenStart nc then do
           d <- readLength rd len
           void $ Ref.modify (_ + d) durR
+        -- "ceg"4&"ceg"8 のように、同じ和音を書き直した書き方
         else if nc == cQuote then do
           back <- Ref.read rd.pos -- 違う和音だったらここへ戻す
           advance rd 1
@@ -921,6 +933,7 @@ readChordNotes rd len = do
             _ <- Ref.write back rd.pos
             void $ Ref.write false goR
         else void $ Ref.write false goR
+    -- いまの設定 (音量・音色・定位など) で、和音の音を同じ時刻に並べる。lane は和音の中の何番目か
     dur <- Ref.read durR
     vol <- Ref.read rd.vol
     tick <- Ref.read rd.tick
@@ -928,6 +941,7 @@ readChordNotes rd len = do
     patch <- Ref.read rd.patch
     pan <- Ref.read rd.pan
     modDepth <- Ref.read rd.modDepth
+    -- 音量 0 の和音は、音は出さずに時刻だけ進める
     when (vol > 0) $ for_ (A.mapWithIndex (\lane m -> { lane, m }) pitches) \{ lane, m: midi } ->
       if midi < 0 || midi > maxNote then report rd (Txt.mml.outOfRange { note: show midi })
       else pushNote rd { tick, gate: gateOf dur q, len: dur, note: midi, drum: -1, gain: volToGain vol, vol, patch, pan, modDepth, legato: false, lane }
@@ -1033,14 +1047,17 @@ makeTempoMap :: Array Tempo -> Array TempoSeg
 makeTempoMap tempos =
   let
     sorted = sortWithImpl (\a b -> a.tick - b.tick) tempos
+    -- 曲の先頭にテンポがなければ、既定のテンポから始める
     list = case A.head sorted of
       Just t | t.tick <= 0.0 -> sorted
       _ -> A.cons { tick: 0.0, bpm: defaultBpm } sorted
     step segs t =
       let
+        -- 同じ時刻に 2 つ書かれていたら、後のものを使う
         segs' = case A.last segs of
           Just p | p.tick == t.tick -> fromMaybe [] (A.init segs)
           _ -> segs
+        -- 区間の始まりの時刻 (秒) = 前の区間の始まり + 前の区間の長さ
         sec = case A.last segs' of
           Just p -> p.sec + (t.tick - p.tick) * p.spt
           Nothing -> 0.0
@@ -1077,9 +1094,11 @@ compile :: String -> Song
 compile text = run do
   errors <- STA.new
   tempos <- STA.new
+  -- トラックの行に分け、トラックごとに読む。エラーは errors、テンポの指定は全トラックの分を tempos に集める
   let sp = splitTracks text
   for_ sp.errors \e -> STA.push e errors
   tracks <- STA.new
+  -- 次に割り当てるボイスの番号
   voiceR <- Ref.new 0
   for_ (A.zip sp.names sp.srcs) \(name /\ src) -> do
     r <- compileTrack name src tempos errors
@@ -1087,6 +1106,7 @@ compile text = run do
       Left e -> void $ STA.push e errors
       Right t -> do
         let rhythm = name == rhythmName
+        -- リズムトラックは、打楽器ごとに決まったボイス (drumVoiceBase から後ろ) を使うので、割り当てない
         if rhythm then void $ STA.push { name, rhythm, notes: t.notes, endTick: t.endTick, lanes: t.lanes, voice: -1 } tracks
         else do
           -- トラックの同時発音数ぶんのボイスを割り当てる。足りなければ和音の上の音から削る
@@ -1102,6 +1122,7 @@ compile text = run do
             else pure { name, rhythm, notes: t.notes, endTick: t.endTick, lanes: t.lanes, voice }
           _ <- Ref.write (voice + tr.lanes) voiceR
           void $ STA.push tr tracks
+  -- 全トラックを読み終えてから、テンポの区間を作り、ティックを秒に直す (テンポは、どのトラックに書いても全体に効く)
   ts <- STA.freeze tracks
   tps <- STA.freeze tempos
   errs <- STA.freeze errors
@@ -1109,6 +1130,7 @@ compile text = run do
     segs = makeTempoMap tps
     toSec = toSecWith segs
     endTick = foldl (\m t -> max m t.endTick) 0.0 ts
+    -- 音符 1 つを、鳴らすイベントと離すイベントの 2 つにする
     evs = do
       t <- ts
       n <- t.notes
@@ -1124,6 +1146,7 @@ compile text = run do
           [ { time: toSec n.tick, on: true, v, note: n.note, drum: -1, gain: n.gain, pan: n.pan, patch: n.patch, modDepth: n.modDepth, track: t.name }
           , { time: toSec (n.tick + n.gate), on: false, v, note: n.note, drum: -1, gain: 0.0, pan: n.pan, patch: n.patch, modDepth: n.modDepth, track: t.name }
           ]
+    -- 時刻順に並べる。同じ時刻では「離す」を先にする (同じボイスの次の音を、すぐ離してしまわないように)
     events = sortWithImpl (\a b -> if a.time /= b.time then a.time - b.time else (if a.on then 1.0 else 0.0) - (if b.on then 1.0 else 0.0)) evs
   pure
     { tracks: ts

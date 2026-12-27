@@ -159,6 +159,7 @@ onPointerDown env ev
           D.preventDefault ev
           D.setPointerCapture env.canvas (D.evPointerId ev)
           case hit of
+            -- 音符の上を押した: Shift なら選択に足す・外す。そうでなければ選んで試しに鳴らし、ドラッグを始める
             Just h ->
               if D.evShift ev then do
                 Ref.write st { sel = Set.toggle h.id st.sel } env.st
@@ -168,6 +169,7 @@ onPointerDown env ev
                 preview env p h
                 startDrag env l false Nothing
             Nothing ->
+              -- 何もない所を押した: 入力モードなら音符を置き、そのままドラッグで動かせるようにする。選択モードなら範囲選択を始める
               if st.mode == "input" then do
                 let tick = snapTick st l.rawTick
                 insertNote env tick (valueAt v (curKeyOf st.score) p st.cur l.y (D.evShift ev)) { join: joinWanted st p (D.evAlt ev), noUndo: false, keepCursor: false }
@@ -537,6 +539,7 @@ plainKey env st code shift alt = case code of
   "NumpadDivide" -> triplet
   "Delete" -> done (void (deleteSelection env))
   "Backspace" -> done (backspace env st)
+  -- 上下は半音 (Shift でオクターブ)、左右は入力位置の移動
   "ArrowUp" -> done (transposeSel env (if shift then 12 else 1))
   "ArrowDown" -> done (transposeSel env (if shift then -12 else -1))
   "ArrowLeft" -> done (moveCursor env (-1.0))
@@ -544,11 +547,13 @@ plainKey env st code shift alt = case code of
   "Home" -> done (jumpTo env st 0.0)
   "End" -> done (jumpTo env st (songEnd st.score))
   "KeyR" -> done (restInput env)
+  -- 数字キーは音の長さ、残りの英字は音名かドラム
   _ -> case Map.lookup code lenKeys of
     Just len -> done (setBaseLen env len)
     Nothing -> letterKey env st code shift alt
   where
   p = curPart st
+  -- 付点と 3 連符の切り替え
   dot = done do
     Ref.write st { dotted = not st.dotted } env.st
     afterLenChange env

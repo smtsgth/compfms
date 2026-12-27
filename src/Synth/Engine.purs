@@ -410,6 +410,7 @@ type Engine =
 -- | ② は、全ボイスの初期化の書き込みより前に行う (WebAssembly を使える状態にしてから、状態を書く流れにそろえてある)
 create :: Number -> Maybe Wasm -> Options -> Effect Engine
 create sr wasm opts = do
+  -- 音源の状態。WebAssembly があれば、そのメモリを直接読み書きする (写しを作らずに済む)
   st <- case wasm of
     Just w -> pure (wasmState w)
     Nothing -> newF64 (numVoices * voiceStride)
@@ -419,6 +420,7 @@ create sr wasm opts = do
   seed <- Ref.new noiseSeed
   let eng = { sr, st, patches, queue, qpos, seed, wasm }
   for_ wasm \w -> runEffectFn6 wasmSetup w expTab routing tables sr noiseSeed
+  -- まだ鳴らしていないボイスの初めの値: 中央のド、定位は中央 (左右とも √0.5)、エンベロープは無音
   loop 0 numVoices \v -> do
     wr st (v * voiceStride + vNote) (toNumber middleC)
     wr st (v * voiceStride + vPanL) (sqrt05)
@@ -536,12 +538,14 @@ validVoice v = v >= 0 && v < numVoices
 -- |   Panic     … 予約もボイスも全部、即座に止める
 handleMsg :: Engine -> Msg -> Effect Unit
 handleMsg eng = case _ of
+  -- 音色 1 つの差し替え。いまその音色で鳴っている音にも、すぐに反映する
   SetPatch id p -> do
     Ref.modify_ (M.insert id p) eng.patches
     loop 0 numVoices \v -> do
       a <- isActive eng v
       pid <- rd eng.st (v * voiceStride + vPatch)
       when (a && pid == toNumber id) $ applyPatch eng v p
+  -- 音色バンク全体の差し替え
   SetPatches ps -> do
     Ref.write (bankMap ps) eng.patches
     loop 0 numVoices \v -> do
@@ -550,10 +554,12 @@ handleMsg eng = case _ of
         pid <- rd eng.st (v * voiceStride + vPatch)
         applyPatch eng v =<< patchOf eng (toIdx pid)
   Events evs -> enqueue eng evs
+  -- 指定したボイスの予約を取り消し、鳴っている音を離す
   Stop vs -> do
     let set = S.fromFoldable vs
     pending eng >>= \q -> setQueue eng (A.filter (\e -> not (S.member e.v set)) q)
     for_ (A.filter validVoice vs) (noteOff eng)
+  -- 全消音: 予約を捨て、余韻も残さずに止める
   Panic -> do
     setQueue eng []
     loop 0 numVoices \v -> do

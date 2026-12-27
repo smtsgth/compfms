@@ -12,10 +12,12 @@ os.makedirs(out, exist_ok=True)
 root = os.path.join(os.path.dirname(c21.__file__))
 
 
+# コーパスの中のファイルの場所
 def f(*parts):
     return os.path.join(root, *parts)
 
 
+# 変換する曲。mode は楽器の決め方: organ・piano 全パートをその楽器に、strings 4 パートなら弦楽四重奏に、keep 楽譜の指定のまま
 jobs = []  # (id, group, name, path, mode)
 
 # バッハ: 4 声のコラール (BWV 250〜438) と平均律の前奏曲
@@ -62,11 +64,13 @@ for id_, group, name, rel, mode in [
 progs = {'organ': instrument.Organ, 'piano': instrument.Piano}
 strings = [instrument.Violin, instrument.Violin, instrument.Viola, instrument.Violoncello]
 
-manifest = []
+# 1 曲ずつ変換する。読めない曲があっても止めずに、NG と出して次へ進む
+manifest = []  # midi_to_mml.mjs に渡す一覧 (書き出せた曲だけ)
 for id_, group, name, path, mode in jobs:
     try:
         s = converter.parse(path)
         parts = list(s.parts) if hasattr(s, 'parts') and len(s.parts) else [s]
+        # 楽譜の先頭に楽器を入れると、MIDI の音色番号として書き出される
         if mode == 'organ':
             for p in parts:
                 p.insert(0, instrument.Organ())

@@ -47,7 +47,7 @@ import Data.Tuple (Tuple(..), snd)
 import Effect (Effect)
 import Midi (drumToGM, gmToDrum, limitLanes, maxMidiChord, mostCommon, partNames, shiftTempos, velOf, volOf)
 import Mml as Mml
-import Presets (centerPan, maxNote)
+import Presets (NamePattern, centerPan, instruments, maxNote)
 import Score.Editor.Base (clefOf, drumHeadOf, drumPosOf)
 import Score.Model as SM
 import UiText as Txt
@@ -141,55 +141,19 @@ qStaccatissimo = 2.0
 
 -- | 強弱記号 → ベロシティ。sf などその音だけの強調は、音量の指定としては扱わない
 dynamicVelocity :: String -> Maybe Number
-dynamicVelocity mark = snd <$> A.find (\(Tuple k _) -> k == mark)
-  [ Tuple "pppp" 10.0, Tuple "ppp" 16.0, Tuple "pp" 33.0, Tuple "p" 49.0, Tuple "mp" 64.0, Tuple "mf" 80.0
-  , Tuple "f" 96.0, Tuple "ff" 112.0, Tuple "fff" 124.0, Tuple "ffff" 127.0, Tuple "fp" 49.0
-  ]
+dynamicVelocity mark = _.velocity <$> A.find (\d -> d.mark == mark) instruments.dynamics
 
--- | 音色番号の書かれていないファイルのための、楽器の名前 → GM の音色番号。上から順に調べて、最初に合ったものを使う
-programByName :: Array (Tuple String Int)
-programByName =
-  [ Tuple "harpsi|cembalo|clavecin|チェンバロ" 6, Tuple "celesta|チェレスタ" 8, Tuple "glocken|グロッケン" 9, Tuple "vibraphon|ビブラフォン" 11
-  , Tuple "marimba|マリンバ" 12, Tuple "xylo|シロフォン|木琴" 13, Tuple "accordion|アコーディオン" 21, Tuple "harmonica|ハーモニカ" 22
-  , Tuple "organ|orgel|orgue|オルガン" 19, Tuple "bass guitar|electric bass|ベースギター|エレキベース" 33
-  , Tuple "electric guitar|エレキギター" 27, Tuple "guit|chitarra|ギター|lute|リュート" 24, Tuple "harp|arpa|ハープ" 46
-  , Tuple "timpan|pauken|ティンパニ" 47, Tuple "violoncell|cello|チェロ" 42, Tuple "contrabass(?!oon)|double bass|kontrabass(?!oon)|string.*bass|コントラバス" 43
-  , Tuple "contrabassoon|bassoon|fagott|basson|ファゴット" 70, Tuple "viola|bratsche|ヴィオラ|ビオラ" 41
-  , Tuple "violin|violon|geige|ヴァイオリン|バイオリン|^(vln|vn)" 40, Tuple "string|streicher|ストリングス" 48
-  , Tuple "piccolo|ピッコロ" 72, Tuple "record|blockfl|リコーダー" 74, Tuple "flut|flöt|flaut|フルート" 73
-  , Tuple "english horn|cor anglais|イングリッシュ" 69, Tuple "oboe|hautbois|オーボエ" 68, Tuple "clarin|klarin|クラリネット" 71
-  , Tuple "soprano sax" 64, Tuple "tenor sax|テナー.*サックス" 66, Tuple "bari.*sax" 67, Tuple "sax|サックス" 65
-  , Tuple "trombon|posaune|トロンボーン" 57, Tuple "trumpet|tromba|trompet|cornet|トランペット" 56, Tuple "tuba|チューバ" 58
-  , Tuple "horn|corno|corni|ホルン" 60, Tuple "soprano|alto|tenor|baritone|bass$|basso$|voice|vocal|choir|chorus|canto|tiple|voix|ソプラノ|アルト|テノール|バス$|合唱|歌" 52
-  ]
+-- | 楽器の名前の表 (正規表現 → 番号) から、上から順に調べて最初に合ったものを選ぶ
+lookupName :: Array NamePattern -> String -> Maybe Int
+lookupName table name = if name == "" then Nothing else _.number <$> A.find (\p -> matches p.pattern name) table
 
--- | 打楽器の楽器名 → GM のドラム番号 (番号の書かれていないファイル用)
-drumByName :: Array (Tuple String Int)
-drumByName =
-  [ Tuple "kick|bass drum|gran cassa" 36, Tuple "side ?stick|rim" 37, Tuple "snare" 38, Tuple "clap" 39, Tuple "open hi" 46, Tuple "hi-?\\s?hat" 42
-  , Tuple "floor tom|low tom" 41, Tuple "mid tom" 47, Tuple "tom" 48, Tuple "ride" 51, Tuple "crash|cymbal|piatti" 49
-  , Tuple "tambourin" 54, Tuple "cowbell" 56, Tuple "conga" 63, Tuple "maraca|shaker" 70, Tuple "clave|wood ?block" 75, Tuple "triangle" 81
-  ]
-
--- | 名前の表 (正規表現 → 番号) から探す
-lookupName :: Array (Tuple String Int) -> String -> Maybe Int
-lookupName table name = if name == "" then Nothing else snd <$> A.find (\(Tuple pat _) -> matches pat name) table
-
--- | 楽器の指定がない打楽器: 五線の位置 (display-step と display-octave) と符頭の形 → GM のドラム番号 (よく使われるドラム譜の書き方)
+-- | 楽器の指定がない打楽器: 五線の位置 (display-step と display-octave) と符頭の形 (× 印か) → GM のドラム番号
+-- | (よく使われるドラム譜の書き方。表は src/Instruments.json の "drumsByPosition")
 drumByPosition :: Boolean -> String -> Maybe Int
-drumByPosition cross pos = case pos of
-  "F4" | not cross -> Just 36
-  "E4" | not cross -> Just 36
-  "D4" -> Just 44
-  "A4" -> Just 41
-  "C5" -> Just (if cross then 37 else 38)
-  "D5" -> Just 47
-  "E5" -> Just 48
-  "F5" -> Just (if cross then 51 else 50)
-  "G5" -> Just 42
-  "A5" -> Just 49
-  "B5" -> Just 49
-  _ -> Nothing
+drumByPosition cross pos = do
+  p <- A.find (\d -> d.at == pos) instruments.drumsByPosition
+  let n = if cross then p.cross else p.normal
+  if n < 0 then Nothing else Just n
 
 -- ================================================================== 読み込み
 
@@ -374,10 +338,10 @@ instrumentsOf (Just part) = if A.null named then [ one "" "" ] else map (\s -> o
       , program: case get "midi-program" of
           -- MusicXML の番号は 1 から、MML と MIDI の番号は 0 から始まる
           Just n -> clampI 0 maxNote (truncI n - 1)
-          Nothing -> fromMaybe 0 (byName programByName)
+          Nothing -> fromMaybe 0 (byName instruments.programsByName)
       , drumNote: case get "midi-unpitched" of
           Just n -> Just (truncI n - 1)
-          Nothing -> byName drumByName
+          Nothing -> byName instruments.drumsByName
       , volume: fromMaybe 100.0 (get "volume")
       , pan: clampI 0 maxNote (centerPan + truncI (N.round (fromMaybe 0.0 (get "pan") * toN centerPan / 90.0))) -- 左 -90°〜右 90°
       , drumChannel: get "midi-channel" == Just 10.0
@@ -438,8 +402,10 @@ readAttributes st x =
     meter = do
       t <- kid "time" x
       den <- kidInt "beat-type" t
+      -- 拍子の分子は 3+2 のように足し算で書かれることがある
       num <- foldl (\a b -> (+) <$> a <*> Int.fromString (S.trim b)) (Just 0) <<< S.split (S.Pattern "+") =<< kidText "beats" t
       if A.elem den SM.meterDens && num >= 1 && num <= SM.maxMeterNum then Just { index: st.index, meter: { num, den } } else Nothing
+    -- 音部記号は、五線ごとに最初のものだけを使う (曲の途中で変わっても、MML のパートには 1 つしか付けられない)
     clef m c =
       let staff = maybe 1 truncI (attrNum "number" c)
       in if Map.member staff m then m else Map.insert staff (fromMaybe "" (kidText "sign" c)) m
@@ -448,6 +414,7 @@ readAttributes st x =
       { divisions = maybe st.divisions (\d -> if d > 0.0 then d else st.divisions) (kidNum "divisions" x)
       , transpose = transpose
       , fifths = fromMaybe st.fifths (kid "key" x >>= kidInt "fifths")
+      -- 調号も、最初に出てきたものを使う
       , key = case st.key of
           Nothing -> clampI (-SM.maxKeyAccs) SM.maxKeyAccs <<< concert <$> (kid "key" x >>= kidInt "fifths")
           k -> k
@@ -479,6 +446,7 @@ readMark when' st x = case nameOf x of
     Just vel -> st { dynamics = A.snoc st.dynamics { at: when', vel } }
     Nothing -> st
   "metronome" -> maybe st (\bpm -> st { tempos = A.snoc st.tempos { at: when', bpm } }) (metronomeBpm x)
+  -- くさび形の記号。number は、同時に 2 つ以上あるときに始まりと終わりを対応させる番号
   "wedge" -> case attr "type" x of
     Just "crescendo" -> wedge (fromMaybe "1" (attr "number" x)) (Just true) false
     Just "diminuendo" -> wedge (fromMaybe "1" (attr "number" x)) (Just false) false
@@ -486,6 +454,7 @@ readMark when' st x = case nameOf x of
     _ -> st
   "segno" -> st { marks = st.marks { segno = true } }
   "coda" -> st { marks = st.marks { coda = true } }
+  -- 文字で書かれた指示。書き方がいろいろあるので、よく使われる書き方を正規表現で調べる
   "words"
     | matches "^\\W*(d\\.?\\s?c\\.|d\\.?\\s?c$|da\\s?capo)" t -> st { marks = st.marks { daCapo = true } }
     | matches "^\\W*(d\\.?\\s?s\\.|d\\.?\\s?s$|dal\\s?segno)" t -> st { marks = st.marks { dalSegno = true } }
@@ -528,6 +497,7 @@ velocityAttr x = case attrNum "dynamics" x of
 readSound :: Number -> Reading -> Xml -> Reading
 readSound when' st x =
   let
+    -- D.C. などは、値が "no" でなければ指示があるとみなす (繰り返しの名前が値になっていることもある)
     on k = maybe false (_ /= "no") (attr k x)
     m = st.marks
   in
@@ -563,90 +533,111 @@ readBarline st x = foldl one st (allKids x)
       "coda", _ -> s { marks = m { coda = true } }
       _, _ -> s
 
--- | 音符か休符を 1 つ読む。和音の 2 つ目からの音 (chord) は、直前の音と同じ時刻に置く
+-- | 音符か休符を 1 つ読む。装飾音は長さを持たないので、ふつうの音と分けて扱う
 readNote :: Array Instrument -> Reading -> Xml -> Reading
-readNote insts st0 x =
-  if has "grace" x then
-    if has "rest" x || has "cue" x then st0 else readGrace
-  else
-      let
-        chord = has "chord" x
-        len = duration st0 x
-        start = if chord then st0.chordAt else st0.cursor
-        -- 和音の 2 つ目からの音は、装飾音に使った長さ (stolen) を最初の音とそろえる
-        st1 = readSlurs voice (if chord then st0 else st0 { stolen = 0.0 }) x
-        slurred = any (_ == voice) (Map.values st1.slurs)
-        -- 声部が前の音の終わりより前に戻っていれば、別の五線と同じ番号を使っている
-        overlaps = not chord && maybe false (\e -> start < e - 0.5) (Map.lookup voice st1.voiceEnds)
-        st2 = st1
-          { voiceEnds = Map.insertWith max voice (start + len) st1.voiceEnds
-          , shared = if overlaps then Set.insert voice st1.shared else st1.shared
-          , chordAt = start
-          }
-        st3 = if chord then st2 else advance len st2
-        sounding = len > 0.0 && not (has "rest" x) && not (has "cue" x)
-      in
-        -- 装飾音の次が休符なら、前の音の終わりに入れる
-        if not sounding then if chord then st3 else gracesBefore (at' start voice) st3
-        else case pitchOf insts st3.transpose x of
-          Nothing -> st3 { dropped = st3.dropped { drums = st3.dropped.drums + 1 } }
-          Just p ->
-            let
-              -- 和音の連打の印は、最初の音にだけ書かれる
-              ornament = case ornamentOf st3 p start x, st3.notes of
-                Nothing, prev : _ | chord -> case prev.ornament of
-                  Just (Tremolo t) -> Just (Tremolo t)
-                  _ -> Nothing
-                o, _ -> o
-              n = (noteAt p start len slurred) { ornament = ornament }
-              st4 = if chord then st3 else placeGraces n st3
-            in
-              st4 { notes = n { at = start + st4.stolen, len = len - st4.stolen } : st4.notes }
+readNote insts st x
+  | not (has "grace" x) = readPlainNote insts st x
+  | has "rest" x || has "cue" x = st
+  | otherwise = readGrace insts st x
+
+-- | ふつうの音符か休符を 1 つ読む。和音の 2 つ目からの音 (chord) は、直前の音と同じ時刻に置く。
+-- |
+-- | 状態は、書かれた順に少しずつ作り直していく:
+-- |   st1 スラーの始まり・終わりを反映、st2 声部の終わりの時刻を記録、st3 時刻を進める、st4 前にためた装飾音を置く
+readPlainNote :: Array Instrument -> Reading -> Xml -> Reading
+readPlainNote insts st0 x =
+  let
+    chord = has "chord" x
+    len = duration st0 x
+    start = if chord then st0.chordAt else st0.cursor
+    -- 和音の 2 つ目からの音は、装飾音に使った長さ (stolen) を最初の音とそろえる
+    st1 = readSlurs voice (if chord then st0 else st0 { stolen = 0.0 }) x
+    slurred = any (_ == voice) (Map.values st1.slurs)
+    -- 声部が前の音の終わりより前に戻っていれば、別の五線と同じ番号を使っている
+    overlaps = not chord && maybe false (\e -> start < e - 0.5) (Map.lookup voice st1.voiceEnds)
+    st2 = st1
+      { voiceEnds = Map.insertWith max voice (start + len) st1.voiceEnds
+      , shared = if overlaps then Set.insert voice st1.shared else st1.shared
+      , chordAt = start
+      }
+    st3 = if chord then st2 else advance len st2
+    sounding = len > 0.0 && not (has "rest" x) && not (has "cue" x)
+  in
+    -- 装飾音の次が休符なら、前の音の終わりに入れる
+    if not sounding then if chord then st3 else gracesBefore (at' start voice) st3
+    else case pitchOf insts st3.transpose x of
+      Nothing -> st3 { dropped = st3.dropped { drums = st3.dropped.drums + 1 } }
+      Just p ->
+        let
+          -- 和音の連打の印は、最初の音にだけ書かれる
+          ornament = case ornamentOf st3 p start x, st3.notes of
+            Nothing, prev : _ | chord -> case prev.ornament of
+              Just (Tremolo t) -> Just (Tremolo t)
+              _ -> Nothing
+            o, _ -> o
+          n = (noteAt x p start len slurred) { ornament = ornament }
+          st4 = if chord then st3 else placeGraces n st3
+        in
+          st4 { notes = n { at = start + st4.stolen, len = len - st4.stolen } : st4.notes }
   where
-  -- 装飾音は、次の音が決まるまで graces にためておく
-  readGrace =
-    let
-      st = readSlurs voice st0 x
-      grace = kid "grace" x
-      mark k = grace >>= attr k
-      add p =
-        let n = noteAt p 0.0 0.0 (any (_ == voice) (Map.values st.slurs))
-        in case A.unsnoc st.graces of
-          Just { init, last } | has "chord" x -> A.snoc init last { notes = A.snoc last.notes n }
-          _ -> A.snoc st.graces
-            { voice
-            , notes: [ n ]
-            , long: if mark "slash" == Just "yes" || isJust (mark "steal-time-previous") then Nothing else kidText "type" x >>= noteTypeTicks
-            , early: isJust (mark "steal-time-previous")
-            }
-    in
-      case pitchOf insts st.transpose x of
-        Just p -> st { graces = add p }
-        Nothing -> st { dropped = st.dropped { drums = st.dropped.drums + 1 } }
-  voice = fromMaybe "1" (kidText "voice" x)
+  voice = voiceNumber x
+
+-- | 装飾音を 1 つ読む。どの音に付くかは次の音が決まるまで分からないので、graces にためておく (置くのは placeGraces)。
+-- | 和音の装飾音は、直前にためたものに音を足す
+readGrace :: Array Instrument -> Reading -> Xml -> Reading
+readGrace insts st0 x =
+  let
+    st = readSlurs voice st0 x
+    grace = kid "grace" x
+    mark k = grace >>= attr k
+    add p =
+      let n = noteAt x p 0.0 0.0 (any (_ == voice) (Map.values st.slurs))
+      in case A.unsnoc st.graces of
+        Just { init, last } | has "chord" x -> A.snoc init last { notes = A.snoc last.notes n }
+        _ -> A.snoc st.graces
+          { voice
+          , notes: [ n ]
+          , long: if mark "slash" == Just "yes" || isJust (mark "steal-time-previous") then Nothing else kidText "type" x >>= noteTypeTicks
+          , early: isJust (mark "steal-time-previous")
+          }
+  in
+    case pitchOf insts st.transpose x of
+      Just p -> st { graces = add p }
+      Nothing -> st { dropped = st.dropped { drums = st.dropped.drums + 1 } }
+  where
+  voice = voiceNumber x
+
+-- | 音符の声部の番号 (書かれていなければ 1)
+voiceNumber :: Xml -> String
+voiceNumber x = fromMaybe "1" (kidText "voice" x)
+
+-- | 音符の要素から、小節の中の音 1 つを作る。start は小節の頭からの時刻、slurred はスラーの中か。
+-- | ゲート (q) は、短く切る記号・つなげる記号の順に調べ、どれもなければパートの既定 (-1)
+noteAt :: Xml -> Pitch -> Number -> Number -> Boolean -> MNote
+noteAt x p start len slurred =
+  { at: start
+  , len
+  , note: p.note
+  , drum: p.drum
+  , voice: voiceNumber x
+  , staff: fromMaybe 1 (kidInt "staff" x)
+  , vel: fromMaybe (-1.0) (velocityAttr x)
+  , velEnd: -1.0
+  , step: p.step
+  , alter: p.alter
+  , ornament: Nothing
+  , q:
+      if A.elem "staccatissimo" articulations || A.elem "spiccato" articulations then qStaccatissimo
+      else if A.elem "staccato" articulations then qStaccato
+      else if slurred || A.elem "tenuto" articulations || A.elem "detached-legato" articulations then qLegato
+      else -1.0
+  , inst: p.inst
+  , tieStart: A.elem "start" ties
+  , tieStop: A.elem "stop" ties
+  }
+  where
   articulations = A.concatMap (map nameOf <<< A.concatMap allKids <<< kids "articulations") (kids "notations" x)
   ties = A.mapMaybe (attr "type") (kids "tie" x)
-  noteAt p start len slurred =
-    { at: start
-    , len
-    , note: p.note
-    , drum: p.drum
-    , voice
-    , staff: fromMaybe 1 (kidInt "staff" x)
-    , vel: fromMaybe (-1.0) (velocityAttr x)
-    , velEnd: -1.0
-    , step: p.step
-    , alter: p.alter
-    , ornament: Nothing
-    , q:
-        if A.elem "staccatissimo" articulations || A.elem "spiccato" articulations then qStaccatissimo
-        else if A.elem "staccato" articulations then qStaccato
-        else if slurred || A.elem "tenuto" articulations || A.elem "detached-legato" articulations then qLegato
-        else -1.0
-    , inst: p.inst
-    , tieStart: A.elem "start" ties
-    , tieStop: A.elem "stop" ties
-    }
 
 -- ---------------------------------------------------------------- 装飾音
 -- | 短い装飾音 1 つの長さ (32 分音符)
@@ -1198,6 +1189,7 @@ toQNote :: Number -> RPart -> Int -> PNote -> QNote
 toQNote loudest p staff n =
   let
     inst = A.index p.insts n.m.inst
+    -- パートの音量は、いちばん大きいパートを基準 (最大) にして、大きさの比だけを使う
     channel = truncI (N.round (toN maxNote * maybe 1.0 (\i -> i.volume / loudest) inst))
   in
     { tick: n.tick

@@ -99,14 +99,16 @@ buildEditor env = do
   addUpdater env do
     p <- curPatchOf env
     D.setValue algSel (show p.alg)
+  -- 音色全体の項目 (フィードバック・LFO など)
   gp <- D.qs "#gparams"
   for_ globalParams \def -> D.appendChild gp =<< paramRow env def (getGlobal def.key) (setGlobal def.key)
   ops <- D.qs "#ops"
+  -- オペレータごとの列: 役割の表示、AM のボタン、エンベロープの図、波形の選択、数値の項目。addUpdater は、音色を切り替えたときに表示を合わせる処理の登録
   forE 0 opCount \i -> do
     col <- D.createElement "div"
     D.setClassName col "op"
     D.setHTML col ("<div class=\"ophead\"><span class=\"opname\">OP" <> show (i + 1) <> "</span><span class=\"oprole\"></span>"
-      <> "<label class=\"togglebtn am\" title=\"" <> Txt.patchEditor.amTip <> "\"><input type=\"checkbox\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 12h2l1.5-3 2 7 2.5-12 2.5 16 2.5-12 2 7 1.5-3h2.5\"/></svg>AM</label></div>"
+      <> "<label class=\"togglebtn am\" title=\"" <> Txt.patchEditor.amTip <> "\"><input type=\"checkbox\">" <> Icons.uiIcon "tremolo" <> "AM</label></div>"
       <> "<canvas class=\"env\"></canvas>"
       <> "<label class=\"prow wave\" title=\"" <> Txt.patchEditor.waveTip <> "\"><span class=\"plabel\">" <> Txt.patchEditor.wave <> "</span><select></select></label>")
     waveSel <- fromMaybe col <<< toMaybe <$> D.qsIn col ".wave select"

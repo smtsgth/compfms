@@ -1,11 +1,13 @@
 // =====================================================================================================================
-// 分けて置いたデータ (内蔵曲・アイコン・プリセット音色・表示文字列) を、アプリに取り込める形にまとめるスクリプト
+// 分けて置いたデータ (内蔵曲・アイコン・プリセット音色・楽器の対応表・TeX のひな形・表示文字列) を、アプリに取り込める形にまとめるスクリプト
 // =====================================================================================================================
 //
-// 【何をするか】 npm run build の最初 (spago build の前) に実行し、次の 4 つを書き出す。
+// 【何をするか】 npm run build の最初 (spago build の前) に実行し、次の 6 つを書き出す。
 //   output-es/builtin-songs.js  src/Songs/index.json と src/Songs/*.mml をまとめたもの (src/Songs.js が取り込む)
 //   output-es/icons-data.js     src/Icons.json をまとめたもの (src/Icons.js が取り込む)
 //   output-es/presets-data.js   src/Presets.json をまとめたもの (src/Presets.js が取り込む)
+//   output-es/instruments-data.js  src/Instruments.json をまとめたもの (src/Presets.js が取り込む)
+//   output-es/tex-template.js   src/Score/sheet.tex から説明の行を除いたもの (src/Score/Print.js が取り込む)
 //   src/UiText.purs             src/UiText.json の表示文字列を PureScript のモジュールにしたもの (コミットしない)
 // どれも dist/app.js の中に入るので、実行時にファイルを読みに行くことはない (index.html を直接開いても動く)。
 //
@@ -72,15 +74,63 @@ const icons = Object.entries(data.icons).map(([name, layers]) => {
   if (!layers.every(isLayer)) fail(`src/Icons.json の "${name}": 層には "d" "fill" "stroke" (文字列) と "w" (数) が必要です`);
   return { name, layers };
 });
-for (const key of ['family', 'gm', 'drums']) {
+for (const key of ['family', 'gm', 'drums']) { // 対応表に書いた名前の図形があるか
   for (const name of data[key]) if (!data.icons[name]) fail(`src/Icons.json の "${key}" にある "${name}" の図形がありません`);
 }
-write('output-es/icons-data.js', { icons, family: data.family, gm: data.gm, drums: data.drums });
+// 操作のアイコン (index.html の <svg data-icon="名前"> と、Icons.uiIcon "名前")。中身の図形は HTML にそのまま入る
+const uiIcons = Object.entries(data.ui).map(([name, { size, svg }]) => {
+  if (!Number.isInteger(size) || typeof svg !== 'string') fail(`src/Icons.json の "ui" の "${name}": "size" (整数) と "svg" (文字列) が必要です`);
+  return { name, size, svg };
+});
+for (const [, name] of readText('index.html').matchAll(/data-icon="([^"]*)"/g)) {
+  if (!data.ui[name]) fail(`index.html の data-icon="${name}" が、src/Icons.json の "ui" にありません`);
+}
+write('output-es/icons-data.js', { icons, family: data.family, gm: data.gm, drums: data.drums, ui: uiIcons });
+
+// ---- 楽器の対応表
+// "drums" は並び順がドラム番号 (プリセット音色の @160〜 と同じ順)。ほかは MusicXML を読むときに使う
+const table = readJson('src/Instruments.json');
+const midi = (where, n) => (Number.isInteger(n) && n >= 0 && n <= 127 ? n : fail(`${where}: ${JSON.stringify(n)} は 0〜127 の整数にします`));
+const HEADS = ['n', 'x', 'xo', 'd', 't']; // 符頭の形 (Score.Editor.Draw の drumHead が描けるもの)
+const claimed = new Map(); // GM のドラム番号 → 読み込む打楽器
+const letters = new Set();
+const drums = table.drums.map(({ key, gm, from, line, head }) => {
+  const where = `src/Instruments.json の "drums" の ${key}`;
+  if (!/^[A-Z]$/.test(key) || letters.has(key)) fail(`${where}: "key" は重ならない英大文字 1 文字にします`);
+  letters.add(key);
+  if (!Number.isInteger(line) || !HEADS.includes(head)) fail(`${where}: "line" は整数、"head" は ${HEADS.join('・')} のどれかにします`);
+  for (const n of from) {
+    if (claimed.has(midi(where, n))) fail(`${where}: "from" の ${n} は ${claimed.get(n)} にもあります`);
+    claimed.set(n, key);
+  }
+  if (claimed.get(midi(where, gm)) !== key) fail(`${where}: "gm" の ${gm} が "from" にありません (書き出した MIDI を読み戻せません)`);
+  return { key, gm, from, line, head };
+});
+// [名前の正規表現, 番号] の並び。上から順に調べて最初に合ったものを使うので、長い名前 (bass guitar) を短い名前 (guit) より前に置く
+const patterns = (key) => table[key].map(([pattern, number]) => {
+  try {
+    new RegExp(pattern);
+  } catch {
+    fail(`src/Instruments.json の "${key}": "${pattern}" は正規表現として読めません`);
+  }
+  return { pattern, number: midi(`src/Instruments.json の "${key}" の "${pattern}"`, number) };
+});
+write('output-es/instruments-data.js', {
+  drums,
+  programsByName: patterns('programsByName'),
+  drumsByName: patterns('drumsByName'),
+  // "C5": [ふつうの符頭のときの番号, × の符頭のときの番号]。null (決めない) は -1 にする
+  drumsByPosition: Object.entries(table.drumsByPosition).map(([at, [normal, cross]]) => ({ at, normal: normal ?? -1, cross: cross ?? -1 })),
+  dynamics: Object.entries(table.dynamics).map(([mark, velocity]) => ({ mark, velocity: midi(`src/Instruments.json の "dynamics" の ${mark}`, velocity) })),
+});
+
+// ---- TeX のひな形 (%%% で始まる行は説明なので除く)
+write('output-es/tex-template.js', readText('src/Score/sheet.tex').split('\n').filter((l) => !l.startsWith('%%%')).join('\n'));
 
 // ---- プリセット音色
 // 並び順が音色番号になる (@0〜@127 メロディ、@128〜@159 拡張、@160〜@177 ドラム)。形式は音色エディタの「JSON 書き出し」と同じ。
 // 項目の範囲も音色エディタと同じにする (src/App/Bank.purs の opParams など)
-const EXT_FIRST = 128, DRUM_FIRST = 160, BANK_SIZE = 178; // Presets.extFirst・drumFirst・bankSize
+const EXT_FIRST = 128, DRUM_FIRST = 160, BANK_SIZE = DRUM_FIRST + drums.length; // Presets.extFirst・drumFirst・bankSize
 const MAX_NAME = 24; // App.Bank.maxNameLen
 const OP_RANGES = { ar: [0, 31], dr: [0, 31], sr: [0, 31], rr: [0, 15], sl: [0, 15], tl: [0, 127], ks: [0, 3], mul: [0, 15], dt: [-7, 7], wave: [0, 5] };
 // o が、ちょうど keys の項目だけを持つことを確かめる
@@ -135,7 +185,7 @@ const ui = readJson('src/UiText.json');
 const LENGTHS = {
   'names.waves': 6, // Synth.Engine の波形
   'names.patchFamilies': 20, // 160 音色 ÷ 8 (Presets.familySize)
-  'names.drums': 18, // Mml.drums の文字の順
+  'names.drums': drums.length, // src/Instruments.json の "drums" の順
   'names.keysJa': 15, // ♭7 〜 ♯7
   'names.keysEn': 15,
   'names.keysDe': 15,

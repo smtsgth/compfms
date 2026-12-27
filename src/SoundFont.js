@@ -47,6 +47,8 @@ export const startVoice = (ctx) => (out) => (buffer) => (p) => (t) => () => {
     source.loopStart = p.loopStart;
     source.loopEnd = p.loopEnd;
   }
+  // 音量のエンベロープ: 待つ → 直線で立ち上がる → 保つ → 指数で (dB では直線に) サステインの大きさまで下がる。
+  // 離した後の消え方は、途中で離しても計算し直さずに済むように、別の音量の節 (release) を重ねる
   const env = ctx.createGain();
   const g = env.gain;
   const attackStart = t + p.delay;
@@ -60,6 +62,7 @@ export const startVoice = (ctx) => (out) => (buffer) => (p) => (t) => () => {
   const release = ctx.createGain();
   const panner = ctx.createStereoPanner();
   panner.pan.value = p.pan;
+  // head は、いまつなぎ終わっている最後の節。使わない効果の節は作らずに飛ばす (音の数が多いと負荷になるため)
   let head = source;
   const lfos = [];
   const lfo = (freq, delay) => {
@@ -70,6 +73,7 @@ export const startVoice = (ctx) => (out) => (buffer) => (p) => (t) => () => {
     lfos.push(osc);
     return osc;
   };
+  // LFO の波 (-1〜1) を depth 倍して、param (音程やカットオフのずれ。セント) に足す
   const send = (osc, depth, param) => {
     if (depth === 0) return;
     const amount = ctx.createGain();
@@ -85,6 +89,7 @@ export const startVoice = (ctx) => (out) => (buffer) => (p) => (t) => () => {
     filter.type = 'lowpass';
     filter.frequency.value = Math.min(p.cutoff, ctx.sampleRate / 2);
     filter.Q.value = p.q;
+    // フィルタのエンベロープ: 開ききる時刻 (open) まで直線で動かし、保ってから、落ち着く位置へ戻す
     if (p.envCents !== 0) {
       const d = filter.detune;
       const open = t + p.envDelay + p.envAttack;
@@ -111,6 +116,7 @@ export const startVoice = (ctx) => (out) => (buffer) => (p) => (t) => () => {
   } else env.connect(release);
   release.connect(panner);
   panner.connect(out);
+  // 鳴り終わったら、つないだままの節が残らないように外す
   source.onended = () => {
     stopAll(lfos);
     panner.disconnect();

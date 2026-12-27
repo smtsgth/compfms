@@ -9,6 +9,8 @@ module Icons
   , keyOf
   , keyOfPatch
   , svg
+  , uiIcon
+  , fillUiIcons
   , draw
   , family
   ) where
@@ -45,11 +47,13 @@ sw = 3.6
 -- |   family: 音色の系統 (patchFamilies の順) → アイコン名
 -- |   gm: GM 104〜127 (民族楽器・パーカッシブ・効果音) の 1 音色ごとのアイコン名
 -- |   drums: ドラム音色 (160〜、Presets の並び順) ごとのアイコン名
+-- |   ui: 操作のアイコン (1 色の線の絵)。name 名前、size 枠の一辺、svg 中身の図形
 foreign import iconData
   :: { icons :: Array { name :: String, layers :: Array Layer }
      , family :: Array String
      , gm :: Array String
      , drums :: Array String
+     , ui :: Array { name :: String, size :: Int, svg :: String }
      }
 
 -- | アイコン名 → 重ねて描く層。48×48 の枠で描く
@@ -131,6 +135,24 @@ svg k0 size =
     vb = S.joinWith " " (map (toFixed 2) [ bx.x, bx.y, bx.size, bx.size ])
   in
     "<svg class=\"ficon\" viewBox=\"" <> vb <> "\" width=\"" <> show size <> "\" height=\"" <> show size <> "\" aria-hidden=\"true\">" <> body k bx <> "</svg>"
+
+-- | 操作のアイコンの SVG 文字列 (楽器のアイコンと違い、色は文字の色に合わせる)
+uiIcon :: String -> String
+uiIcon name = A.find (\i -> i.name == name) iconData.ui # maybe "" \i ->
+  "<svg viewBox=\"" <> uiViewBox i.size <> "\" aria-hidden=\"true\">" <> i.svg <> "</svg>"
+
+-- | 操作のアイコンの枠 (左上が原点の正方形)
+uiViewBox :: Int -> String
+uiViewBox size = "0 0 " <> show size <> " " <> show size
+
+-- | index.html の <svg data-icon="名前"> に、操作のアイコンの絵を入れる (画面の準備のとき 1 回だけ)
+fillUiIcons :: Effect Unit
+fillUiIcons = D.qsa "svg[data-icon]" >>= \els -> for_ els \el -> do
+  name <- D.getData el "icon"
+  for_ (A.find (\i -> i.name == name) iconData.ui) \i -> do
+    D.setAttr el "viewBox" (uiViewBox i.size)
+    D.setAttr el "aria-hidden" "true"
+    D.setHTML el i.svg
 
 -- | アイコンをキャンバスに描く (k0 は名前、x y は左上、size は一辺)
 draw :: D.Ctx -> String -> Number -> Number -> Number -> Effect Unit
