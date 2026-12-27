@@ -278,6 +278,7 @@ setupSongFiles env songSel mml = do
 -- | 読み込んだ曲は「編集中の曲」の扱いにする
 openFile :: Env -> String -> Array Int -> Effect Unit
 openFile env name bytes =
+  -- MusicXML は、圧縮の伸長が終わってから結果が届く (その間は、前の曲のまま)
   if isXml then MX.readTree bytes case _ of
     Nothing -> xmlFailed Txt.musicXml.broken
     Just tree -> case MX.toScore tree { maxParts: Mml.maxTracks } of
@@ -301,6 +302,7 @@ openFile env name bytes =
   where
   fileTitle = Re.replace (Re.unsafeRegex "\\.[^.]+$" Re.noFlags) "" name
   xmlFailed error = showErrors [ Txt.app.musicXmlReadFailed { error } ]
+  -- MML は「<」(オクターブの上げ下げ) で始まることがあるので、1 文字だけでは MusicXML と判定しない
   isXml = Re.test (Re.unsafeRegex "\\.(musicxml|xml|mxl)$" Re.ignoreCase) name || MX.looksLikeXml bytes
   sig = fromCharCodes (A.take 4 bytes)
   isMidi = Re.test (Re.unsafeRegex "\\.(mid|midi|rmi|smf)$" Re.ignoreCase) name || sig == "MThd" || sig == "RIFF"

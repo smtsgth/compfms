@@ -4,6 +4,8 @@
 // 楽譜の見た目だけの要素など、変換に使わないもの (木に入れないで、メモリと時間を節約する)
 const SKIP = new Set(['beam', 'stem', 'accidental', 'print', 'defaults', 'credit', 'lyric', 'harmony', 'figured-bass', 'listening']);
 
+// DOM の要素を、PureScript のレコードと同じ形の値に写す (名前は接頭辞を除いたもの)。
+// 子の要素があるとき、間の空白は文字として扱わない
 const toTree = (el) => {
   const kids = [];
   for (const c of el.children) if (!SKIP.has(c.localName)) kids.push(toTree(c));
@@ -40,7 +42,9 @@ const inflate = async (u8) => {
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 };
 
-// ZIP の目次 (ファイルの末尾にある) を読み、名前 → 中身を取り出す関数 の Map にする
+// ZIP の目次 (ファイルの末尾にある) を読み、名前 → 中身を取り出す関数 の Map にする。
+// 数はすべてリトルエンディアン。0x06054b50 は目次の終わり、0x02014b50 は目次の 1 項目の印で、
+// 項目の中の位置は +10 圧縮の方式、+20 圧縮後の大きさ、+28 名前の長さ、+30 と +32 付加情報の長さ、+42 本体の位置
 const unzip = (u8) => {
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   let e = u8.length - 22; // 目次の終わりの印。後ろにコメントが付くことがあるので、末尾から探す
@@ -54,6 +58,7 @@ const unzip = (u8) => {
     const local = dv.getUint32(p + 42, true);
     const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nameLen));
     files.set(name, async () => {
+      // 本体の前にも名前と付加情報があり、その長さは目次とは違うことがあるので、読み直す
       const from = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
       const body = u8.subarray(from, from + size);
       if (method === 0) return body; // 無圧縮
@@ -65,6 +70,7 @@ const unzip = (u8) => {
   return files;
 };
 
+// XML を解析する。DOMParser は失敗しても例外にせず、parsererror という要素を返す
 const parseXml = (u8) => {
   const doc = new DOMParser().parseFromString(decodeXml(u8), 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error('xml');
