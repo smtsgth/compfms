@@ -2,12 +2,14 @@
 // 分けて置いたデータ (内蔵曲・アイコン・プリセット音色・楽器の対応表・TeX のひな形・表示文字列) を、アプリに取り込める形にまとめるスクリプト
 // =====================================================================================================================
 //
-// 【何をするか】 npm run build の最初 (spago build の前) に実行し、次の 6 つを書き出す。
+// 【何をするか】 npm run build の最初 (spago build の前) に実行し、次の 8 つを書き出す。
 //   output-es/builtin-songs.js  src/Songs/index.json と src/Songs/*.mml をまとめたもの (src/Songs.js が取り込む)
 //   output-es/icons-data.js     src/Icons.json をまとめたもの (src/Icons.js が取り込む)
 //   output-es/presets-data.js   src/Presets.json をまとめたもの (src/Presets.js が取り込む)
 //   output-es/instruments-data.js  src/Instruments.json をまとめたもの (src/Presets.js が取り込む)
 //   output-es/tex-template.js   src/Score/sheet.tex から説明の行を除いたもの (src/Score/Print.js が取り込む)
+//   output-es/print-layout.js   src/Score/layout.json をまとめたもの (src/Score/Print.js が取り込む)
+//   output-es/renamed-songs.js  src/Songs/renamed.json をまとめたもの (src/Songs.js が取り込む)
 //   src/UiText.purs             src/UiText.json の表示文字列を PureScript のモジュールにしたもの (コミットしない)
 // どれも dist/app.js の中に入るので、実行時にファイルを読みに行くことはない (index.html を直接開いても動く)。
 //
@@ -66,6 +68,12 @@ for (const f of readdirSync(file('src/Songs/'))) {
   if (f.endsWith('.mml') && !used.has(f)) fail(`src/Songs/${f} が index.json に載っていません`);
 }
 write('output-es/builtin-songs.js', songs);
+// 曲名を直した曲。今の名前の曲がなければ、書き間違いとみなす
+const allNames = [...songs, ...readJson('songs/index.json')].map((s) => s.name);
+write('output-es/renamed-songs.js', readJson('src/Songs/renamed.json').map((r) => {
+  if (!r.old || !r.new || !allNames.some((name) => name.startsWith(r.new))) fail(`src/Songs/renamed.json: "${r.new}" で始まる曲がありません`);
+  return { old: r.old, new: r.new };
+}));
 
 // ---- アイコン
 const data = readJson('src/Icons.json');
@@ -126,6 +134,21 @@ write('output-es/instruments-data.js', {
 
 // ---- TeX のひな形 (%%% で始まる行は説明なので除く)
 write('output-es/tex-template.js', readText('src/Score/sheet.tex').split('\n').filter((l) => !l.startsWith('%%%')).join('\n'));
+
+// ---- 楽譜の PDF・TeX の紙面の設定 (項目の意味は src/Score/Print.purs の Layout)
+const layout = readJson('src/Score/layout.json');
+const LAYOUT_KEYS = {
+  page: ['width', 'height', 'margin', 'titleHeight'], title: ['size', 'y'], composer: ['size', 'y'], pageNumber: ['size'],
+  partName: ['first', 'rest'], note: ['width', 'minWidth', 'growth'], system: ['head', 'gap', 'maxSpread', 'partGap', 'maxStretch'],
+  tex: ['a4Parts', 'normalSizeParts'],
+};
+const positive = (where, n) => (typeof n === 'number' && n >= 0 ? n : fail(`src/Score/layout.json の ${where}: 0 以上の数にします`));
+for (const [section, keys] of Object.entries(LAYOUT_KEYS)) for (const key of keys) positive(`${section}.${key}`, layout[section]?.[key]);
+const descending = (list) => list.length > 0 && list.every((n, i) => i === 0 || n < list[i - 1]);
+if (!descending(layout.scales) || layout.scales.some((n) => !(n > 0))) fail('src/Score/layout.json の scales: 0 より大きい数を、大きい順に並べます');
+if (!descending(layout.startScales.map((s) => s.parts)) || layout.startScales.at(-1).parts !== 0) fail('src/Score/layout.json の startScales: parts の多い順に並べ、最後を 0 にします');
+for (const s of layout.startScales) if (!layout.scales.includes(s.scale)) fail(`src/Score/layout.json の startScales: ${s.scale} が scales にありません`);
+write('output-es/print-layout.js', layout);
 
 // ---- プリセット音色
 // 並び順が音色番号になる (@0〜@127 メロディ、@128〜@159 拡張、@160〜@177 ドラム)。形式は音色エディタの「JSON 書き出し」と同じ。

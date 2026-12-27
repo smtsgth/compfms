@@ -32,6 +32,7 @@ import Data.String.CodeUnits as SCU
 import Data.String.Pattern (Pattern(..), Replacement(..))
 import Effect (Effect)
 import Effect.Ref as Ref
+import Songs (renamedSongs)
 import Web.Dom as D
 import UiText as Txt
 
@@ -101,14 +102,9 @@ storeKey = "fmPlaylist"
 openStoreKey :: String
 openStoreKey = "fmOpenLists"
 
--- | 曲名を直した曲の、前の名前と今の名前 (キーの曲名の始まりの部分)。
--- | 曲リストは曲名で曲を覚えているので、前の名前で保存されたリストも、読むときに今の名前に直す
-renamedSongs :: Array (Tuple String String)
-renamedSongs = [ Tuple "\tきらきら星変奏曲 K.331 " "\tピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 " ]
-
--- | 保存されていた曲のキーを、今の曲名のキーにする
+-- | 保存されていた曲のキー (組、タブ、曲名) を、今の曲名のキーにする。曲名を直した曲の表は src/Songs/renamed.json
 currentKey :: String -> String
-currentKey key = A.foldl (\k (Tuple old new) -> S.replace (Pattern old) (Replacement new) k) key renamedSongs
+currentKey key = A.foldl (\k song -> S.replace (Pattern ("\t" <> song.old)) (Replacement ("\t" <> song.new)) k) key renamedSongs
 
 -- | 文字列の配列を localStorage から読む (壊れていれば空)
 loadStrings :: String -> Effect (Array String)
@@ -458,6 +454,7 @@ type View = { es :: Array Entry, ks :: Array String, cur :: String, q :: String 
 -- | 返すのは App が使う Picker だけで、ダイアログの状態 (Dialog) はこのモジュールの中に閉じる
 newPicker :: D.Element -> Effect Picker
 newPicker sel = do
+  -- 曲と曲リスト (App からも使う)
   entries <- Ref.new ([] :: Array Entry)
   keys <- loadStrings storeKey >>= Ref.new <<< map currentKey
   saved <- loadSaved >>= Ref.new
@@ -466,6 +463,7 @@ newPicker sel = do
   pending <- Ref.new false
   onExport <- Ref.new \_ _ _ -> pure unit
   let picker = { entries, keys, saved, active, openLists, pending, sel, onExport }
+  -- ダイアログの状態と要素
   selSaved <- Ref.new ""
   composer <- Ref.new ""
   group <- Ref.new ""
@@ -516,6 +514,7 @@ open ui = do
   es <- Ref.read ui.picker.entries
   cur <- D.getValue ui.picker.sel
   ac <- Ref.read ui.composer
+  -- いま選んでいる曲のタブを開く。曲がなければ、前に開いていたタブか、最初の作曲者
   case A.find (\e -> e.value == cur) es of
     Just e -> do
       Ref.write e.composer ui.composer
@@ -564,6 +563,7 @@ render ui = do
   D.setHTML ui.cats ""
   D.setHTML ui.tabs ""
   D.setHTML ui.list ""
+  -- 絞り込みの言葉があれば全曲から探し、なければ選んでいるタブの曲か曲リストを出す
   let playlist = q == "" && ac == listTab
   D.setClass ui.list "pl" playlist
   D.setStyle ui.list "grid-template-columns" ""
@@ -673,6 +673,7 @@ renderPlaylist ui view@{ ks } = do
   if A.null ks then emptyNote ui.list Txt.songPicker.playlistEmpty
   else do
     tools <- element "div" "pltools"
+    -- 並べ替え (シャッフル) と、空にする釦。その下に曲を並べる
     shuf <- miniButton Txt.songPicker.shuffle Txt.songPicker.shuffleTip do
       ks' <- Ref.read ui.picker.keys
       sh <- shuffle ks'
@@ -696,6 +697,7 @@ playlistTools ui { es, ks } = do
     selN = if A.any (\s -> s.name == selN0) sv then selN0 else ""
     chosen = A.find (\s -> s.name == selN) sv
   bar <- element "div" "pltools"
+  -- 保存済みの曲リストの選択欄
   pick <- D.createElement "select"
   D.setTitle pick Txt.songPicker.savedListsTip
   D.addOption pick Txt.songPicker.savedListsNone ""
@@ -705,6 +707,7 @@ playlistTools ui { es, ks } = do
     v <- D.getValue pick
     Ref.write v ui.selSaved
     renderKeep ui
+  -- 読み込む: いまのリストと置き換える (中身が消えるときは確かめる)
   load <- miniButton Txt.songPicker.load Txt.songPicker.loadTip do
     for_ chosen \s -> do
       ok <- if A.null ks || ks == s.keys then pure true
@@ -713,6 +716,7 @@ playlistTools ui { es, ks } = do
         Ref.write "" ui.picker.active -- 読み込んだ曲リストを、順に再生する対象にする
         changeKeys ui (const s.keys)
   D.setDisabled load (selN == "")
+  -- 追加で読み込む: いまのリストにない曲だけを後ろに足す
   loadAdd <- miniButton Txt.songPicker.loadAppend Txt.songPicker.loadAppendTip do
     for_ chosen \s ->
       changeKeys ui (\arr -> arr <> A.filter (\k -> not (A.elem k arr)) s.keys)
@@ -724,6 +728,7 @@ playlistTools ui { es, ks } = do
   D.setDisabled delete (selN == "")
   save <- miniButton Txt.songPicker.save Txt.songPicker.saveTip (saveAs ui sv selN)
   D.setDisabled save (A.null ks)
+  -- JSON ファイルへの書き出しと読み込み
   export <- miniButton Txt.songPicker.exportJson Txt.songPicker.exportJsonTip do
     cur <- Ref.read ui.picker.keys
     let
@@ -826,6 +831,7 @@ playlistRow ui { es, ks, cur } i k = do
       D.on b "click" \_ -> do
         playFrom ui.picker "" e.value
         close ui
+    -- このアプリにない曲は、名前だけを出して押せなくする (リストからは消さない)
     Nothing -> do
       D.setText b (unavailable k)
       D.setDisabled b true
@@ -862,6 +868,7 @@ dragGrip ui row i = do
     held <- D.hasPointerCapture grip (D.evPointerId e)
     when held do
       rows <- D.qsa "#songList .plrow"
+      -- 行の下端が指より下にある最初の行が、指のある行。どの行よりも下なら最後の行
       rs <- traverse D.rect rows
       let
         y = D.evY e

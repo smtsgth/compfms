@@ -68,12 +68,15 @@ valueAt v k p row y alt =
 headWidth :: Number
 headWidth = 6.0
 
+-- | 音符を押したとみなす範囲の、横の広がり (px)
 hitSlopX :: Number
 hitSlopX = 9.0
 
+-- | 縦の広がり
 hitSlopY :: Number
 hitSlopY = 5.0
 
+-- | 符頭より手前 (左) の広がり
 hitBefore :: Number
 hitBefore = 10.0
 
@@ -278,10 +281,12 @@ onPointerMove env ev
       rub <- Ref.read env.rubber
       dr <- Ref.read env.drag
       case rub of
+        -- 範囲選択の途中: 四角を広げる
         Just rb -> do
           Ref.write (Just rb { x1 = l.x, y1 = l.y }) env.rubber
           render env
         Nothing ->
+          -- 音符をドラッグしている途中
           if isJust dr then dragMove env l
           else do
             st <- Ref.read env.st
@@ -300,6 +305,7 @@ onPointerMove env ev
                 Ref.write h env.hover
                 render env
               setCursorStyle env (if isJust onNote then "grab" else "crosshair")
+            -- 予告を出さない場所に移ったら消す
             else do
               when (isJust hv) do
                 Ref.write Nothing env.hover
@@ -336,6 +342,7 @@ onPointerUp env ev
             x1 = max rb.x0 rb.x1
             y0 = min rb.y0 rb.y1
             y1 = max rb.y0 rb.y1
+            -- 四角の中に符頭が入っている音符 (少し外れていても選べるように、rubberPad の分だけ広げる)
             inside n =
               let
                 x = xOf v n.tick + headOff
@@ -386,6 +393,7 @@ onTouchDown env ev = do
     -- まだ何の操作か分からないので、保留にしておく。3 本目以降の指は使わない
     let base = { mode: "pending", id: D.evPointerId ev, x0: D.evX ev, y0: D.evY ev, sl, st: sTop, loc: l, d0: 1.0, z0: 1.0 }
     Ref.write (Just base) env.touch
+    -- 選んである音符に触れたときだけ、すぐにドラッグにする (ほかの場所では、スクロールか入力かを動きで決める)
     when (l.row == st.cur && l.x > v.gutter && l.y > header) do
       case noteAt v st st.cur l.x l.y of
         Just h | Set.member h.id st.sel -> do
@@ -402,6 +410,7 @@ onTouchMove env ev = do
     ts <- Ref.read env.touches
     mt <- Ref.read env.touch
     for_ mt \t ->
+      -- 2 本指: 指の間隔の変化に合わせて拡大率を変える
       if t.mode == "pinch" && Map.size ts >= 2 then do
         let
           ps = A.fromFoldable (Map.values ts)
@@ -724,6 +733,7 @@ tickLoop env = do
   st <- Ref.read env.st
   old <- Ref.read env.playTick
   let nt = SM.secToTick st.score.tempos <$> t
+  -- 再生位置が動いたときだけ描き直す。止まっている間も、次の回の確認は続ける
   when (nt /= old) do
     Ref.write nt env.playTick
     follow <- D.getChecked =<< D.qs "#scFollow"
@@ -732,6 +742,7 @@ tickLoop env = do
     -- ドラッグや範囲選択の最中は、手元の楽譜が動かないように追わない
     for_ nt \n -> when (follow && isNothing dr && isNothing rub) do
       v <- getView env
+      -- 再生位置が画面の右端に近づいたら、左寄りに来るまで送る
       let x = v.gutter + n * v.ppt
       when (x < v.sl + v.gutter || x > v.sl + v.w - followMargin) $ D.setScrollLeft env.scroller (x - v.gutter - followLead)
     renderCursor env

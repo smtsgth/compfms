@@ -269,6 +269,7 @@ type Song =
 -- 文字コード。MML は 1 文字ずつ数値で調べるので、調べる文字に名前を付けてある (空白は全角などを含む)
 cSpace :: Int
 cSpace = toCharCode ' '
+-- | 空白として読み飛ばす文字: タブ、改行、復帰、垂直タブ、改ページ、改行しない空白 (U+00A0)、全角の空白 (U+3000)
 cTab :: Int
 cTab = toCharCode '\t'
 cLF :: Int
@@ -304,6 +305,7 @@ cPlus = toCharCode '+'
 -- | ♭
 cMinus :: Int
 cMinus = toCharCode '-'
+-- | ♯ (+ と同じ意味)
 cSharp :: Int
 cSharp = toCharCode '#'
 -- | 和音の始まりと終わり
@@ -336,8 +338,10 @@ cAt = toCharCode '@'
 -- | ここから cUpperZ までは、数字と英大文字の範囲を調べるための両端
 c0 :: Int
 c0 = toCharCode '0'
+-- | 数字の終わり
 c9 :: Int
 c9 = toCharCode '9'
+-- | 英大文字 (リズムトラックの打楽器とトラック名) の範囲
 cUpperA :: Int
 cUpperA = toCharCode 'A'
 cUpperZ :: Int
@@ -345,6 +349,7 @@ cUpperZ = toCharCode 'Z'
 -- | ここから cG までが音名 (b は「シ」)
 cA :: Int
 cA = toCharCode 'a'
+-- | 音名の文字 (b c d e f g)
 cB :: Int
 cB = toCharCode 'b'
 cC :: Int
@@ -462,6 +467,7 @@ splitTracks text = run do
 -- | [ ... ]n のループを展開する。':' は最終回にそこで抜ける。
 expandLoops :: String -> String -> { out :: Either String String, errors :: Array String }
 expandLoops src track = run do
+  -- iR いま読んでいる位置、totalR 展開した文字数の合計、errs 見つかった間違い (読むのは続ける)
   iR <- Ref.new 0
   totalR <- Ref.new 0
   errs <- STA.new
@@ -470,6 +476,7 @@ expandLoops src track = run do
   -- seq: 部分 (':' で区切る) の配列を返す。展開が大きすぎれば Left
   let
     seq inLoop = do
+      -- parts 区切りの済んだ部分、cur いま書きためている部分、res 途中でやめるときの理由、done 閉じる ] まで読んだか
       parts <- STA.new
       cur <- Ref.new ""
       res <- Ref.new Nothing
@@ -477,6 +484,7 @@ expandLoops src track = run do
       while ((\d r i -> not d && r == Nothing && i < len) <$> Ref.read done <*> Ref.read res <*> Ref.read iR) do
         i <- Ref.read iR
         let ch = codeAt i src
+        -- [ : 中身を (入れ子ごと) 展開してから、続く数字の回数だけ繰り返す。数字がなければ 2 回
         if ch == cLBr then do
           _ <- Ref.write (i + 1) iR
           body <- seq true
@@ -495,6 +503,7 @@ expandLoops src track = run do
                   void $ Ref.write r.total totalR
                   void $ Ref.modify (_ <> r.text) cur
                 Nothing -> void $ Ref.write (Just (Txt.mml.trackError { track, message: Txt.mml.loopTooLarge })) res
+        -- ] : ループの中なら終わり。外にあれば間違いとして記録し、読み飛ばす
         else if ch == cRBr then do
           if not inLoop then do
             _ <- STA.push (Txt.mml.trackError { track, message: Txt.mml.unmatchedLoopEnd }) errs
@@ -502,6 +511,7 @@ expandLoops src track = run do
           else do
             _ <- Ref.write (i + 1) iR
             void $ Ref.write true done
+        -- : ここまでを 1 つの部分として区切る
         else if ch == cColon && inLoop then do
           c <- Ref.read cur
           _ <- STA.push c parts
@@ -513,6 +523,7 @@ expandLoops src track = run do
           _ <- Ref.modify (_ <> SCU.slice i j src) cur
           void $ Ref.write j iR
       d <- Ref.read done
+      -- 閉じる ] がないまま終わったとき。曲の終わりで閉じたものとして扱う
       when (inLoop && not d) $ void $ STA.push (Txt.mml.trackError { track, message: Txt.mml.unclosedLoop }) errs
       r <- Ref.read res
       case r of

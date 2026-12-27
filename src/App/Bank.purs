@@ -355,6 +355,7 @@ loosePatch json =
     lfo = jsonField "lfo" p >>= J.toObject
     pitch = jsonField "pitch" p >>= J.toObject
     ops = fromMaybe [] (jsonField "ops" p >>= J.toArray)
+    -- オペレータ 1 つ。am は 3 通り (なし -1、切 0、入 1) に直す
     opOf i =
       let
         s = A.index ops i >>= \o -> if truthy o then J.toObject o else Nothing

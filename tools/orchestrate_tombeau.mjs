@@ -7,45 +7,22 @@ const root = new URL('..', import.meta.url);
 const Mml = await import(new URL('output-es/Mml/index.js', root));
 const SM = await import(new URL('output-es/Score.Model/index.js', root));
 
-// 楽器: 音色番号 (GM)、定位、ビブラートの深さ、音量の加減、つなげて吹く (弾く) か
-const inst = (patch, pan, mod, gain, legato) => ({ patch, pan, mod, gain, legato });
-const I = {
-  piccolo: inst(72, 58, 16, 0, true), flute: inst(73, 55, 24, 4, true), oboe: inst(68, 70, 24, 4, true),
-  horn_en: inst(69, 72, 20, 3, true), clarinet: inst(71, 60, 12, 4, true), bassoon: inst(70, 76, 8, 3, true),
-  horn: inst(60, 40, 0, 1, true), trumpet: inst(56, 86, 12, 2, true), harp: inst(46, 24, 0, 3, false),
-  violin1: inst(40, 30, 28, 4, true), violin2: inst(48, 46, 0, 2, true), viola: inst(41, 82, 20, 2, true),
-  cello: inst(42, 96, 24, 3, true), bass: inst(43, 108, 0, 3, true), pizz: inst(45, 50, 0, 3, false),
-};
-
-// 曲ごとの割り振り。区間は [始まる秒, 旋律, 内声, 低音, 重ねる楽器 (任意)]。楽器名の配列は同じ音を重ねる
-const PIECES = [
-  { src: 1, no: 1, name: 'プレリュード', sections: [
-    [0, ['oboe'], 'violin2', ['cello']], [16, ['clarinet'], 'violin2', ['cello']], [32, ['flute'], 'viola', ['bassoon']],
-    [48, ['oboe'], 'violin2', ['cello']], [64, ['violin1', 'flute'], 'viola', ['cello', 'bass']], [80, ['clarinet'], 'violin2', ['bassoon']],
-    [96, ['horn_en'], 'viola', ['cello']], [112, ['flute'], 'violin2', ['cello']], [128, ['violin1', 'oboe'], 'horn', ['cello', 'bass']],
-    [152, ['violin1', 'flute', 'harp'], 'violin2', ['cello']], [164, ['flute'], 'violin2', ['bass']]] },
-  { src: 3, no: 2, name: 'フォルラーヌ', sections: [
-    [0, ['violin1'], 'viola', ['pizz']], [56, ['flute'], 'violin2', ['pizz']], [104, ['oboe'], 'clarinet', ['bassoon']],
-    [160, ['violin1'], 'viola', ['pizz']], [180, ['flute', 'clarinet'], 'violin2', ['cello']], [240, ['violin1'], 'viola', ['pizz']],
-    [280, ['violin1', 'oboe'], 'horn', ['cello', 'bass']], [328, ['clarinet'], 'violin2', ['bassoon']], [360, ['flute'], 'violin2', ['bass']]] },
-  { src: 5, no: 3, name: 'メヌエット', sections: [
-    [0, ['oboe'], 'violin2', ['cello']], [48, ['flute'], 'violin2', ['cello']], [72, ['oboe'], 'viola', ['bassoon']],
-    [104, ['flute', 'horn_en'], 'clarinet', ['bassoon']], [136, ['clarinet', 'horn_en'], 'horn', ['cello']],
-    [152, ['violin1', 'trumpet', 'flute'], 'horn', ['cello', 'bass']], [168, ['flute', 'horn_en'], 'clarinet', ['bassoon']],
-    [192, ['oboe'], 'violin2', ['cello']], [232, ['violin1'], 'viola', ['cello']], [272, ['flute'], 'violin2', ['bass']]] },
-  { src: 4, no: 4, name: 'リゴードン', sections: [
-    [0, ['violin1', 'trumpet', 'piccolo'], 'horn', ['cello', 'bassoon', 'bass']],
-    [72, ['oboe'], 'pizz', ['pizz']], [104, ['horn_en'], 'pizz', ['pizz']], [128, ['flute'], 'pizz', ['bass']], [144, ['oboe'], 'pizz', ['pizz']],
-    [168, ['violin1', 'trumpet', 'piccolo'], 'horn', ['cello', 'bassoon', 'bass']]] },
-];
+// 編成の表 (tools/data/tombeau.json)。
+//   instruments  楽器ごとの、音色番号 (GM)、定位、ビブラートの深さ、音量の加減、つなげて吹く (弾く) か、
+//                重なる音を分けるパートの数の上限 (lanes。合わせて 25 以下にする)。並び順がパートの並び順になる
+//   pieces       曲ごとの割り振り。src はピアノ版の番号、no は管弦楽版の番号。区間 (sections) は、始まる秒と、
+//                旋律・内声・低音の楽器。旋律と低音は、並べた楽器が同じ音を重ねる
+const { instruments: I, pieces: PIECES } = JSON.parse(readFileSync(new URL('tools/data/tombeau.json', root), 'utf8'));
+for (const { name, sections } of PIECES) for (const s of sections) for (const key of [...s.melody, s.inner, ...s.bass]) {
+  if (!I[key]) throw new Error(`tools/data/tombeau.json の「${name}」の ${s.from} 秒: 楽器 ${key} がありません`);
+}
 
 const ONSET = 2; // このティック差までは、同時に鳴り始めた音とみなす
 const LEGATO_GAP = 24; // 次の音までこれより短いすきまは、つなげる
 const HARP_FROM = 86; // これより高い内声は、ハープも重ねる
 const BASS_BELOW = 55; // いちばん低い音がこれより低ければ低音、そうでなければ内声
+// パート名に使う文字 (R はリズムのトラックなので使わない)
 const LETTERS = 'ABCDEFGHIJKLMNOPQSTUVWXYZ';
-// 重なる音を分けるパートの数の上限 (書いていない楽器は 1)。合わせて 25 以下にする
-const LANES = { harp: 2, violin1: 2, violin2: 3, viola: 2, cello: 2, clarinet: 2, horn: 2, pizz: 3 };
 
 for (const piece of PIECES) {
   const text = readFileSync(new URL(`songs/ravel-tombeau-${piece.src}.mml`, root), 'utf8');
@@ -62,14 +39,16 @@ for (const piece of PIECES) {
     if (g && n.tick - g[0].tick <= ONSET) g.push(n); else groups.push([n]);
   }
   const played = new Map(); // 楽器名 → 音の列
+  // 楽器 name に音 n を割り当てる。level はその場での音量の加減 (旋律を少し強く、内声を少し弱くする)
   const give = (name, n, level) => {
     if (!played.has(name)) played.set(name, []);
     const vol = Math.max(1, Math.min(15, n.vol + I[name].gain + level));
     played.get(name).push({ tick: n.tick, len: Math.max(1, Math.round(n.gate)), note: n.note, vol });
   };
+  // 同時に鳴り始めた音ごとに、その時刻の区間の編成に従って割り振る。全部が低い音なら、旋律も低音の楽器に任せる
   for (const g of groups) {
     const sec = g[0].tick * secPerTick;
-    const [, melody, inner, low] = piece.sections.findLast((s) => s[0] <= sec);
+    const { melody, inner, bass: low } = piece.sections.findLast((s) => s.from <= sec);
     const sorted = [...g].sort((a, b) => a.note - b.note);
     const top = sorted[sorted.length - 1];
     const bottom = sorted[0];
@@ -98,8 +77,8 @@ for (const piece of PIECES) {
       c.len = Math.max(...c.notes.map((n) => n.len));
       let lane = lanes.find((l) => l.end <= c.tick);
       if (!lane) {
-        // 空きがなければ LANES の本数まで増やし、それ以上は、いちばん早く終わるパートの前の音を切る
-        if (lanes.length < (LANES[name] ?? 1)) lanes.push((lane = { end: 0, chords: [] }));
+        // 空きがなければ 上限 (lanes) の本数まで増やし、それ以上は、いちばん早く終わるパートの前の音を切る
+        if (lanes.length < it.lanes) lanes.push((lane = { end: 0, chords: [] }));
         else {
           lane = lanes.reduce((x, y) => (x.end <= y.end ? x : y));
           const prev = lane.chords[lane.chords.length - 1];
@@ -107,6 +86,7 @@ for (const piece of PIECES) {
         }
       }
       const prev = lane.chords[lane.chords.length - 1];
+      // つなげて吹く楽器は、前の音を次の音の頭まで伸ばして、短いすきまを埋める
       if (it.legato && prev && c.tick - (prev.tick + prev.len) < LEGATO_GAP) prev.len = c.tick - prev.tick;
       lane.chords.push(c);
       lane.end = c.tick + c.len;
@@ -114,6 +94,7 @@ for (const piece of PIECES) {
     for (const lane of lanes) {
       const partName = LETTERS[parts.length];
       if (!partName) throw new Error('パートが多すぎる');
+      // いちばん多い辺りの音量 (中央値) をパートの音量にし、違う音にだけ個別に付ける
       const vols = lane.chords.map((c) => c.notes[0].vol).sort((a, b) => a - b);
       const vol = vols[vols.length >> 1];
       parts.push({

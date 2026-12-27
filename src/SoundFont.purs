@@ -152,122 +152,67 @@ drumBank = 128
 
 -- ---------------------------------------------------------------- generator の番号
 
--- | 波形の始まり・終わり・繰り返しの始まり・終わりをずらすサンプル数。Coarse の付くものは 32768 サンプル単位
-gStartOffset :: Int
-gStartOffset = 0
-gEndOffset :: Int
-gEndOffset = 1
-gLoopStartOffset :: Int
-gLoopStartOffset = 2
-gLoopEndOffset :: Int
-gLoopEndOffset = 3
-gStartCoarse :: Int
-gStartCoarse = 4
--- | ローパスフィルタのカットオフ (8.176 Hz からのセント)
-gFilterFc :: Int
-gFilterFc = 8
--- | フィルタの共振 (0.1 dB 単位)
-gFilterQ :: Int
-gFilterQ = 9
--- | モジュレーションエンベロープが、カットオフを動かす量 (セント)
-gModEnvToFc :: Int
-gModEnvToFc = 11
--- | ここから下はモジュレーションエンベロープ。時間はタイムセント (0 が 1 秒、-1200 で半分)
-gModDelay :: Int
-gModDelay = 25
-gModAttack :: Int
-gModAttack = 26
-gModHold :: Int
-gModHold = 27
-gModDecay :: Int
-gModDecay = 28
--- | 最大からの下がり (0.1% 単位)
-gModSustain :: Int
-gModSustain = 29
--- | 高い鍵ほど、hold・decay を短くする割合 (タイムセント / 鍵)
-gKeyToModHold :: Int
-gKeyToModHold = 31
-gKeyToModDecay :: Int
-gKeyToModDecay = 32
--- | ここから下は LFO。揺れの深さ (音程とカットオフはセント、音量は 0.1 dB 単位)
-gModLfoToPitch :: Int
-gModLfoToPitch = 5
-gVibLfoToPitch :: Int
-gVibLfoToPitch = 6
-gModLfoToFc :: Int
-gModLfoToFc = 10
-gModLfoToVolume :: Int
-gModLfoToVolume = 13
--- | LFO が始まるまでの時間と、速さ (8.176 Hz からのセント)
-gModLfoDelay :: Int
-gModLfoDelay = 21
-gModLfoFreq :: Int
-gModLfoFreq = 22
-gVibLfoDelay :: Int
-gVibLfoDelay = 23
-gVibLfoFreq :: Int
-gVibLfoFreq = 24
-gEndCoarse :: Int
-gEndCoarse = 12
--- | 定位 (-500 左 〜 500 右)
-gPan :: Int
-gPan = 17
--- | ここから下は音量のエンベロープ。時間はタイムセント
-gDelay :: Int
-gDelay = 33
-gAttack :: Int
-gAttack = 34
-gHold :: Int
-gHold = 35
-gDecay :: Int
-gDecay = 36
--- | 最大からの減衰 (0.1 dB 単位)
-gSustain :: Int
-gSustain = 37
-gRelease :: Int
-gRelease = 38
--- | 高い鍵ほど、hold・decay を短くする割合 (タイムセント / 鍵)
-gKeyToHold :: Int
-gKeyToHold = 39
-gKeyToDecay :: Int
-gKeyToDecay = 40
--- | プリセットが使う楽器の番号
-gInstrument :: Int
-gInstrument = 41
--- | 鳴らす鍵の範囲 (下位 8 ビットが下限、上位 8 ビットが上限)
-gKeyRange :: Int
-gKeyRange = 43
--- | 鳴らすベロシティの範囲 (同じ形)
-gVelRange :: Int
-gVelRange = 44
-gLoopStartCoarse :: Int
-gLoopStartCoarse = 45
--- | 音量を下げる量 (0.1 dB 単位)
-gAttenuation :: Int
-gAttenuation = 48
-gLoopEndCoarse :: Int
-gLoopEndCoarse = 50
--- | 音程のずれ (半音)
-gCoarseTune :: Int
-gCoarseTune = 51
--- | 音程のずれ (セント)
-gFineTune :: Int
-gFineTune = 52
--- | 楽器が使う波形の番号
-gSampleId :: Int
-gSampleId = 53
--- | 繰り返しの種類 (1 と 3 は繰り返す)
-gSampleModes :: Int
-gSampleModes = 54
--- | 鍵 1 つで変わる音程 (セント。普通は 100、0 ならどの鍵でも同じ高さ)
-gScaleTuning :: Int
-gScaleTuning = 56
--- | 排他クラス。同じ番号の音は同時に鳴らない (ハイハットの開閉など)
-gExclusive :: Int
-gExclusive = 57
--- | 波形をそのままの高さで鳴らす鍵 (-1 なら波形の見出しの値を使う)
-gRootKey :: Int
-gRootKey = 58
+-- | 指定の項目 (generator) の番号。SoundFont 2.04 の規格で決まっている値で、使うものだけを挙げる
+param ::
+  { startOffset :: Int, endOffset :: Int, loopStartOffset :: Int, loopEndOffset :: Int, startCoarse :: Int, endCoarse :: Int, loopStartCoarse :: Int, loopEndCoarse :: Int
+  , sampleModes :: Int
+  , filterFc :: Int, filterQ :: Int
+  , modEnvToFc :: Int
+  , modDelay :: Int, modAttack :: Int, modHold :: Int, modDecay :: Int, modSustain :: Int
+  , keyToModHold :: Int, keyToModDecay :: Int
+  , modLfoToPitch :: Int, vibLfoToPitch :: Int, modLfoToFc :: Int, modLfoToVolume :: Int
+  , modLfoDelay :: Int, modLfoFreq :: Int, vibLfoDelay :: Int, vibLfoFreq :: Int
+  , pan :: Int, attenuation :: Int
+  , delay :: Int, attack :: Int, hold :: Int, decay :: Int, sustain :: Int, release :: Int
+  , keyToHold :: Int, keyToDecay :: Int
+  , coarseTune :: Int, fineTune :: Int, scaleTuning :: Int
+  , rootKey :: Int
+  , keyRange :: Int, velRange :: Int
+  , exclusive :: Int
+  , instrument :: Int, sampleId :: Int
+  }
+param =
+  -- 波形の始まり・終わり・繰り返しの始まり・終わりをずらすサンプル数。Coarse の付くものは 32768 サンプル単位
+  { startOffset: 0, endOffset: 1, loopStartOffset: 2, loopEndOffset: 3, startCoarse: 4, endCoarse: 12, loopStartCoarse: 45, loopEndCoarse: 50
+  -- 繰り返しの種類 (1 と 3 は繰り返す)
+  , sampleModes: 54
+  -- ローパスフィルタのカットオフ (8.176 Hz からのセント) と、共振 (0.1 dB 単位)
+  , filterFc: 8, filterQ: 9
+  -- モジュレーションエンベロープ: カットオフを動かす量 (セント)
+  , modEnvToFc: 11
+  -- その時間 (タイムセント。0 が 1 秒、-1200 で半分) と、最大からの下がり (0.1% 単位)
+  , modDelay: 25, modAttack: 26, modHold: 27, modDecay: 28, modSustain: 29
+  -- 高い鍵ほど、その hold・decay を短くする割合 (タイムセント / 鍵)
+  , keyToModHold: 31, keyToModDecay: 32
+  -- LFO の揺れの深さ (音程とカットオフはセント、音量は 0.1 dB 単位)。vibLfo はビブラート専用
+  , modLfoToPitch: 5, vibLfoToPitch: 6, modLfoToFc: 10, modLfoToVolume: 13
+  -- LFO が始まるまでの時間 (タイムセント) と、速さ (8.176 Hz からのセント)
+  , modLfoDelay: 21, modLfoFreq: 22, vibLfoDelay: 23, vibLfoFreq: 24
+  -- 定位 (-500 左 〜 500 右) と、音量を下げる量 (0.1 dB 単位)
+  , pan: 17, attenuation: 48
+  -- 音量のエンベロープ: 時間 (タイムセント) と、最大からの減衰 (0.1 dB 単位)
+  , delay: 33, attack: 34, hold: 35, decay: 36, sustain: 37, release: 38
+  -- 高い鍵ほど、その hold・decay を短くする割合 (タイムセント / 鍵)
+  , keyToHold: 39, keyToDecay: 40
+  -- 音程のずれ (半音とセント) と、鍵 1 つで変わる音程 (セント。普通は 100、0 ならどの鍵でも同じ高さ)
+  , coarseTune: 51, fineTune: 52, scaleTuning: 56
+  -- 波形をそのままの高さで鳴らす鍵 (-1 なら波形の見出しの値を使う)
+  , rootKey: 58
+  -- 鳴らす鍵とベロシティの範囲 (下位 8 ビットが下限、上位 8 ビットが上限)
+  , keyRange: 43, velRange: 44
+  -- 排他クラス。同じ番号の音は同時に鳴らない (ハイハットの開閉など)
+  , exclusive: 57
+  -- 指す先の番号: プリセットが使う楽器と、楽器が使う波形
+  , instrument: 41, sampleId: 53
+  }
+
+-- | 表 (pdta の中) の 1 項目のバイト数。phdr プリセットの見出し、inst 楽器の見出し、bag 区画、gen 指定、shdr 波形の見出し
+itemSize :: { phdr :: Int, inst :: Int, bag :: Int, gen :: Int, shdr :: Int }
+itemSize = { phdr: 38, inst: 22, bag: 4, gen: 4, shdr: 46 }
+
+-- | エンベロープの、これより短い時間は 0 とみなさずこの長さにする (秒。指数の変化には 0 秒が使えないため)
+minDecay :: Number
+minDecay = 0.001
 
 -- | 時間の指定の「0 秒」にあたる値。時間は 1 秒を 0 とするセント (1200 で 2 倍) で書かれ、-12000 で約 1 ミリ秒になる
 noTime :: Int
@@ -316,18 +261,18 @@ wheelVibrato = 50.0
 -- | 指定が無いときの値 (ここに無いものは 0)
 defaults :: Gens
 defaults = Map.fromFoldable
-  [ Tuple gFilterFc openCutoff, Tuple gDelay noTime, Tuple gAttack noTime, Tuple gHold noTime, Tuple gDecay noTime
-  , Tuple gRelease noTime, Tuple gModDelay noTime, Tuple gModAttack noTime, Tuple gModHold noTime, Tuple gModDecay noTime
-  , Tuple gModLfoDelay noTime, Tuple gVibLfoDelay noTime
-  , Tuple gScaleTuning 100, Tuple gRootKey (-1)
+  [ Tuple param.filterFc openCutoff, Tuple param.delay noTime, Tuple param.attack noTime, Tuple param.hold noTime, Tuple param.decay noTime
+  , Tuple param.release noTime, Tuple param.modDelay noTime, Tuple param.modAttack noTime, Tuple param.modHold noTime, Tuple param.modDecay noTime
+  , Tuple param.modLfoDelay noTime, Tuple param.vibLfoDelay noTime
+  , Tuple param.scaleTuning 100, Tuple param.rootKey (-1)
   ]
 
 -- | プリセット側の指定を、楽器側の値に足せる項目 (波形の位置や範囲などは足さない)
 additive :: Array Int
 additive =
-  [ gFilterFc, gFilterQ, gPan, gDelay, gAttack, gHold, gDecay, gSustain, gRelease, gKeyToHold, gKeyToDecay, gAttenuation, gCoarseTune, gFineTune, gScaleTuning
-  , gModEnvToFc, gModDelay, gModAttack, gModHold, gModDecay, gModSustain, gKeyToModHold, gKeyToModDecay
-  , gModLfoToPitch, gVibLfoToPitch, gModLfoToFc, gModLfoToVolume, gModLfoDelay, gModLfoFreq, gVibLfoDelay, gVibLfoFreq
+  [ param.filterFc, param.filterQ, param.pan, param.delay, param.attack, param.hold, param.decay, param.sustain, param.release, param.keyToHold, param.keyToDecay, param.attenuation, param.coarseTune, param.fineTune, param.scaleTuning
+  , param.modEnvToFc, param.modDelay, param.modAttack, param.modHold, param.modDecay, param.modSustain, param.keyToModHold, param.keyToModDecay
+  , param.modLfoToPitch, param.vibLfoToPitch, param.modLfoToFc, param.modLfoToVolume, param.modLfoDelay, param.modLfoFreq, param.vibLfoDelay, param.vibLfoFreq
   ]
 
 -- ================================================================== ファイルの解析
@@ -380,27 +325,29 @@ build view buffers = do
   smpl <- case A.find (\c -> c.id == "smpl") (listOf "sdta") of
     Just c -> Right c
     Nothing -> Left "broken"
-  phdr <- table "phdr" 38
-  pbag <- table "pbag" 4
-  pgen <- table "pgen" 4
-  inst <- table "inst" 22
-  ibag <- table "ibag" 4
-  igen <- table "igen" 4
-  shdr <- table "shdr" 46
+  phdr <- table "phdr" itemSize.phdr
+  pbag <- table "pbag" itemSize.bag
+  pgen <- table "pgen" itemSize.gen
+  inst <- table "inst" itemSize.inst
+  ibag <- table "ibag" itemSize.bag
+  igen <- table "igen" itemSize.gen
+  shdr <- table "shdr" itemSize.shdr
   -- 種類の 0x10 は圧縮した波形 (SF3)
-  when (A.any (\i -> u16 view (shdr.at + i * 46 + 44) / 16 `mod` 2 == 1) (rangeTo 0 shdr.count)) (Left "compressed")
+  when (A.any (\i -> u16 view (shdr.at + i * itemSize.shdr + 44) / 16 `mod` 2 == 1) (rangeTo 0 shdr.count)) (Left "compressed")
   let
     samples = times shdr.count (readSample view shdr)
     -- 楽器を先に読んでおき、プリセットから番号で引く (同じ楽器を、いくつものプリセットが使う)
     instruments = times inst.count \i ->
-      let p = inst.at + i * 22
-      in splitGlobal gSampleId (zones view ibag igen (u16 view (p + 20)) (u16 view (p + 42)))
+      let p = inst.at + i * itemSize.inst
+      in splitGlobal param.sampleId (zones view ibag igen (u16 view (p + 20)) (u16 view (p + 20 + itemSize.inst)))
+    -- プリセットの見出しは、+20 音色番号、+22 バンク、+24 最初の区画の番号 (終わりは、次の見出しの同じ場所)。
+    -- 楽器の見出し (上) では、+20 が最初の区画の番号
     preset i =
       let
-        p = phdr.at + i * 38
-        ps = splitGlobal gInstrument (zones view pbag pgen (u16 view (p + 24)) (u16 view (p + 62)))
+        p = phdr.at + i * itemSize.phdr
+        ps = splitGlobal param.instrument (zones view pbag pgen (u16 view (p + 24)) (u16 view (p + 24 + itemSize.phdr)))
         -- プリセットの区画ごとに、指している楽器の区画をすべて重ねる
-        regions = ps.locals >>= \pz -> case Map.lookup gInstrument pz >>= A.index instruments of
+        regions = ps.locals >>= \pz -> case Map.lookup param.instrument pz >>= A.index instruments of
           Nothing -> []
           Just ins -> ins.locals # A.mapMaybe \iz ->
             -- Map.union は左が優先: 個別の指定 → 全体の指定 → 規格の既定値、の順に探すことになる
@@ -414,7 +361,7 @@ build view buffers = do
 -- | 位置 (start など) は smpl の先頭から数えたサンプル数。key は元の音程 (MIDI の番号)、correction はそのずれ (セント)
 readSample :: View -> Table -> Int -> Sample
 readSample view shdr i =
-  let p = shdr.at + i * 46
+  let p = shdr.at + i * itemSize.shdr
   in
     { start: u32 view (p + 20), end: u32 view (p + 24), loopStart: u32 view (p + 28), loopEnd: u32 view (p + 32)
     , rate: u32 view (p + 36), key: u8 view (p + 40), correction: i8 view (p + 41)
@@ -426,15 +373,15 @@ readSample view shdr i =
 zones :: View -> Table -> Table -> Int -> Int -> Array Gens
 zones view bags gens from to = times (max 0 (min to bags.count - from)) \i ->
   let
-    first = u16 view (bags.at + (from + i) * 4)
-    next = u16 view (bags.at + (from + i + 1) * 4)
+    first = u16 view (bags.at + (from + i) * itemSize.bag)
+    next = u16 view (bags.at + (from + i + 1) * itemSize.bag)
   in
-    foldl (\m j -> let p = gens.at + j * 4 in Map.insert (u16 view p) (amount (u16 view p) p) m)
+    foldl (\m j -> let p = gens.at + j * itemSize.gen in Map.insert (u16 view p) (amount (u16 view p) p) m)
       Map.empty (A.filter (_ < gens.count) (rangeTo first next))
   where
   -- 範囲と番号は符号なし、ほかは符号付き
   amount oper p =
-    if oper == gKeyRange || oper == gVelRange || oper == gInstrument || oper == gSampleId then u16 view (p + 2)
+    if oper == param.keyRange || oper == param.velRange || oper == param.instrument || oper == param.sampleId then u16 view (p + 2)
     else i16 view (p + 2)
 
 -- | 区画を、全体の指定 (ほかの区画すべてに効く) と個別の指定に分ける。
@@ -452,7 +399,7 @@ splitGlobal link zs = { global, locals: A.filter (Map.member link) zs }
 -- | 音域や強さの範囲が重ならないときと、波形の位置が正しくないとき (total は波形全体の長さ) は Nothing
 region :: Array Sample -> Int -> Gens -> Gens -> Maybe Region
 region samples total pg ig = do
-  sample <- Map.lookup gSampleId ig
+  sample <- Map.lookup param.sampleId ig
   s <- A.index samples sample
   let
     -- 範囲は 2 つのバイト (下が最小、上が最大)。両方の指定の重なる所を使う。
@@ -463,8 +410,8 @@ region samples total pg ig = do
         q = fromMaybe 0xFF00 (Map.lookup oper pg)
       in
         { lo: max (r `mod` 256) (q `mod` 256), hi: min (r / 256) (q / 256) }
-    keys = range gKeyRange
-    vels = range gVelRange
+    keys = range param.keyRange
+    vels = range param.velRange
     -- 足せる項目 (additive) だけに、プリセット側の値を足す。波形の位置や範囲などは足さない
     gens = foldl (\m oper -> maybe m (\v -> Map.insertWith (+) oper v m) (Map.lookup oper pg)) ig additive
   if keys.lo > keys.hi || vels.lo > vels.hi || s.end > total || s.start >= s.end || s.rate <= 0 then Nothing
@@ -548,7 +495,11 @@ gen g oper = fromMaybe 0 (Map.lookup oper g)
 
 -- | タイムセント → 秒
 seconds :: Int -> Number
-seconds tc = pow 2.0 (Int.toNumber tc / 1200.0)
+seconds = ratioOf <<< Int.toNumber
+
+-- | セント (1200 で 1 オクターブ) → 比。音程のほか、同じ単位で書かれた時間にも使う
+ratioOf :: Number -> Number
+ratioOf cents = pow 2.0 (cents / 1200.0)
 
 -- | 減衰 (dB) → 振幅の比
 amplitude :: Number -> Number
@@ -569,61 +520,61 @@ startRegion font ctx out ev key r t = case A.index font.samples r.sample of
     let
       g = r.gens
       offset fine coarse = gen g fine + gen g coarse * coarseStep
-      start = clamp s.start (s.end - 1) (s.start + offset gStartOffset gStartCoarse)
-      end = clamp (start + 1) s.end (s.end + offset gEndOffset gEndCoarse)
-      loopStart = s.loopStart + offset gLoopStartOffset gLoopStartCoarse
-      loopEnd = s.loopEnd + offset gLoopEndOffset gLoopEndCoarse
+      start = clamp s.start (s.end - 1) (s.start + offset param.startOffset param.startCoarse)
+      end = clamp (start + 1) s.end (s.end + offset param.endOffset param.endCoarse)
+      loopStart = s.loopStart + offset param.loopStartOffset param.loopStartCoarse
+      loopEnd = s.loopEnd + offset param.loopEndOffset param.loopEndCoarse
       rate = sampleRateOf s
       -- 1 と 3 はループする
-      loop = gen g gSampleModes `mod` 2 == 1 && loopStart >= start && loopEnd <= end && loopEnd > loopStart
-      root = if gen g gRootKey >= 0 then gen g gRootKey else if s.key <= maxNote then s.key else middleC
-      cents = Int.toNumber ((key - root) * gen g gScaleTuning + gen g gCoarseTune * 100 + gen g gFineTune + s.correction)
-      fc = clamp minCutoff openCutoff (gen g gFilterFc)
+      loop = gen g param.sampleModes `mod` 2 == 1 && loopStart >= start && loopEnd <= end && loopEnd > loopStart
+      root = if gen g param.rootKey >= 0 then gen g param.rootKey else if s.key <= maxNote then s.key else middleC
+      cents = Int.toNumber ((key - root) * gen g param.scaleTuning + gen g param.coarseTune * 100 + gen g param.fineTune + s.correction)
+      fc = clamp minCutoff openCutoff (gen g param.filterFc)
       -- 高い音ほど短くする指定のある時間 (中央のドを基準に、1 鍵ごとに perKey の分だけ変える)
       keyScaled oper perKey = seconds (clamp noTime maxTime (gen g oper + (middleC - key) * gen g perKey))
-      attenuation = attenuationFactor * Int.toNumber (clamp 0 maxAttenuation (gen g gAttenuation)) / 10.0
-      sustainDb = Int.toNumber (clamp 0 1000 (gen g gSustain)) / 10.0
-      release = clamp minRelease maxRelease (seconds (gen g gRelease))
-      envCents = depth gModEnvToFc
+      attenuation = attenuationFactor * Int.toNumber (clamp 0 maxAttenuation (gen g param.attenuation)) / 10.0
+      sustainDb = Int.toNumber (clamp 0 1000 (gen g param.sustain)) / 10.0
+      release = clamp minRelease maxRelease (seconds (gen g param.release))
+      envCents = depth param.modEnvToFc
       -- モジュレーションの sustain は、最大からの下がり (0.1% 単位)。decay は全部下がりきるまでの時間
-      modDrop = Int.toNumber (clamp 0 1000 (gen g gModSustain)) / 1000.0
+      modDrop = Int.toNumber (clamp 0 1000 (gen g param.modSustain)) / 1000.0
       depth i = Int.toNumber (clamp (-maxDepth) maxDepth (gen g i))
-      lfoCutoff = depth gModLfoToFc
+      lfoCutoff = depth param.modLfoToFc
       -- カットオフが開いたままで、動かないときは、フィルタを通さない
       filtered = fc < openCutoff || envCents < 0.0 || lfoCutoff /= 0.0
-      hertz c = centZeroHz * pow 2.0 (Int.toNumber c / 1200.0)
+      hertz c = centZeroHz * ratioOf (Int.toNumber c)
       -- 音量の揺れ (指定は 0.1 dB 単位)。大きくなりすぎないように ±24 dB までにする
-      tremolo = Int.toNumber (clamp (-maxTremolo) maxTremolo (gen g gModLfoToVolume)) / 10.0
+      tremolo = Int.toNumber (clamp (-maxTremolo) maxTremolo (gen g param.modLfoToVolume)) / 10.0
     buffer <- bufferOf font r.sample s start end
     voice <- startVoice ctx out buffer
-      { speed: pow 2.0 (cents / 1200.0)
+      { speed: ratioOf cents
       , loop
       , loopStart: Int.toNumber (loopStart - start) / rate
       , loopEnd: Int.toNumber (loopEnd - start) / rate
       , gain: max 1.0e-4 (ev.gain * outputLevel * amplitude attenuation)
-      , pan: clamp (-1.0) 1.0 (Int.toNumber (gen g gPan) / 500.0 + Int.toNumber (ev.pan - centerPan) / 63.0)
-      , delay: seconds (gen g gDelay)
-      , attack: seconds (gen g gAttack)
-      , hold: keyScaled gHold gKeyToHold
+      , pan: clamp (-1.0) 1.0 (Int.toNumber (gen g param.pan) / 500.0 + Int.toNumber (ev.pan - centerPan) / 63.0)
+      , delay: seconds (gen g param.delay)
+      , attack: seconds (gen g param.attack)
+      , hold: keyScaled param.hold param.keyToHold
       -- 規格の decay は 100 dB 下がる時間なので、サステインの大きさまでの分にする
-      , decay: max 0.001 (keyScaled gDecay gKeyToDecay * sustainDb / 100.0)
+      , decay: max minDecay (keyScaled param.decay param.keyToDecay * sustainDb / 100.0)
       , sustain: amplitude sustainDb
       , cutoff: if filtered then hertz fc else 0.0
       -- 規格の Q は 0 で平ら、Web Audio の Q は -3.01 dB で平らなので、その分をずらす
-      , q: Int.toNumber (gen g gFilterQ) / 10.0 - 3.01
+      , q: Int.toNumber (gen g param.filterQ) / 10.0 - 3.01
       , envCents
       , envSustain: envCents * (1.0 - modDrop)
-      , envDelay: seconds (gen g gModDelay)
-      , envAttack: seconds (gen g gModAttack)
-      , envHold: keyScaled gModHold gKeyToModHold
-      , envDecay: max 0.001 (keyScaled gModDecay gKeyToModDecay * modDrop)
-      , vibDelay: seconds (gen g gVibLfoDelay)
-      , vibFreq: hertz (gen g gVibLfoFreq)
+      , envDelay: seconds (gen g param.modDelay)
+      , envAttack: seconds (gen g param.modAttack)
+      , envHold: keyScaled param.modHold param.keyToModHold
+      , envDecay: max minDecay (keyScaled param.modDecay param.keyToModDecay * modDrop)
+      , vibDelay: seconds (gen g param.vibLfoDelay)
+      , vibFreq: hertz (gen g param.vibLfoFreq)
       -- MML の m (ビブラートの深さ) は、SoundFont の標準の割り当て (モジュレーションホイール) と同じく、最大 ±50 セントを足す
-      , vibPitch: depth gVibLfoToPitch + Int.toNumber ev.modDepth / 127.0 * wheelVibrato
-      , lfoDelay: seconds (gen g gModLfoDelay)
-      , lfoFreq: hertz (gen g gModLfoFreq)
-      , lfoPitch: depth gModLfoToPitch
+      , vibPitch: depth param.vibLfoToPitch + Int.toNumber ev.modDepth / 127.0 * wheelVibrato
+      , lfoDelay: seconds (gen g param.modLfoDelay)
+      , lfoFreq: hertz (gen g param.modLfoFreq)
+      , lfoPitch: depth param.modLfoToPitch
       , lfoCutoff
       , lfoVolume: tremolo
       }
@@ -642,13 +593,14 @@ play player ctx out now at events = do
     let t = max now (at ev)
     if ev.on then noteOn t ev else noteOff t ev.v
   where
+  -- 鳴らす: 鍵と強さに合う鳴らし方 (いくつか重なることもある) を、すべて同時に始める
   noteOn t ev = do
     let
       to = target ev.patch ev.note
       vel = clamp 1 127 (Int.round (ev.gain * 127.0))
       matched = A.filter (\r -> to.key >= r.keyLo && to.key <= r.keyHi && vel >= r.velLo && vel <= r.velHi)
         (regionsOf player.font to.bank to.program to.drum)
-      classes = A.nub (A.filter (_ /= 0) (map (\r -> gen r.gens gExclusive) matched))
+      classes = A.nub (A.filter (_ /= 0) (map (\r -> gen r.gens param.exclusive) matched))
       classKey c = presetKey to.bank to.program * 128 + c
     -- 同じボイスで鳴っている音と、同じ排他クラスの音を止める
     noteCut t ev.v
@@ -656,17 +608,19 @@ play player ctx out now at events = do
       ex <- Ref.read player.exclusive
       for_ (fromMaybe [] (Map.lookup (classKey c) ex)) \s -> releaseVoice s.voice t cutSeconds
     started <- map A.catMaybes $ for matched \r ->
-      map (map \s -> { s, loops: gen r.gens gSampleModes `mod` 2 == 1, cls: gen r.gens gExclusive }) (startRegion player.font ctx out ev to.key r t)
+      map (map \s -> { s, loops: gen r.gens param.sampleModes `mod` 2 == 1, cls: gen r.gens param.exclusive }) (startRegion player.font ctx out ev to.key r t)
     -- ドラムは離す操作を無視して、波形の終わりまで鳴らす (ループする波形を除く)
     let held = map _.s (A.filter (\x -> not to.drum || x.loops) started)
     Ref.modify_ (Map.insert ev.v held) player.held
     for_ classes \c ->
       Ref.modify_ (Map.insert (classKey c) (map _.s (A.filter (\x -> x.cls == c) started))) player.exclusive
     when player.live $ Ref.modify_ (_ <> map (\x -> { v: ev.v, s: x.s }) started) player.sounding
+  -- 離す: 音色の指定した長さで消していく
   noteOff t v = do
     h <- Ref.read player.held
     for_ (fromMaybe [] (Map.lookup v h)) \s -> releaseVoice s.voice t s.release
     Ref.write (Map.delete v h) player.held
+  -- 切る: 同じボイスの次の音のために、ごく短く消す
   noteCut t v = do
     h <- Ref.read player.held
     for_ (fromMaybe [] (Map.lookup v h)) \s -> releaseVoice s.voice t cutSeconds

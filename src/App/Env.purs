@@ -108,11 +108,13 @@ saveDelayMs = 300
 -- | アプリの状態をすべて作る (音色バンクを読み込み、Ref を初期化する)
 newEnv :: Effect Env
 newEnv = do
+  -- 音色: バンク、編集中の音色番号、コピーした音色、保存の予約
   b <- loadBank
   bank <- Ref.new b
   curPatch <- Ref.new 0
   clipboard <- Ref.new Nothing
   saveTimer <- Ref.new 0
+  -- 再生: 曲、始めた時刻、次に鳴らすイベントの番号、ループで進んだ秒数、予約のタイマー、画面に反映するイベントの列
   song <- Ref.new Nothing
   playing <- Ref.new false
   startTime <- Ref.new 0.0
@@ -122,7 +124,9 @@ newEnv = do
   uiQueue <- Ref.new []
   polyState <- Ref.new Map.empty
   tracks <- Ref.new []
+  -- 音色編集の表示を合わせる処理
   updaters <- Ref.new []
+  -- 鍵盤: 押している鍵とボイス、ボイスを使った順番、PC キーボードのオクターブと押しているキー、光らせた鍵
   held <- Ref.new Map.empty
   voiceLastUse <- Ref.new Map.empty
   useCounter <- Ref.new 0
@@ -131,6 +135,7 @@ newEnv = do
   pcHeld <- Ref.new Map.empty
   lastKeyState <- Ref.new Map.empty
   previewSeq <- Ref.new 0
+  -- MML 欄: 書き換えたか、保存の予約、選んでいた曲、読み込んだときの MML
   songDirty <- Ref.new false
   saveSongTimer <- Ref.new 0
   lastSel <- Ref.new "0"

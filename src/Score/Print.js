@@ -1,8 +1,12 @@
 import texTemplate from '../tex-template.js';
+import layoutData from '../print-layout.js';
 import glyphData from '../glyphs.txt';
 
 // PDF を書く描画先 (Canvas 2D の代わりに使う) と、ZIP の組み立て。
 // 割り付けと「何を描くか」は Print.purs が決め、ここはファイルの形式だけを扱う
+
+// 紙面の設定 (src/Score/layout.json。tools/gen_data.mjs が確かめたもの)
+export const layout = layoutData;
 
 // ================================================================== 共通
 const latin1 = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0)); // 文字コードが 255 までの文字列 → バイト列

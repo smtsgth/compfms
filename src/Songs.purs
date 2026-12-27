@@ -5,7 +5,7 @@
 -- |
 -- |   分類は、オリジナル曲 (このアプリ用に作曲したもの)、クラシック・民謡 (著作権の切れた (パブリックドメインの)
 -- |   曲を編曲したもの)、テストの 3 つ。
-module Songs (SongEntry, sampleSongs) where
+module Songs (SongEntry, renamedSongs, sampleSongs) where
 
 import Prelude
 
@@ -23,6 +23,10 @@ type Builtin = { group :: String, name :: String, mml :: String, make :: String,
 
 -- | 内蔵曲の一覧 (tools/gen_data.mjs がまとめたもの。実体は Songs.js)
 foreign import builtin :: Array Builtin
+
+-- | 曲名を直した曲の、前の名前と今の名前 (曲名の始まりの部分。src/Songs/renamed.json)。
+-- | 曲リストは曲名で曲を覚えているので、前の名前で保存されたリストを読むときに使う
+foreign import renamedSongs :: Array { old :: String, new :: String }
 
 -- | 音色番号 → 音色名 (音色一覧の曲の説明用)
 patchName :: Int -> String

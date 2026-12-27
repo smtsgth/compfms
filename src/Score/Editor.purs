@@ -269,6 +269,7 @@ setupPanel env = do
 -- | ツールバー: 音長・入力モード・付点・3 連符・休符・和音・削除・半音の上げ下げ (押した後は楽譜へ戻る)
 setupEditButtons :: Env -> Effect Unit
 setupEditButtons env = do
+  -- 釦を押した後も、続けてキーボードで入力できるように、楽譜へ操作を戻す
   let refocus = D.focus env.scroller
   -- 音長と入力モードのボタンは、data-len・data-mode の値を使う
   lens <- D.qsa "#scLens button"
@@ -281,6 +282,7 @@ setupEditButtons env = do
     m <- D.getData b "mode"
     setMode env m
     refocus
+  -- 付点と 3 連符
   D.on' "#scDot" "click" do
     Ref.modify_ (\st -> st { dotted = not st.dotted }) env.st
     afterLenChange env
@@ -334,6 +336,7 @@ setupPlayButtons env = do
 -- | 曲全体の設定: 拍子・テンポ (曲頭と、カーソル位置からの変更)・小節数
 setupSongSettings :: Env -> Effect Unit
 setupSongSettings env = do
+  -- 拍子 ("3/4" のような値)
   meter <- D.qs "#scMeter"
   D.on meter "change" \_ -> do
     v <- D.getValue meter
@@ -500,6 +503,7 @@ partField env id key fmtId = do
     st <- Ref.read env.st
     let p = curPart st
     pu <- Ref.read pushed
+    -- つまみを動かし続けている間は、元に戻す記録を最初の 1 回だけにする (離すと change が届き、次からまた記録する)
     unless pu do
       pushUndo env
       Ref.write true pushed

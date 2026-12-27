@@ -589,7 +589,9 @@ readGrace insts st0 x =
   let
     st = readSlurs voice st0 x
     grace = kid "grace" x
+    -- grace 要素の属性。slash 斜線の付いた短い前打音、steal-time-previous 前の音の時間を使う (= 後打音)
     mark k = grace >>= attr k
+    -- 和音の装飾音は、直前の装飾音に音を足す
     add p =
       let n = noteAt x p 0.0 0.0 (any (_ == voice) (Map.values st.slurs))
       in case A.unsnoc st.graces of
@@ -626,6 +628,7 @@ noteAt x p start len slurred =
   , step: p.step
   , alter: p.alter
   , ornament: Nothing
+  -- 鳴らす長さの割合。記号がなければ -1 (パートの設定に従う)
   , q:
       if A.elem "staccatissimo" articulations || A.elem "spiccato" articulations then qStaccatissimo
       else if A.elem "staccato" articulations then qStaccato
@@ -636,6 +639,7 @@ noteAt x p start len slurred =
   , tieStop: A.elem "stop" ties
   }
   where
+  -- 音の切り方の記号 (スタッカートなど) と、タイの始まり・終わり
   articulations = A.concatMap (map nameOf <<< A.concatMap allKids <<< kids "articulations") (kids "notations" x)
   ties = A.mapMaybe (attr "type") (kids "tie" x)
 
@@ -1210,6 +1214,7 @@ toQNote loudest p staff n =
 melodyPart :: String -> Array QNote -> SM.Part
 melodyPart name ns =
   let
+    -- パートの設定は、いちばん多い値にする (違う音にだけ個別に付けるので、MML が短くなる)
     vol = mostCommon (map _.vol ns) Mml.defaultVol
     patch = mostCommon (map _.patch ns) 0
     pan = mostCommon (map _.pan ns) centerPan

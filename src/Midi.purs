@@ -306,9 +306,11 @@ consume bs n = do
 u8 :: forall r. Bytes r -> ST r Int
 u8 bs = byteAt bs.d <$> consume bs 1
 
+-- | ビッグエンディアンの 2 バイトの数
 u16 :: forall r. Bytes r -> ST r Int
 u16 bs = consume bs 2 <#> \p -> shl (byteAt bs.d p) 8 .|. byteAt bs.d (p + 1)
 
+-- | ビッグエンディアンの 4 バイトの数 (最後の zshr 0 で、符号なしの値にする)
 u32 :: forall r. Bytes r -> ST r Int
 u32 bs = consume bs 4 <#> \p -> (shl (byteAt bs.d p) 24 .|. shl (byteAt bs.d (p + 1)) 16 .|. shl (byteAt bs.d (p + 2)) 8 .|. byteAt bs.d (p + 3)) `zshr` 0
 
@@ -570,8 +572,10 @@ buildScore opts ev =
     meter = case A.find (\m -> m.tick < tpq) ev.meters of
       Just m | A.elem m.d SM.meterDens && m.n >= 1 && m.n <= SM.maxMeterNum -> { num: m.n, den: m.d }
       _ -> SM.defaultMeter
+    -- 読み込めたが、そのままでは表せなかったことを知らせる文
     w1 = if A.any (\m -> m.tick >= tpq && (m.n /= meter.num || m.d /= meter.den)) ev.meters then [ Txt.midi.meterChangeIgnored ] else []
     key = (\k -> clampI (-SM.maxKeyAccs) SM.maxKeyAccs k.sf) <$> A.find (\k -> k.tick < tpq) ev.keys
+    -- チャンネルごとの音の並びに分け、パートの数の上限まで残す
     voices = splitVoices ev.notes
     kept = limitLanes opts.maxParts voices.lanes
     names = partNames (A.length kept.lanes)
@@ -848,6 +852,7 @@ melodyEvents gmOf ch t =
     let
       on = N.round n.tick
       g = gmOf n.patch
+      -- 音色・定位・ビブラートは、前の音から変わったときだけ書く
       program = if g /= maybe (-1) (gmOf <<< _.patch) prev then [ { tick: on, order: 1.5, bytes: [ statusProgram .|. ch, g .&. 0x7f ] } ] else []
       pan = if n.pan /= maybe (-1) _.pan prev then [ { tick: on, order: 1.5, bytes: [ statusControl .|. ch, ccPan, n.pan .&. 0x7f ] } ] else []
       modulation = if n.modDepth /= maybe 0 _.modDepth prev then [ { tick: on, order: 1.5, bytes: [ statusControl .|. ch, ccModulation, n.modDepth .&. 0x7f ] } ] else []

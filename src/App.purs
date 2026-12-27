@@ -293,6 +293,17 @@ fileOf env format song@{ title } text onDone onError = do
 crlf :: String -> String
 crlf = Re.replace (Re.unsafeRegex "\\r?\\n" Re.global) "\r\n"
 
+-- | 曲の MML: 内蔵の曲はそのまま、全曲版の曲は songs/ から取得する (選択欄の値は、内蔵の曲から続けて数えた番号)
+songText :: Ref.Ref (Array SP.LibSong) -> SP.Entry -> (String -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+songText lib e onText onError = case Int.fromString e.value of
+  Just i | Just s <- A.index sampleSongs i -> onText s.mml
+  Just i -> do
+    songs <- Ref.read lib
+    case A.index songs (i - A.length sampleSongs) of
+      Just s -> D.fetchText ("songs/" <> s.file) onText onError
+      Nothing -> onError ""
+  Nothing -> onError ""
+
 -- | 曲リストの一括出力。1 曲ずつファイルにして、最後に 1 つの ZIP で保存する。
 -- | 進み具合は曲リスト一覧の上 (#listExport) に出す。始めた後に「中止」を押すと、作りかけの曲が終わった所でやめる。
 -- | run は出力の番号で、中止や次の出力で進む (番号が変わっていたら、古い出力は止まる)
@@ -303,55 +314,63 @@ setupListExport env lib pk = do
   cancel <- D.qs "#listExportCancel"
   run <- Ref.new 0
   let
-    say text busy = do
+    -- 進み具合を出す。busy は出力の途中か (「中止」のボタンを出す)
+    say busy text = do
       D.setText label text
       D.setHidden box false
       D.setHidden cancel (not busy)
-    -- 曲の MML: 内蔵の曲はそのまま、全曲版の曲は songs/ から取得する
-    textOf e onText onError = case Int.fromString e.value of
-      Just i | Just s <- A.index sampleSongs i -> onText s.mml
-      Just i -> do
-        songs <- Ref.read lib
-        case A.index songs (i - A.length sampleSongs) of
-          Just s -> D.fetchText ("songs/" <> s.file) onText onError
-          Nothing -> onError ""
-      Nothing -> onError ""
     start name format entries = do
       id <- Ref.modify (_ + 1) run
-      let
-        total = A.length entries
-        digits = S.length (show total)
-        number i = S.joinWith "" (A.replicate (digits - S.length (show i)) "0") <> show i
-        formatName = fromMaybe format (lookup format SP.exportFormats)
-        alive k = Ref.read run >>= \now -> when (now == id) k
-        -- 1 曲ずつ順に作る (同時に作ると、長い曲の WAV でメモリーが足りなくなるため)。
-        -- 次の曲は、画面が固まらないように、一度ブラウザに処理を返してから始める
-        step i files failed = alive case A.index entries i of
-          Nothing
-            | A.null files -> say (Txt.songPicker.exportFailed { error: skipped failed }) false
-            | otherwise -> do
-                say (Txt.songPicker.exportZip { name }) true
-                Print.zipFiles files (format /= "wav")
-                  (\zip -> alive do
-                    D.downloadBlobImpl (SP.fileSafe name <> " (" <> formatName <> ").zip") zip
-                    say (Txt.songPicker.exportDone { name, count: show (A.length files) } <> (if A.null failed then "" else " " <> skipped failed)) false)
-                  (\error -> alive (say (Txt.songPicker.exportFailed { error }) false))
-          Just e -> do
-            say (Txt.songPicker.exporting { name, format: formatName, done: show (i + 1), total: show total, song: e.name }) true
-            let
-              next files' failed' = void $ D.setTimeout 0 (step (i + 1) files' failed')
-              skip _ = next files (A.snoc failed e.name)
-            void $ D.setTimeout 0 $ textOf e
-              (\text -> alive (fileOf env format { title: e.name, composer: e.composer } text
-                (\blob -> next (A.snoc files { name: number (i + 1) <> " " <> SP.fileSafe e.name <> "." <> format, blob }) failed)
-                skip))
-              skip
-        skipped songs = Txt.songPicker.exportSkipped { songs: S.joinWith "、" songs }
-      step 0 [] []
+      let alive k = Ref.read run >>= \now -> when (now == id) k
+      exportSongs { alive, say, textOf: songText lib, fileOf: fileOf env format } name format entries
   D.on cancel "click" \_ -> do
     Ref.modify_ (_ + 1) run
-    say Txt.songPicker.exportCancelled false
+    say false Txt.songPicker.exportCancelled
   Ref.write start pk.onExport
+
+-- | 一括出力で、画面や曲の取得とやりとりする窓口。
+-- |   alive   この出力がまだ続いていれば、続きを実行する
+-- |   say     進み具合を画面に出す
+-- |   textOf  曲の MML を取得する
+-- |   fileOf  MML をファイルの中身にする
+type ExportJob =
+  { alive :: Effect Unit -> Effect Unit
+  , say :: Boolean -> String -> Effect Unit
+  , textOf :: SP.Entry -> (String -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+  , fileOf :: { title :: String, composer :: String } -> String -> (D.Blob -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+  }
+
+-- | entries を 1 曲ずつ順に作り (同時に作ると、長い曲の WAV でメモリーが足りなくなるため)、ZIP で保存する。
+-- | 作れなかった曲は飛ばして、最後にまとめて知らせる
+exportSongs :: ExportJob -> String -> String -> Array SP.Entry -> Effect Unit
+exportSongs job name format entries = step 0 [] []
+  where
+  total = A.length entries
+  formatName = fromMaybe format (lookup format SP.exportFormats)
+  -- ファイル名の先頭の番号。並べ替えても曲リストの順になるように、けた数をそろえる
+  number i = S.joinWith "" (A.replicate (S.length (show total) - S.length (show i)) "0") <> show i
+  skipped songs = Txt.songPicker.exportSkipped { songs: S.joinWith "、" songs }
+  fail error = job.say false (Txt.songPicker.exportFailed { error })
+  -- i 曲目 (0 から) を作る。files はできたファイル、failed は作れなかった曲の名前
+  step i files failed = job.alive case A.index entries i of
+    Nothing -> finish files failed
+    Just e -> do
+      job.say true (Txt.songPicker.exporting { name, format: formatName, done: show (i + 1), total: show total, song: e.name })
+      let
+        -- 次の曲は、画面が固まらないように、一度ブラウザに処理を返してから始める
+        next files' failed' = void $ D.setTimeout 0 (step (i + 1) files' failed')
+        skip _ = next files (A.snoc failed e.name)
+        add blob = next (A.snoc files { name: number (i + 1) <> " " <> SP.fileSafe e.name <> "." <> format, blob }) failed
+      void $ D.setTimeout 0 $ job.textOf e (\text -> job.alive (job.fileOf { title: e.name, composer: e.composer } text add skip)) skip
+  finish files failed
+    | A.null files = fail (skipped failed)
+    | otherwise = do
+        job.say true (Txt.songPicker.exportZip { name })
+        Print.zipFiles files (format /= "wav")
+          (\zip -> job.alive do
+            D.downloadBlobImpl (SP.fileSafe name <> " (" <> formatName <> ").zip") zip
+            job.say false (Txt.songPicker.exportDone { name, count: show (A.length files) } <> (if A.null failed then "" else " " <> skipped failed)))
+          (\error -> job.alive (fail error))
 
 -- | MML / MIDI / MusicXML ファイルの保存と読み込み、楽譜 (PDF / TeX) の保存。MML は改行を CRLF にそろえて保存し、
 -- | MIDI と MusicXML に書き出すときに MML のエラーがあれば画面に出す
@@ -473,12 +492,14 @@ setupSoundSource = do
   input <- D.qs "#fileSf2"
   sfOption <- D.qs "#sfOption"
   removeButton <- D.qs "#btnSfRemove"
+  -- 読み込んである SoundFont と、選択欄に出す名前
   loaded <- Ref.new Nothing
   let
     use font = do
       -- 再生中なら、鳴っている音を止めてから切り替える (再生は続き、次の音から新しい音源になる)
       Au.setSoundFont font
       D.setValue select (maybe "fm" (const "sf") font)
+    -- 使っている音源を覚えておき、次に開いたときに戻す
     remember source = void $ D.lsSet soundSourceKey source
     option label = D.setOptionText select "sf" label
     -- 読めたら一覧に出して k。読めなければ理由を出して、表示を元に戻す
@@ -496,10 +517,12 @@ setupSoundSource = do
     failed message = do
       option =<< (Ref.read loaded <#> maybe "SoundFont" _.label)
       showErrors [ Txt.soundFont.failed { error: message } ]
+  -- 音源の切り替え
   D.on select "change" \_ -> do
     v <- D.getValue select
     remember v
     use =<< if v == "sf" then map _.font <$> Ref.read loaded else pure Nothing
+  -- ファイルを開く: 読めたらすぐに切り替え、ブラウザにも保存する (保存できなくても、開いている間は使える)
   D.on input "change" \e -> do
     let files = D.evFiles e
     D.setValue input ""
@@ -514,6 +537,7 @@ setupSoundSource = do
               (\message -> showErrors [ Txt.soundFont.saveFailed { error: message } ])
         )
         failed
+  -- 保存を消す: 確認してから消し、FM 音源に戻す
   D.on removeButton "click" \_ -> do
     ok <- D.confirm Txt.soundFont.removeConfirm
     when ok do
@@ -543,6 +567,7 @@ setupPlayback env mml = do
   D.on' "#btnPlay" "click" (play env 0.0)
   D.on' "#btnStop" "click" (stop env)
   D.on' "#btnWav" "click" (exportWav env)
+  -- MML 欄のキー操作
   D.on mml "keydown" \e -> do
     let key = D.evKey e
     when (key == "Enter" && D.evCtrl e) do

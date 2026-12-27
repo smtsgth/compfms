@@ -604,13 +604,16 @@ rhythmGroup ctx st { g, next } =
     let
       p = ctx.part
       stA = if g.tick > st.tick then rest ctx st.tick g.tick st else st
+      -- 打楽器の音の終わりは、次の打撃まで
       e = min (g.tick + g.len) (maybe N.infinity _.tick next)
       vol = fromMaybe p.vol (maximum (map (\h -> if h.vol >= 0 then h.vol else p.vol) g.notes))
       stB = pushTempoUpTo ctx g.tick (barMark ctx g.tick stA)
       stC = if vol /= stB.vol then push ("v" <> show vol) stB { vol = vol } else stB
+      -- 同時に鳴る打楽器の文字を並べる。音量は、その中の一番大きいもの (上の vol)
       letters = S.joinWith "" (map Mml.drumChar (A.sort (A.nub (map _.drum g.notes))))
       cs = cuts ctx g.tick e
       first = fromMaybe e (A.head cs)
+      -- 長さが 1 つの音符で書けないときは、最初の分だけを打楽器の長さにし、残りを休符にする
       toks = lenTok ctx (first - g.tick)
       stD = push (letters <> fromMaybe "" (A.head toks)) stC
       stE = if A.length toks > 1 then push ("r" <> S.joinWith "&" (A.drop 1 toks)) stD else stD
@@ -627,8 +630,10 @@ melodyGroup ctx st { g, next } =
   if g.tick < st.tick then st
   else
     let
+      -- 前の音との間が空いていれば、休符で埋める
       stA = if g.tick > st.tick then rest ctx st.tick g.tick st else st
       stB = pushTempoUpTo ctx g.tick (barMark ctx g.tick stA)
+      -- 低い音から並べる。設定は、一番低い音 (n) のものを使う
       notes = sortWithImpl (\a b -> toN (a.note - b.note)) g.notes
       n = fromMaybe (mkNote 0.0 0.0 middleC (-1)) (A.head notes)
       chord = A.length notes > 1
@@ -693,6 +698,7 @@ tied ctx a e body st0 =
   where
   step acc (Tuple ci c) =
     let
+      -- 小節線をまたいだ所 (2 つ目の部分から) では、小節の区切りを入れる
       acc1 =
         if ci > 0 then
           let stM = barMark ctx acc.s0 acc.st
@@ -702,6 +708,7 @@ tied ctx a e body st0 =
               Just tp | tp.tick <= acc.s0 -> pushTempoUpTo ctx acc.s0 (stM { out = dropTie stM.out })
               _ -> stM
         else acc.st
+      -- この部分の音符。まだ続きがあれば、& でつなぐ
       tok = body <> S.joinWith "&" (lenTok ctx (c - acc.s0)) <> (if c < e then "&" else "")
     in
       { st: push tok acc1, s0: c }
@@ -736,52 +743,49 @@ fmod a b = a - b * N.trunc (a / b)
 -- | メロディは「同じ時刻に始まる音 = 和音 (長さをそろえる)」の並び。join なら同じ時刻の音を残して和音にし、
 -- | そうでなければ置き換える。
 resolveOverlaps :: Set.Set Int -> Boolean -> Part -> Part
-resolveOverlaps placed join p
-  | p.rhythm =
-      let
-        keys = Set.fromFoldable (map (\n -> Tuple n.tick n.drum) (A.filter isPlaced p.notes))
-      in
-        p { notes = A.filter (\n -> isPlaced n || not (Set.member (Tuple n.tick n.drum) keys)) p.notes }
+resolveOverlaps placed join p =
+  p { notes = if p.rhythm then replaceHits isPlaced p.notes else foldl (giveWay isPlaced join) aligned.notes aligned.spans }
+  where
+  aligned = alignPlaced isPlaced p.notes
+  isPlaced n = Set.member n.id placed
+
+-- | リズムのパート: 置いた打楽器と同じ時刻・同じ打楽器の、前からある音を消す (打楽器どうしは重なってよい)
+replaceHits :: (SNote -> Boolean) -> Array SNote -> Array SNote
+replaceHits isPlaced notes = A.filter (\n -> isPlaced n || not (Set.member (Tuple n.tick n.drum) keys)) notes
+  where
+  keys = Set.fromFoldable (map (\n -> Tuple n.tick n.drum) (A.filter isPlaced notes))
+
+-- | メロディのパート: 置いた音どうしの重なりを直す。
+-- | 同じ時刻の音は、一番長い音に長さをそろえて 1 つの和音にし、次の和音に食い込む分は切り詰める。
+-- | 同じ時刻・同じ高さの音が 2 つあれば、1 つにする。spans は、できた和音の始まり (s) と終わり (e)
+alignPlaced :: (SNote -> Boolean) -> Array SNote -> { notes :: Array SNote, spans :: Array { s :: Number, e :: Number } }
+alignPlaced isPlaced notes = { notes: (foldl unique { out: [], seen: Set.empty } (map fit notes)).out, spans }
+  where
+  placed = A.filter isPlaced notes
+  chords = A.sort (A.nub (map _.tick placed)) <#> \t ->
+    { s: t, e: t + fromMaybe 0.0 (maximum (map _.len (A.filter (\n -> n.tick == t) placed))) }
+  spans = A.mapWithIndex (\i sp -> maybe sp (\next -> sp { e = min sp.e next.s }) (A.index chords (i + 1))) chords
+  fit n
+    | isPlaced n = maybe n (\sp -> n { len = sp.e - sp.s }) (A.find (\sp -> sp.s == n.tick) spans)
+    | otherwise = n
+  unique acc n
+    | not (isPlaced n) = acc { out = A.snoc acc.out n }
+    | n.len <= 0.0 || Set.member (Tuple n.tick n.note) acc.seen = acc
+    | otherwise = { out: A.snoc acc.out n, seen: Set.insert (Tuple n.tick n.note) acc.seen }
+
+-- | 前からある音に、置いた和音 sp の範囲をあけさせる。前から伸びてきている音は、和音の手前で切る。
+-- | 同じ時刻に始まる違う高さの音は、join なら長さをそろえて和音に加える。範囲の中で始まるほかの音は消す
+giveWay :: (SNote -> Boolean) -> Boolean -> Array SNote -> { s :: Number, e :: Number } -> Array SNote
+giveWay isPlaced join notes sp
+  | sp.e <= sp.s = notes
+  | otherwise = A.mapMaybe yield notes
       where
-      isPlaced n = Set.member n.id placed
-  | otherwise =
-      let
-        isPlaced n = Set.member n.id placed
-        pl = A.filter isPlaced p.notes
-        ticks = A.sort (A.nub (map _.tick pl))
-        -- 置いた音どうし: 同じ時刻は長さをそろえ、前の和音が次の和音に食い込むなら切り詰める
-        spans0 = ticks <#> \t ->
-          let len = fromMaybe 0.0 (maximum (map _.len (A.filter (\n -> n.tick == t) pl)))
-          in { s: t, e: t + len }
-        spans = A.mapWithIndex (\i sp -> case A.index spans0 (i + 1) of
-            Just nx | sp.e > nx.s -> sp { e = nx.s }
-            _ -> sp) spans0
-        spanOf t = A.find (\sp -> sp.s == t) spans
-        lenAdj = map (\n -> if isPlaced n then (case spanOf n.tick of
-            Just sp -> n { len = sp.e - sp.s }
-            Nothing -> n) else n) p.notes
-        -- 同じ時刻・同じ高さの重複は 1 つにする
-        dedup = (foldl (\acc n ->
-          if not (isPlaced n) then acc { out = A.snoc acc.out n }
-          else if n.len <= 0.0 then acc
-          else if Set.member (Tuple n.tick n.note) acc.seen then acc
-          else { out: A.snoc acc.out n, seen: Set.insert (Tuple n.tick n.note) acc.seen }) { out: [], seen: Set.empty } lenAdj).out
-        applySpan notes sp =
-          if sp.e <= sp.s then notes
-          else
-            let pitches = map _.note (A.filter (\n -> isPlaced n && n.tick == sp.s) notes)
-            in A.mapMaybe (\n ->
-              if isPlaced n then Just n
-              else
-                let ns = n.tick
-                    ne = n.tick + n.len
-                in
-                  if ne <= sp.s || ns >= sp.e then Just n
-                  else if ns == sp.s then (if join && not (A.elem n.note pitches) then Just n { len = sp.e - sp.s } else Nothing)
-                  else if ns < sp.s then Just n { len = sp.s - ns } -- 前から重なる音は切り詰める。範囲内で始まる音は消す
-                  else Nothing) notes
-      in
-        p { notes = foldl applySpan dedup spans }
+      pitches = map _.note (A.filter (\n -> isPlaced n && n.tick == sp.s) notes)
+      yield n
+        | isPlaced n || n.tick + n.len <= sp.s || n.tick >= sp.e = Just n
+        | n.tick < sp.s = Just n { len = sp.s - n.tick }
+        | n.tick == sp.s && join && not (A.elem n.note pitches) = Just n { len = sp.e - sp.s }
+        | otherwise = Nothing
 
 -- | 範囲 [s, e) の音符を消す (休符入力)
 clearRange :: Number -> Number -> Part -> Part

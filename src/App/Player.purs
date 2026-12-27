@@ -174,6 +174,7 @@ stop env = do
   Ref.write false env.playing
   Ref.write [] env.uiQueue
   Ref.write Map.empty env.polyState
+  -- トラックごとの表示 (鳴っている音) を消す
   tv <- Ref.read env.tracks
   for_ tv \t -> Ref.modify_ (_ { label = Nothing, midi = Nothing, notes = Map.empty }) t.st
   btn <- D.qs "#btnPlay"
@@ -265,8 +266,10 @@ schedule env = do
       ps <- Ref.read env.polyState
       let limited = limitVoices lim ps out.batch
       Ref.write limited.state env.polyState
+      -- 鳴らす時刻をサンプル数に直して音源へ送る。画面用には、時刻が来たら反映するように列に足す
       Au.postEvents (limited.out <#> \b -> toEngineEvent bank b.ev (N.round (b.t * sr)))
       unless (A.null out.batch) $ Ref.modify_ (_ <> map (\b -> { time: b.t, ev: b.ev }) out.batch) env.uiQueue
+      -- 余韻が消えるまで待ってから止め、次の曲へ進む処理 (リスト再生) を呼ぶ
       when (not loop && out.cursor >= A.length song.events && now > start + out.loopOffset + song.duration + endTailSeconds) do
         stop env
         join (Ref.read env.onEnd)

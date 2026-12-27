@@ -272,6 +272,7 @@ paste env = do
         pure (A.snoc acc (n { tick = n.tick + st.cursor, id = id }))) [] clip.notes
       let
         ids = Set.fromFoldable (map _.id added)
+        -- メロディでは、貼る範囲を先に空ける。リズムは、元からある音に重ねる
         p1 = if p.rhythm then p else SM.clearRange st.cursor (st.cursor + clip.span) p
         p2 = SM.resolveOverlaps ids true (p1 { notes = p1.notes <> added })
         st2 = (modifyPart (const p2) st) { sel = ids, cursor = st.cursor + clip.span }
@@ -407,11 +408,13 @@ refreshInspector env = do
     dis "#scQ" p.rhythm
     field "#scClef" p.clef
     dis "#scClef" p.rhythm
+    -- 音部記号の釦
     clefBtns <- D.qsa "#scClefBtns button"
     for_ clefBtns \b -> do
       v <- D.getData b "clef"
       D.setClass b "on" (v == p.clef && not p.rhythm)
       D.setDisabled b p.rhythm
+    -- パートの並べ替えと削除の釦 (端のパートや、最後の 1 つでは押せない)
     dis "#scPartUp" (st.cur == 0)
     dis "#scPartDown" (st.cur >= A.length st.score.parts - 1)
     dis "#scPartDel" (A.length st.score.parts <= 1)
@@ -434,6 +437,7 @@ refreshToolbar env = do
     m <- D.getData b "mode"
     D.setClass b "on" (m == st.mode)
   let
+    -- tog 釦を光らせる・戻す、dis 押せなくする・戻す
     tog id on = do
       el <- D.qs id
       D.setClass el "on" on
@@ -451,6 +455,7 @@ refreshToolbar env = do
   dis "#scUndo" (A.null u)
   dis "#scRedo" (A.null r)
   let m = show s.meter.num <> "/" <> show s.meter.den
+  -- 拍子
   ms <- D.qs "#scMeter"
   opts <- D.options ms
   vals <- for' opts D.getValue
@@ -521,6 +526,7 @@ updateStatus env = do
     p = curPart st
     k = curKeyOf st.score
     sel = selected st
+    -- 入力位置と音の長さ。選んでいる音があれば、その後ろに音名か数を足す
     base = Txt.score.status { position: posText st.score st.cursor, length: lenJa (curLen st) }
       <> (if st.chordMode && not p.rhythm then Txt.score.statusChordInput else "")
     selS = case sel of

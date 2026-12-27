@@ -100,6 +100,7 @@ layersOf k = maybe [] _.layers (A.find (\i -> i.name == k) icons)
 boxOf :: String -> { x :: Number, y :: Number, size :: Number }
 boxOf k =
   let
+    -- 全部の層の範囲を合わせる。線は、太さの半分だけ外へはみ出す
     r = foldl
       ( \acc l ->
           let
@@ -110,7 +111,9 @@ boxOf k =
       )
       { x0: inf, y0: inf, x1: -inf, y1: -inf }
       (layersOf k)
+    -- 図形がなければ、枠全体とみなす
     bb = if r.x1 > r.x0 && r.y1 > r.y0 then { x: r.x0, y: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0 } else { x: 0.0, y: 0.0, width: frame, height: frame }
+    -- 正方形にそろえ、まわりに少しだけ余白を足す
     size = max bb.width bb.height + 0.8
   in
     { x: bb.x + bb.width / 2.0 - size / 2.0, y: bb.y + bb.height / 2.0 - size / 2.0, size }
@@ -161,13 +164,16 @@ draw c k0 x y size = do
     k = keyOf k0
     bx = boxOf k
     s = size / bx.size
+    -- 線の太さ。もとの枠 (frame) での太さを、範囲の大きさに合わせて縮める
     u = (sw * bx.size) / frame
   D.save c
+  -- 絵の範囲 (bx) が、(x, y) から size 四方にちょうど収まるように座標を移す
   D.translate c x y
   D.scale c s s
   D.translate c (-bx.x) (-bx.y)
   D.setLineCap c "round"
   D.setLineJoin c "round"
+  -- 層を書いた順に、塗りつぶし、線の順で重ねる (色が "" なら描かない)
   for_ (layersOf k) \l -> do
       let p = cachedPath l.d
       when (l.fill /= "") do

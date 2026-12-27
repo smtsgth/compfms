@@ -495,7 +495,9 @@ noteOn eng e = do
     st = eng.st
     v = e.v
     b = v * voiceStride
+    -- 定位を角度 (0 左 〜 π/2 右) にして、左右を cos と sin にすると、どこでも音の大きさ (電力) が変わらない
     th = toNumber (max 0 (min maxPan e.pan)) / toNumber maxPan * (pi / 2.0)
+  -- 音符の情報を書き込む。音色の計算済みの値は applyPatch が書く
   silent <- not <$> isActive eng v
   wr st (b + vPatch) (toNumber e.patch)
   wr st (b + vNote) (toNumber e.note)
@@ -515,6 +517,7 @@ noteOn eng e = do
     wr st (b + vFb1) 0.0
     wr st (b + vFb2) 0.0
     wr st (b + vLfoPh) 0.0
+  -- 音程のずれは、鳴らし直すたびに最初から
   wr st (b + vPegT) 0.0
   wr st (b + vActive) 1.0
 
@@ -646,6 +649,7 @@ render eng v outL outR s e = do
   let
     pm = (if lfoOn then pow 2.0 (l * pmd / 1200.0) else 1.0) * peg
     amAtt = if lfoOn then (1.0 - l) * 0.5 * amd else 0.0
+  -- オペレータごとの、この区間で変わらない値 (位相の進み、エンベロープの速さなど)
   k1 <- opConsts st v 0 pm amAtt
   k2 <- opConsts st v 1 pm amAtt
   k3 <- opConsts st v 2 pm amAtt
@@ -663,6 +667,7 @@ render eng v outL outR s e = do
   m41 <- (_ * modIndex) <$> rd routing (r + modAt 3 0)
   m42 <- (_ * modIndex) <$> rd routing (r + modAt 3 1)
   m43 <- (_ * modIndex) <$> rd routing (r + modAt 3 2)
+  -- 各オペレータの音を、そのまま出力に混ぜる割合 (キャリアでなければ 0)
   w1 <- rd routing (r + outAt 0)
   w2 <- rd routing (r + outAt 1)
   w3 <- rd routing (r + outAt 2)
@@ -672,7 +677,8 @@ render eng v outL outR s e = do
     o2 = opAt v 1
     o3 = opAt v 2
     o4 = opAt v 3
-  -- 状態をローカル変数へ
+  -- 状態をローカル変数へ。名前の数字はオペレータの番号で、ph 位相、en エンベロープの減衰量、sg 段階、
+  -- np・nv ノイズの位相と値、a・u・l いまの段階での 1 サンプルごとの足す量・掛ける量・終わりの値
   ph1 <- Ref.new =<< rd st (o1 + oPhase)
   en1 <- Ref.new =<< rd st (o1 + oEnv)
   sg10 <- rd st (o1 + oStage)
@@ -709,6 +715,7 @@ render eng v outL outR s e = do
   a4 <- Ref.new (stageAdd k4 sg40)
   u4 <- Ref.new (stageMul k4 sg40)
   l4 <- Ref.new (stageLim k4 sg40)
+  -- OP1 の直前 2 サンプルの出力 (フィードバック用) と、このサンプルでの各オペレータの出力
   fb1 <- Ref.new =<< rd st (b + vFb1)
   fb2 <- Ref.new =<< rd st (b + vFb2)
   y1 <- Ref.new 0.0
@@ -716,18 +723,21 @@ render eng v outL outR s e = do
   y3 <- Ref.new 0.0
   y4 <- Ref.new 0.0
   loop s e \i -> do
+    -- OP1 は自分の前の出力 2 つの和で変調する (1 つだけだと、強いフィードバックで発振しやすい)
     f1 <- Ref.read fb1
     f2 <- Ref.read fb2
     opSample eng k1 ph1 en1 sg1 np1 nv1 a1 u1 l1 ((f1 + f2) * fbs) y1
     c1 <- Ref.read y1
     Ref.write f1 fb2
     Ref.write c1 fb1
+    -- OP2 からは、番号の小さいオペレータの、このサンプルの出力で変調する
     opSample eng k2 ph2 en2 sg2 np2 nv2 a2 u2 l2 (m21 * c1) y2
     c2 <- Ref.read y2
     opSample eng k3 ph3 en3 sg3 np3 nv3 a3 u3 l3 (m31 * c1 + m32 * c2) y3
     c3 <- Ref.read y3
     opSample eng k4 ph4 en4 sg4 np4 nv4 a4 u4 l4 (m41 * c1 + m42 * c2 + m43 * c3) y4
     c4 <- Ref.read y4
+    -- 出力に混ぜて、定位の割合で左右に足す
     let out = w1 * c1 + w2 * c2 + w3 * c3 + w4 * c4
     addTo outL i (out * gL)
     addTo outR i (out * gR)
@@ -882,6 +892,7 @@ stageLim k sg
   | sg == stOff = infinity
   | otherwise = envMax
 
+-- | エンベロープの段階が終わったときの、次の段階
 nextStage :: Number -> Number
 nextStage sg
   | sg == stAttack = stDecay

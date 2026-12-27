@@ -3,6 +3,7 @@
 使い方: python3 tools/corpus_to_midi.py <出力ディレクトリ>
   出力ディレクトリに <id>.mid と manifest.json (id, group, name) を作る。
   この MIDI を tools/midi_to_mml.mjs で MML にして songs/ に置く。
+選ぶ曲は tools/data/corpus.json に書いてある (chorales コラールの BWV 番号の範囲、quartets 楽章ごとに取り出す作曲家、works 1 曲ずつ)。
 """
 import json, os, re, sys, glob
 from music21 import converter, instrument, stream, corpus as c21
@@ -10,6 +11,10 @@ from music21 import converter, instrument, stream, corpus as c21
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
 root = os.path.join(os.path.dirname(c21.__file__))
+
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'corpus.json'), encoding='utf-8') as fp:
+    TABLE = json.load(fp)
 
 
 # コーパスの中のファイルの場所
@@ -20,14 +25,13 @@ def f(*parts):
 # 変換する曲。mode は楽器の決め方: organ・piano 全パートをその楽器に、strings 4 パートなら弦楽四重奏に、keep 楽譜の指定のまま
 jobs = []  # (id, group, name, path, mode)
 
-# バッハ: 4 声のコラール (BWV 250〜438) と平均律の前奏曲
+# バッハの 4 声のコラール
 for p in sorted(glob.glob(f('bach', 'bwv[2-4][0-9][0-9].mxl'))):
     n = int(re.search(r'bwv(\d+)', p).group(1))
-    if 250 <= n <= 438:
+    if TABLE['chorales']['from'] <= n <= TABLE['chorales']['to']:
         jobs.append((f'bach-bwv{n}', 'バッハ 4 声のコラール', f'コラール BWV {n}', p, 'organ'))
-jobs.append(('bach-bwv846', 'バッハ', '平均律クラヴィーア曲集 第 1 巻 第 1 番 前奏曲 BWV 846', f('bach', 'bwv846.mxl'), 'piano'))
 
-# 弦楽四重奏曲 (ベートーヴェン・モーツァルト・ハイドン): 楽章ごと
+# 弦楽四重奏曲: 曲ごとのフォルダの中の楽章と、フォルダに入っていない曲
 def quartets(comp, group, label):
     for d in sorted(glob.glob(f(comp, '*', ''))):
         base = os.path.basename(os.path.dirname(d))
@@ -38,30 +42,14 @@ def quartets(comp, group, label):
         base = os.path.splitext(os.path.basename(p))[0]
         jobs.append((f'{comp}-{base}', group, f'{label} {base}', p, 'strings'))
 
-quartets('beethoven', 'ベートーヴェン 弦楽四重奏曲', '弦楽四重奏曲')
-quartets('mozart', 'モーツァルト', '弦楽四重奏曲 / ソナタ')
-quartets('haydn', 'ハイドン 弦楽四重奏曲', '弦楽四重奏曲')
+for q in TABLE['quartets']:
+    quartets(q['dir'], q['group'], q['label'])
 
-# そのほかの曲 (全曲)
-for id_, group, name, rel, mode in [
-    ('handel-lascia', 'ヘンデル', 'ラスキア・チオ・ピアンガ (オペラ「リナルド」)', f('handel', 'Lascia_chio_pianga.mxl'), 'keep'),
-    ('schubert-lindenbaum', 'シューベルト', '菩提樹 (冬の旅)', f('schubert', 'Lindenbaum.xml'), 'keep'),
-    ('verdi-donna', 'ヴェルディ', '女心の歌 (リゴレット)', f('verdi', 'laDonnaEMobile.mxl'), 'keep'),
-    ('joplin-maple', 'ジョプリン', 'メイプル・リーフ・ラグ', f('joplin', 'maple_leaf_rag.mxl'), 'piano'),
-    ('chopin-mazurka06-2', 'ショパン', 'マズルカ 第 6 番 (作品 7-2)', f('chopin', 'mazurka06-2.krn'), 'piano'),
-    ('weber-concertino', 'ウェーバー', 'クラリネット小協奏曲', f('weber', 'concertino_clarinet.mxl'), 'keep'),
-    ('schumann-dichterliebe2', 'シューマン', '詩人の恋 第 2 曲', f('schumann_robert', 'dichterliebe_no2.xml'), 'keep'),
-    ('schumann-op48no2', 'シューマン', '詩人の恋より 作品 48-2', f('schumann_robert', 'opus48no2.mxl'), 'keep'),
-    ('clara-polonaise1', 'クララ・シューマン', 'ポロネーズ 第 1 番 作品 1', f('schumann_clara', 'polonaise_op1n1.mxl'), 'piano'),
-    ('clara-polonaise2', 'クララ・シューマン', 'ポロネーズ 第 2 番 作品 1', f('schumann_clara', 'polonaise_op1n2.mxl'), 'piano'),
-    ('clara-polonaise3', 'クララ・シューマン', 'ポロネーズ 第 3 番 作品 1', f('schumann_clara', 'polonaise_op1n3.mxl'), 'piano'),
-    ('clara-polonaise4', 'クララ・シューマン', 'ポロネーズ 第 4 番 作品 1', f('schumann_clara', 'polonaise_op1n4.mxl'), 'piano'),
-    ('corelli-grave', 'コレッリ', 'トリオソナタ 作品 3-1 グラーヴェ', f('corelli', '1grave.xml'), 'keep'),
-]:
-    if os.path.exists(rel):
-        jobs.append((id_, group, name, rel, mode))
+# そのほかの曲 (全曲)。コーパスの版によっては無いファイルがあるので、あるものだけ
+for w in TABLE['works']:
+    if os.path.exists(f(*w['path'].split('/'))):
+        jobs.append((w['id'], w['group'], w['name'], f(*w['path'].split('/')), w['mode']))
 
-progs = {'organ': instrument.Organ, 'piano': instrument.Piano}
 strings = [instrument.Violin, instrument.Violin, instrument.Viola, instrument.Violoncello]
 
 # 1 曲ずつ変換する。読めない曲があっても止めずに、NG と出して次へ進む

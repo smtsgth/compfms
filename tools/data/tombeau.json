@@ -1,0 +1,65 @@
+{
+  "instruments": {
+    "piccolo": { "patch": 72, "pan": 58, "mod": 16, "gain": 0, "legato": true, "lanes": 1 },
+    "flute": { "patch": 73, "pan": 55, "mod": 24, "gain": 4, "legato": true, "lanes": 1 },
+    "oboe": { "patch": 68, "pan": 70, "mod": 24, "gain": 4, "legato": true, "lanes": 1 },
+    "horn_en": { "patch": 69, "pan": 72, "mod": 20, "gain": 3, "legato": true, "lanes": 1 },
+    "clarinet": { "patch": 71, "pan": 60, "mod": 12, "gain": 4, "legato": true, "lanes": 2 },
+    "bassoon": { "patch": 70, "pan": 76, "mod": 8, "gain": 3, "legato": true, "lanes": 1 },
+    "horn": { "patch": 60, "pan": 40, "mod": 0, "gain": 1, "legato": true, "lanes": 2 },
+    "trumpet": { "patch": 56, "pan": 86, "mod": 12, "gain": 2, "legato": true, "lanes": 1 },
+    "harp": { "patch": 46, "pan": 24, "mod": 0, "gain": 3, "legato": false, "lanes": 2 },
+    "violin1": { "patch": 40, "pan": 30, "mod": 28, "gain": 4, "legato": true, "lanes": 2 },
+    "violin2": { "patch": 48, "pan": 46, "mod": 0, "gain": 2, "legato": true, "lanes": 3 },
+    "viola": { "patch": 41, "pan": 82, "mod": 20, "gain": 2, "legato": true, "lanes": 2 },
+    "cello": { "patch": 42, "pan": 96, "mod": 24, "gain": 3, "legato": true, "lanes": 2 },
+    "bass": { "patch": 43, "pan": 108, "mod": 0, "gain": 3, "legato": true, "lanes": 1 },
+    "pizz": { "patch": 45, "pan": 50, "mod": 0, "gain": 3, "legato": false, "lanes": 3 }
+  },
+  "pieces": [
+    { "src": 1, "no": 1, "name": "プレリュード", "sections": [
+      { "from": 0, "melody": ["oboe"], "inner": "violin2", "bass": ["cello"] },
+      { "from": 16, "melody": ["clarinet"], "inner": "violin2", "bass": ["cello"] },
+      { "from": 32, "melody": ["flute"], "inner": "viola", "bass": ["bassoon"] },
+      { "from": 48, "melody": ["oboe"], "inner": "violin2", "bass": ["cello"] },
+      { "from": 64, "melody": ["violin1","flute"], "inner": "viola", "bass": ["cello","bass"] },
+      { "from": 80, "melody": ["clarinet"], "inner": "violin2", "bass": ["bassoon"] },
+      { "from": 96, "melody": ["horn_en"], "inner": "viola", "bass": ["cello"] },
+      { "from": 112, "melody": ["flute"], "inner": "violin2", "bass": ["cello"] },
+      { "from": 128, "melody": ["violin1","oboe"], "inner": "horn", "bass": ["cello","bass"] },
+      { "from": 152, "melody": ["violin1","flute","harp"], "inner": "violin2", "bass": ["cello"] },
+      { "from": 164, "melody": ["flute"], "inner": "violin2", "bass": ["bass"] }
+    ] },
+    { "src": 3, "no": 2, "name": "フォルラーヌ", "sections": [
+      { "from": 0, "melody": ["violin1"], "inner": "viola", "bass": ["pizz"] },
+      { "from": 56, "melody": ["flute"], "inner": "violin2", "bass": ["pizz"] },
+      { "from": 104, "melody": ["oboe"], "inner": "clarinet", "bass": ["bassoon"] },
+      { "from": 160, "melody": ["violin1"], "inner": "viola", "bass": ["pizz"] },
+      { "from": 180, "melody": ["flute","clarinet"], "inner": "violin2", "bass": ["cello"] },
+      { "from": 240, "melody": ["violin1"], "inner": "viola", "bass": ["pizz"] },
+      { "from": 280, "melody": ["violin1","oboe"], "inner": "horn", "bass": ["cello","bass"] },
+      { "from": 328, "melody": ["clarinet"], "inner": "violin2", "bass": ["bassoon"] },
+      { "from": 360, "melody": ["flute"], "inner": "violin2", "bass": ["bass"] }
+    ] },
+    { "src": 5, "no": 3, "name": "メヌエット", "sections": [
+      { "from": 0, "melody": ["oboe"], "inner": "violin2", "bass": ["cello"] },
+      { "from": 48, "melody": ["flute"], "inner": "violin2", "bass": ["cello"] },
+      { "from": 72, "melody": ["oboe"], "inner": "viola", "bass": ["bassoon"] },
+      { "from": 104, "melody": ["flute","horn_en"], "inner": "clarinet", "bass": ["bassoon"] },
+      { "from": 136, "melody": ["clarinet","horn_en"], "inner": "horn", "bass": ["cello"] },
+      { "from": 152, "melody": ["violin1","trumpet","flute"], "inner": "horn", "bass": ["cello","bass"] },
+      { "from": 168, "melody": ["flute","horn_en"], "inner": "clarinet", "bass": ["bassoon"] },
+      { "from": 192, "melody": ["oboe"], "inner": "violin2", "bass": ["cello"] },
+      { "from": 232, "melody": ["violin1"], "inner": "viola", "bass": ["cello"] },
+      { "from": 272, "melody": ["flute"], "inner": "violin2", "bass": ["bass"] }
+    ] },
+    { "src": 4, "no": 4, "name": "リゴードン", "sections": [
+      { "from": 0, "melody": ["violin1","trumpet","piccolo"], "inner": "horn", "bass": ["cello","bassoon","bass"] },
+      { "from": 72, "melody": ["oboe"], "inner": "pizz", "bass": ["pizz"] },
+      { "from": 104, "melody": ["horn_en"], "inner": "pizz", "bass": ["pizz"] },
+      { "from": 128, "melody": ["flute"], "inner": "pizz", "bass": ["bass"] },
+      { "from": 144, "melody": ["oboe"], "inner": "pizz", "bass": ["pizz"] },
+      { "from": 168, "melody": ["violin1","trumpet","piccolo"], "inner": "horn", "bass": ["cello","bassoon","bass"] }
+    ] }
+  ]
+}

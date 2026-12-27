@@ -113,10 +113,12 @@ present env = do
   v <- getView env
   pt <- Ref.read env.playTick
   let c = env.ctx
+  -- 描いておいた下地 (base) を、画素のまま写す
   D.setTransform c 1.0 0.0 0.0 1.0 0.0 0.0
   D.clearRect c 0.0 0.0 (v.w * v.dpr + 1.0) (v.h * v.dpr + 1.0)
   D.drawCanvas c env.base 0.0 0.0
   D.setTransform c v.dpr 0.0 0.0 v.dpr 0.0 0.0
+  -- その上に、再生位置の縦線を重ねる (線だけが動く間は、下地を描き直さずに済む)
   for_ pt \t -> do
     D.save c
     D.beginPath c
@@ -139,6 +141,7 @@ draw env = do
     c = env.baseCtx
     s = st.score
     bar = barTicks s
+    -- 見えている範囲の時刻 (t0〜t1) と行 (firstRow〜lastRow)。この外は描かない
     t0 = max 0.0 ((v.sl - 20.0) / v.ppt)
     t1 = (v.sl + v.w) / v.ppt + 1.0
     end = songEnd s
@@ -149,6 +152,7 @@ draw env = do
   D.clearRect c 0.0 0.0 v.w v.h
   D.setFill c colBg
   D.fillRect c 0.0 0.0 v.w v.h
+  -- 楽譜の本体。左と上の帯にはみ出さないように、範囲を切り抜いて描く
   clipped c v.gutter header (v.w - v.gutter) (v.h - header) do
     eachRow \r -> drawPartRow env st v r t0 t1 bar end
     drawCursorMark c st v
@@ -366,6 +370,7 @@ pitchRange p
 drawMiniNotes :: D.Ctx -> Part -> Number -> Number -> Number -> Number -> (Number -> Number) -> String -> Effect Unit
 drawMiniNotes c p x0 x1 y0 y1 xOfTick color = do
   let
+    -- パートの音域を帯の高さいっぱいに使う。棒の高さ (nh) は、半音 1 つ分を 1〜3 px に収める
     Tuple lo hi = pitchRange p
     span = toN (max 1 (hi - lo))
     nh = clampN 1.0 3.0 ((y1 - y0) / span)
@@ -430,6 +435,7 @@ drawMapAcross env mh = do
   D.setFill c colBg
   D.fillRect c 0.0 0.0 dh.w dh.h
   let
+    -- 時刻 → 小地図の x
     hx tick = ((gutter + tick * ppt) / contentW) * dh.w
     barW = hx bar - hx 0.0
     -- 小節線を何小節ごとに描くか。縮小されて線の間が詰まるときは、間引いて 4・16 小節ごとにする
@@ -440,6 +446,7 @@ drawMapAcross env mh = do
     let b = k * step
     D.setFill c (if b `mod` (step * 4) == 0 then colMapBarMajor else colMapBar)
     D.fillRect c (N.round (hx (toN b * bar))) 0.0 1.0 dh.h
+  -- パート 1 つ分の帯の高さ。1 つおきに薄い色を敷いて見分けやすくする
   let band = (dh.h - mapPad * 2.0) / toN (max 1 (A.length parts))
   forWithIndex_ parts \r p -> do
     let y0 = mapPad + toN r * band
@@ -744,10 +751,12 @@ drawBars env st v r p t0 t1 bar end = do
       unless (b0 >= end && not (A.any (\n -> n.tick >= b0 && n.tick < b1) notes)) do
         j0 <- Ref.read jRef
         let
+          -- この小節より前に鳴り終わった音を飛ばす (次の小節は、その続きから探せばよい)
           skip jj = case A.index notes jj of
             Just n | n.tick + n.len <= b0 -> skip (jj + 1)
             _ -> jj
           j = skip j0
+          -- この小節の中で鳴っている音 (前の小節から続く音も含む)
           collectBar kk acc
             | kk >= nn = acc
             | otherwise = case A.index notes kk of
@@ -877,7 +886,9 @@ spellHeads st k ref b0 isCur accs = foldl step { accState: accs, heads: [] }
   step r n =
     let
       sp = SM.spell n.note k
+      -- 前の小節から続く音 (starts でない音) には臨時記号を付けず、小節の中の記号の状態 (accState) も変えない
       starts = n.tick >= b0
+      -- その段でいま有効な変化: 同じ小節で先に付いた記号、なければ調号
       inForce = fromMaybe (at 0 (modP sp.d 7) keyAccs) (Map.lookup sp.d r.accState)
       acc
         | not starts || sp.acc == inForce = ""
@@ -1101,6 +1112,7 @@ drawAccidentals c v r right heads = do
   -- cols: 列ごとの、もう描いた記号の位置 (先頭が一番右の列)。1 つ描くたびに、位置を足した cols を次へ渡す
   place cols h = do
     let
+      -- 上下の間が線 3 本分より近い記号どうしは重なるので、同じ列には置かない
       near q = N.abs (toN (q - h.pos)) < 6.0
       col = fromMaybe (A.length cols) (A.findIndex (not <<< A.any near) cols)
     D.setFill c h.color
@@ -1131,8 +1143,20 @@ beamGap = 5.0
 beamStub :: Number
 beamStub = 7.0
 
--- | 連桁 (符幹の先をつなぐ太い横線) を描く。最初と最後の音符の符幹の先を結び (傾きは最大でも線 1 本分)、
--- | どの符幹も短くなりすぎないように全体をずらす。triG は 3 連符の記号を付けるか
+-- | 連桁の上下の位置を決める。x を渡すと、そこでの (符幹の付け根から遠い側の) y を返す。
+-- | 最初と最後の音符の符幹の先を結び (傾きは最大でも線 1 本分)、
+-- | どの符幹も短くなりすぎないように、傾きはそのままで全体をずらす。dir は連桁のある向き (-1 上、1 下)
+beamLine :: Number -> Array Geo -> Geo -> Geo -> Number -> Number
+beamLine dir all' first last = \x -> lineY x + shift
+  where
+  ya = first.yNear + dir * beamStemLen
+  end = last.yNear + dir * beamStemLen
+  yb = if N.abs (end - ya) > ls then ya + N.sign (end - ya) * ls else end
+  lineY x = if last.stemX == first.stemX then ya else ya + ((yb - ya) * (x - first.stemX)) / (last.stemX - first.stemX)
+  -- 音符ごとに足りない分を調べ、一番大きいものに合わせる
+  shift = foldl (\acc g -> let lack = g.yNear + dir * minStemLen - lineY g.stemX in if dir < 0.0 then min acc lack else max acc lack) 0.0 all'
+
+-- | 連桁 (符幹の先をつなぐ太い横線) と、その符幹を描く。triG は 3 連符の記号を付けるか
 drawBeam :: D.Ctx -> Array { it :: Item, geo :: Geo } -> Boolean -> Boolean -> Effect Unit
 drawBeam c its up triG = case { first: A.head its, last: A.last its } of
   { first: Just first, last: Just last } -> do
@@ -1140,52 +1164,37 @@ drawBeam c its up triG = case { first: A.head its, last: A.last its } of
       dir = if up then -1.0 else 1.0
       x0 = first.geo.stemX
       x1 = last.geo.stemX
-      ya = first.geo.yNear + dir * beamStemLen
-      yb0 = last.geo.yNear + dir * beamStemLen
-      -- 傾きは最大でも線 1 本分
-      yb = if N.abs (yb0 - ya) > ls then ya + N.sign (yb0 - ya) * ls else yb0
-      lineY x = if x1 == x0 then ya else ya + ((yb - ya) * (x - x0)) / (x1 - x0)
-      -- どの符尾も短くなりすぎないように全体をずらす
-      shift = foldl
-        ( \sft q ->
-            let
-              need = q.geo.yNear + dir * minStemLen
-              y = lineY q.geo.stemX
-            in
-              if up then min sft (need - y) else max sft (need - y)
-        )
-        0.0
-        its
-      yY x = lineY x + shift
+      beamY = beamLine dir (map _.geo its) first.geo last.geo
+      -- level 本目 (0 から) の横線を、xa から xb まで描く。2 本目からは、符頭に近い側へ重ねる
       bar xa xb level = do
         let
           off = -dir * toN level * beamGap
-          ya2 = yY xa + off
-          yb2 = yY xb + off
+          ya = beamY xa + off
+          yb = beamY xb + off
         D.beginPath c
-        D.moveTo c xa ya2
-        D.lineTo c (xb + stemWidth) yb2
-        D.lineTo c (xb + stemWidth) (yb2 - dir * beamThickness)
-        D.lineTo c xa (ya2 - dir * beamThickness)
+        D.moveTo c xa ya
+        D.lineTo c (xb + stemWidth) yb
+        D.lineTo c (xb + stemWidth) (yb - dir * beamThickness)
+        D.lineTo c xa (ya - dir * beamThickness)
         D.closePath c
         D.fill c
-      levels q = max 1 (log2i q.it.sh.typ - 2)
-      lv = map levels its
-      nIt = A.length its
-      maxL = fromMaybe 1 (maximum lv)
+      -- 音符ごとの横線の数 (8 分音符 1 本、16 分音符 2 本、…)
+      levels = map (\q -> max 1 (log2i q.it.sh.typ - 2)) its
+      count = A.length its
       stemXAt i = maybe 0.0 (_.geo.stemX) (A.index its i)
     D.setFill c first.it.color
     foreachE its \q -> do
-      let y = yY q.geo.stemX
+      let y = beamY q.geo.stemX
       D.fillRect c q.geo.stemX (min q.geo.yFar y) stemWidth (N.abs (y - q.geo.yFar))
+    -- 1 本目は端から端まで。2 本目からは、その本数のある音符がとなり合う所だけをつなぐ
     bar x0 x1 0
-    forE 2 (maxL + 1) \l -> forE 0 nIt \i -> when (at 0 i lv >= l) do
-      if i + 1 < nIt && at 0 (i + 1) lv >= l then bar (stemXAt i) (stemXAt (i + 1)) (l - 1)
-      else unless (i > 0 && at 0 (i - 1) lv >= l) do
-        -- 部分連桁
+    forE 2 (fromMaybe 1 (maximum levels) + 1) \l -> forE 0 count \i -> when (at 0 i levels >= l) do
+      if i + 1 < count && at 0 (i + 1) levels >= l then bar (stemXAt i) (stemXAt (i + 1)) (l - 1)
+      else unless (i > 0 && at 0 (i - 1) levels >= l) do
+        -- 部分連桁: 両どなりとつながらない音符には、短い横線を付ける (先頭の音符は右へ、ほかは左へ)
         if i == 0 then bar (stemXAt i) (stemXAt i + beamStub) (l - 1)
         else bar (stemXAt i - beamStub) (stemXAt i) (l - 1)
-    when triG $ tri c ((x0 + x1) / 2.0) (yY ((x0 + x1) / 2.0) + (if up then -8.0 else 9.0)) first.it.color
+    when triG $ tri c ((x0 + x1) / 2.0) (beamY ((x0 + x1) / 2.0) + (if up then -8.0 else 9.0)) first.it.color
   _ -> pure unit
 
 -- | 空いている区間 (s〜e) を、書ける休符に分けて順に描く

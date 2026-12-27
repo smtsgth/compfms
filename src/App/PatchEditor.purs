@@ -475,10 +475,12 @@ initPatchPicker selector = do
       opts <- D.options sel
       vals <- traverse D.getValue opts
       let
+        -- 選択欄にある音色の系統 (メロディ用の欄に、ドラムの系統のタブを出さないため)
         groups = A.nub (map (groupOf <<< fromMaybe (-1) <<< Int.fromString) vals)
       forWithIndex_ allFams \f fam -> when (A.elem f groups) do
         b <- familyTab fam (f == af) (Ref.write f active *> render)
         D.appendChild fams b
+      -- 開いている系統の音色のボタン。選ぶと選択欄の値を変えて、標準の選択と同じイベントを起こす
       for_ opts \o -> do
         v <- D.getValue o
         let i = fromMaybe (-1) (Int.fromString v)
@@ -507,6 +509,7 @@ initPatchPicker selector = do
     unless off do
       D.preventDefault e
       open
+  -- 閉じる操作: × のボタン、背景、Esc
   D.on' "#patchDlgClose" "click" close
   D.on dlg "click" \e -> when (D.isSameEl (D.evTarget e) dlg) close
   D.onWindow "keydown" \e -> do

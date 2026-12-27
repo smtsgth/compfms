@@ -1,0 +1,24 @@
+{
+  "chorales": { "from": 250, "to": 438 },
+  "quartets": [
+    { "dir": "beethoven", "group": "ベートーヴェン 弦楽四重奏曲", "label": "弦楽四重奏曲" },
+    { "dir": "mozart", "group": "モーツァルト", "label": "弦楽四重奏曲 / ソナタ" },
+    { "dir": "haydn", "group": "ハイドン 弦楽四重奏曲", "label": "弦楽四重奏曲" }
+  ],
+  "works": [
+    { "id": "bach-bwv846", "group": "バッハ", "name": "平均律クラヴィーア曲集 第 1 巻 第 1 番 前奏曲 BWV 846", "path": "bach/bwv846.mxl", "mode": "piano" },
+    { "id": "handel-lascia", "group": "ヘンデル", "name": "ラスキア・チオ・ピアンガ (オペラ「リナルド」)", "path": "handel/Lascia_chio_pianga.mxl", "mode": "keep" },
+    { "id": "schubert-lindenbaum", "group": "シューベルト", "name": "菩提樹 (冬の旅)", "path": "schubert/Lindenbaum.xml", "mode": "keep" },
+    { "id": "verdi-donna", "group": "ヴェルディ", "name": "女心の歌 (リゴレット)", "path": "verdi/laDonnaEMobile.mxl", "mode": "keep" },
+    { "id": "joplin-maple", "group": "ジョプリン", "name": "メイプル・リーフ・ラグ", "path": "joplin/maple_leaf_rag.mxl", "mode": "piano" },
+    { "id": "chopin-mazurka06-2", "group": "ショパン", "name": "マズルカ 第 6 番 (作品 7-2)", "path": "chopin/mazurka06-2.krn", "mode": "piano" },
+    { "id": "weber-concertino", "group": "ウェーバー", "name": "クラリネット小協奏曲", "path": "weber/concertino_clarinet.mxl", "mode": "keep" },
+    { "id": "schumann-dichterliebe2", "group": "シューマン", "name": "詩人の恋 第 2 曲", "path": "schumann_robert/dichterliebe_no2.xml", "mode": "keep" },
+    { "id": "schumann-op48no2", "group": "シューマン", "name": "詩人の恋より 作品 48-2", "path": "schumann_robert/opus48no2.mxl", "mode": "keep" },
+    { "id": "clara-polonaise1", "group": "クララ・シューマン", "name": "ポロネーズ 第 1 番 作品 1", "path": "schumann_clara/polonaise_op1n1.mxl", "mode": "piano" },
+    { "id": "clara-polonaise2", "group": "クララ・シューマン", "name": "ポロネーズ 第 2 番 作品 1", "path": "schumann_clara/polonaise_op1n2.mxl", "mode": "piano" },
+    { "id": "clara-polonaise3", "group": "クララ・シューマン", "name": "ポロネーズ 第 3 番 作品 1", "path": "schumann_clara/polonaise_op1n3.mxl", "mode": "piano" },
+    { "id": "clara-polonaise4", "group": "クララ・シューマン", "name": "ポロネーズ 第 4 番 作品 1", "path": "schumann_clara/polonaise_op1n4.mxl", "mode": "piano" },
+    { "id": "corelli-grave", "group": "コレッリ", "name": "トリオソナタ 作品 3-1 グラーヴェ", "path": "corelli/1grave.xml", "mode": "keep" }
+  ]
+}

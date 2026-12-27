@@ -94,8 +94,10 @@ allocVoice env = do
   held <- Ref.read env.held
   lastUse <- Ref.read env.voiceLastUse
   let
+    -- 使用中のボイス → 押さえている鍵
     busy = Map.fromFoldable (map (\(Tuple k v) -> Tuple v k) (Map.toUnfoldable held :: Array (Tuple HeldKey Int)))
     use v = fromMaybe 0 (Map.lookup v lastUse)
+    -- ok の条件に合うボイスのうち、一番長く使っていないもの (前の音の余韻を切りにくい)。なければ -1
     pick ok = foldl (\best v -> if ok v && (best < 0 || use v < use best) then v else best) (-1) (A.range keyVoiceStart (numVoices - 1))
     free = pick (\v -> not (Map.member v busy))
   best <- if free >= 0 then pure free

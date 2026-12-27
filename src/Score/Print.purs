@@ -2,7 +2,7 @@
 -- |
 -- | PDF の作り方 (sheetPdf)
 -- |   1. barOf        小節ごとに、各パートの描く要素 (音符・休符) と、必要な幅・上下の広がりを調べる
--- |   2. layout       幅に入るだけの小節を 1 段にまとめ、段を A4 のページに積む。入りきらなければ全体を縮める
+-- |   2. arrange      幅に入るだけの小節を 1 段にまとめ、段を A4 のページに積む。入りきらなければ全体を縮める
 -- |   3. drawSheet    楽譜エディタと同じ描画 (Score.Editor.Draw) を、PDF を書く描画先 (Print.js) に向けて呼ぶ
 -- | 描画を共有しているので、音符の形・連桁・タイ・臨時記号の付け方は、画面の楽譜と同じになる。
 -- | 画面との違いは音の並べ方で、画面は時間に比例、印刷用は音の数に合わせた幅にする (View の x を差し替える)。
@@ -78,6 +78,7 @@ barsOf score = map one (A.range 0 (count - 1))
     let
       b0 = toN i * bar
       b1 = b0 + bar
+      -- この小節で鳴っている音を集めて、画面の楽譜と同じ方法で描く要素にする
       items { p, longest } =
         let
           from = lowerBound p.notes (b0 - longest)
@@ -116,34 +117,46 @@ partName sheet p = if p.rhythm then Txt.score.drumPartLabel else sheet.patchName
 -- ================================================================== PDF: 割り付け
 -- 長さの単位: 紙の上は pt (1/72 インチ)、楽譜の中は画面の楽譜と同じ px (五線の間隔 ls = 7 px)。scale は px → pt の倍率
 
--- | A4 の大きさと余白 (pt)
-pageW :: Number
-pageW = 595.28
+-- | 紙面の設定 (src/Score/layout.json)。単位は、page・title・composer・pageNumber が pt、ほかは px。
+-- |   page         紙の大きさ、四辺の余白、最初のページの曲名と作曲者の分の高さ
+-- |   title ほか    文字の大きさと、上の余白からの位置
+-- |   scales       使う倍率 (大きい順)。0.72 で五線の高さが約 7 mm。1 段がページに入るまで、順に下げる
+-- |   startScales  パートの数がこれ以上なら、この倍率から始める (数の多い順に調べる)
+-- |   partName     五線の左にパート名を書く幅。最初の段 (音色の名前) と、2 段目から (パートの文字だけ)
+-- |   note         4 分音符の幅、いちばん短い音の幅、長さによる広がり方 (1 なら長さに比例、0 ならどれも同じ)
+-- |   system       段の上に小節番号とテンポを書く高さ、段の間の空き、残りの高さを配るときの上限、
+-- |                パートの間の空き、最後の段を広げる倍率の上限
+-- |   tex          A4 で書くパートの数の上限 (超えたら A3) と、ふつうの大きさの五線で書く上限 (超えたら小さい五線)
+type Layout =
+  { page :: { width :: Number, height :: Number, margin :: Number, titleHeight :: Number }
+  , title :: { size :: Number, y :: Number }
+  , composer :: { size :: Number, y :: Number }
+  , pageNumber :: { size :: Number }
+  , scales :: Array Number
+  , startScales :: Array { parts :: Int, scale :: Number }
+  , partName :: { first :: Number, rest :: Number }
+  , note :: { width :: Number, minWidth :: Number, growth :: Number }
+  , system :: { head :: Number, gap :: Number, maxSpread :: Number, partGap :: Number, maxStretch :: Number }
+  , tex :: { a4Parts :: Int, normalSizeParts :: Int }
+  }
 
--- | A4 の高さ
-pageH :: Number
-pageH = 841.89
+foreign import layout :: Layout
 
--- | 四辺の余白
-margin :: Number
-margin = 40.0
+-- | 余白を除いた紙の幅 (pt)
+innerWidth :: Number
+innerWidth = layout.page.width - layout.page.margin * 2.0
 
--- | 最初のページの、曲名と作曲者の分の高さ (pt)
-titleH :: Number
-titleH = 62.0
-
--- | 使う倍率 (大きい順)。0.72 で五線の高さが約 7 mm。パートが多ければ小さい方から始め、
--- | 1 段がページに入るまで下げる
+-- | 試す倍率。パートが多ければ、はじめから小さい方だけを試す
 scalesFor :: Int -> Array Number
-scalesFor parts = A.filter (_ <= start) [ 0.72, 0.66, 0.6, 0.54, 0.48, 0.42, 0.36, 0.3, 0.25, 0.2, 0.16 ]
+scalesFor parts = A.filter (_ <= start) layout.scales
   where
-  start = if parts >= 10 then 0.48 else if parts >= 5 then 0.6 else 0.72
+  start = maybe 1.0 _.scale (A.find (\s -> parts >= s.parts) layout.startScales)
 
--- | 五線の左にパート名を書く幅 (px)。最初の段は音色の名前、2 段目からはパートの文字だけ
+-- | 五線の左にパート名を書く幅 (px)。パートが 1 つなら、2 段目からは何も書かない
 nameWidth :: Int -> Boolean -> Number
 nameWidth parts first
-  | first = 92.0
-  | parts > 1 = 22.0
+  | first = layout.partName.first
+  | parts > 1 = layout.partName.rest
   | otherwise = 0.0
 
 -- | 割り付けのための小節: 音の位置 (時刻と、小節の左端からの x) と、パートごとの五線の上下にはみ出す量 (px)
@@ -151,7 +164,7 @@ type Measured = { bar :: Bar, points :: Array { t :: Number, x :: Number }, widt
 
 -- | 長さ len (ティック) の音符か休符に使う幅 (px)。長い音ほど広く、ただし長さに比例はさせない (印刷譜の慣例)
 noteWidth :: Number -> Number
-noteWidth len = max 13.0 (24.0 * N.pow (len / tpq) 0.55)
+noteWidth len = max layout.note.minWidth (layout.note.width * N.pow (len / tpq) layout.note.growth)
 
 -- | 和音の左に並ぶ臨時記号の幅 (px)
 accWidth :: Item -> Number
@@ -190,16 +203,24 @@ measure score bar = { bar, points: A.snoc r.points { t: bar.b1, x: width }, widt
       else [ { t: it.t, need: noteWidth it.sh.ticks + next + (if it.sh.dots > 0 then 6.0 else 0.0) + (if hasSecond it then 8.0 else 0.0) + (if it.sh.typ >= 8 then 2.0 else 0.0) } ]
   hasSecond it = let ps = A.sort (map _.pos it.heads) in A.any identity (A.zipWith (\a b -> b - a == 1) ps (A.drop 1 ps))
   -- 五線からはみ出す量。符尾の向きは音の高さから見当をつける (低い音は上へ、高い音は下へ伸びる)
-  extent f (Tuple p items) = foldl max 6.0 (A.concatMap (\it -> map (\h -> f p.rhythm h.pos + (if it.sh.tri then 9.0 else 0.0)) it.heads) (A.filter (not <<< _.rest) items))
+  extent f (Tuple p items) = foldl max minExtent (A.concatMap (\it -> map (\h -> f p.rhythm h.pos + (if it.sh.tri then 9.0 else 0.0)) it.heads) (A.filter (not <<< _.rest) items))
   upOf rhythm pos = toN pos * ls / 2.0 - staffSpan + (if rhythm || pos <= midLine + 3 then 4.0 * ls else 10.0)
   downOf rhythm pos = -(toN pos) * ls / 2.0 + (if not rhythm && pos >= midLine - 3 then 4.0 * ls else 10.0)
 
 -- | 1 段: 並べる小節、出すパート (番号と、段の上端から五線の一番下の線までの距離)、段の高さ、左端から最初の小節までの幅
 type System = { bars :: Array Measured, first :: Boolean, rows :: Array { part :: Int, y :: Number }, height :: Number, left :: Number }
 
--- | テンポと小節番号を書くために、段の上に空ける高さと、段の下の余白 (px)
-systemHead :: Number
-systemHead = 18.0
+-- | パートが五線の上下に使う高さの、最小の値 (px)。音がはみ出さなくても、これだけは空ける
+minExtent :: Number
+minExtent = 6.0
+
+-- | 五線の上に空ける高さの、最小の値 (px)。段のいちばん上のパートの分で、小節番号との間を取るために広くする
+minAboveTop :: Number
+minAboveTop = 14.0
+
+-- | 2 つ目からのパートの上に空ける高さの、最小の値 (px)
+minAbove :: Number
+minAbove = 10.0
 
 -- | 小節を段に分ける。width は段の幅 (px)
 systemsOf :: SM.Score -> Number -> Array Measured -> Array System
@@ -217,77 +238,76 @@ systemsOf score width ms = map finish (foldl step [] ms)
       used = A.filter (\p -> A.any (\m -> not (isEmptyBar (at [] p m.bar.parts))) s.bars) all'
       -- 2 段目からは、その段でずっと休んでいるパートを省く (管弦楽の総譜の慣例)
       shown = if s.first || A.null used then (if s.first then all' else A.take 1 all') else used
-      biggest f p = fromMaybe 6.0 (maximum (map (\m -> at 6.0 p (f m)) s.bars))
+      biggest f p = fromMaybe minExtent (maximum (map (\m -> at minExtent p (f m)) s.bars))
       -- 上のパートの下へのはみ出しと、このパートの上へのはみ出しがぶつからない所に置く
       place acc p =
-        let y = acc.y + (if A.null acc.rows then systemHead else 8.0) + max (if A.null acc.rows then 14.0 else 10.0) (acc.down + biggest _.up p) + staffSpan
+        let
+          top = A.null acc.rows
+          y = acc.y + (if top then layout.system.head else layout.system.partGap) + max (if top then minAboveTop else minAbove) (acc.down + biggest _.up p) + staffSpan
         in { y, down: biggest _.down p, rows: A.snoc acc.rows { part: p, y } }
       r = foldl place { y: 0.0, down: 0.0, rows: [] } shown
     in
-      { bars: s.bars, first: s.first, rows: r.rows, height: r.y + max 10.0 r.down, left: leftOf s.first }
+      { bars: s.bars, first: s.first, rows: r.rows, height: r.y + max minAbove r.down, left: leftOf s.first }
 
 -- | 割り付けの結果: 倍率と、ページごとの段 (ページの上の余白からの位置 y。単位は px)
-type Layout = { scale :: Number, pages :: Array (Array { y :: Number, system :: System }) }
-
--- | 段の間の空き (px)
-systemGap :: Number
-systemGap = 16.0
+type Pages = { scale :: Number, pages :: Array (Array { y :: Number, system :: System }) }
 
 -- | 全部の段がページに入る、一番大きな倍率を選んで、段をページに分ける
-layout :: SM.Score -> Array Measured -> Layout
-layout score ms = go (scalesFor (A.length score.parts))
+arrange :: SM.Score -> Array Measured -> Pages
+arrange score ms = go (scalesFor (A.length score.parts))
   where
   go scales = case A.uncons scales of
     Just { head, tail } ->
-      let systems = systemsOf score ((pageW - margin * 2.0) / head) ms
+      let systems = systemsOf score (innerWidth / head) ms
       in if A.null tail || A.all (\s -> s.height <= roomOf head s.first) systems then { scale: head, pages: map (spread head) (foldl (stack head) [] systems) } else go tail
     Nothing -> { scale: 1.0, pages: [] }
   -- ページに入る高さ (px)。最初のページは曲名の分だけ低い
-  roomOf scale first = (pageH - margin * 2.0 - (if first then titleH else 0.0)) / scale
+  roomOf scale first = (layout.page.height - layout.page.margin * 2.0 - (if first then layout.page.titleHeight else 0.0)) / scale
   stack scale pages s = case A.unsnoc pages of
-    Just { init, last } | bottomOf last + systemGap + s.height <= roomOf scale (A.null init) -> A.snoc init (A.snoc last { y: bottomOf last + systemGap, system: s })
+    Just { init, last } | bottomOf last + layout.system.gap + s.height <= roomOf scale (A.null init) -> A.snoc init (A.snoc last { y: bottomOf last + layout.system.gap, system: s })
     _ -> A.snoc pages [ { y: 0.0, system: s } ]
   bottomOf page = maybe 0.0 (\q -> q.y + q.system.height) (A.last page)
   -- 残りの高さを段の間に配る。配りすぎて間延びしないように、上限を付ける (最後のページは詰めたまま余白を残すことが多い)
   spread scale page =
     let
       firstPage = A.any _.system.first page
-      gap = clampN 0.0 26.0 ((roomOf scale firstPage - bottomOf page) / toN (max 1 (A.length page - 1)))
+      gap = clampN 0.0 layout.system.maxSpread ((roomOf scale firstPage - bottomOf page) / toN (max 1 (A.length page - 1)))
     in A.mapWithIndex (\i q -> q { y = q.y + gap * toN i }) page
 
 -- ================================================================== PDF: 描画
 
 -- | 楽譜を A4 の PDF にする
 sheetPdf :: Sheet -> (D.Blob -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
-sheetPdf sheet = makePdfImpl { title: sheet.title, composer: sheet.composer, width: pageW, height: pageH } (drawSheet sheet)
+sheetPdf sheet = makePdfImpl { title: sheet.title, composer: sheet.composer, width: layout.page.width, height: layout.page.height } (drawSheet sheet)
 
 -- | 全部のページを描く
 drawSheet :: Sheet -> D.Ctx -> Effect Unit
-drawSheet sheet c = forWithIndex_ lay.pages \i page -> do
+drawSheet sheet c = forWithIndex_ placed.pages \i page -> do
   newPage c
   -- 最初のページの上に題名と作曲者、全ページの下にページ番号
   when (i == 0) do
     -- 長い題名は、紙の幅に収まるまで文字を小さくする
-    D.setFont c "bold 20px serif"
+    D.setFont c ("bold " <> fmtNum layout.title.size <> "px serif")
     w <- D.measureText c sheet.title
-    let size = 20.0 * min 1.0 ((pageW - margin * 2.0) / max 1.0 w)
-    text ("bold " <> toFixed 2 size <> "px serif") "center" sheet.title (pageW / 2.0) (margin + 20.0)
-    text "11px serif" "right" sheet.composer (pageW - margin) (margin + 42.0)
-  text "9px serif" "center" (show (i + 1) <> " / " <> show (A.length lay.pages)) (pageW / 2.0) (pageH - margin / 2.0)
+    let size = layout.title.size * min 1.0 (innerWidth / max 1.0 w)
+    text ("bold " <> toFixed 2 size <> "px serif") "center" sheet.title (paper.width / 2.0) (paper.margin + layout.title.y)
+    text (fmtNum layout.composer.size <> "px serif") "right" sheet.composer (paper.width - paper.margin) (paper.margin + layout.composer.y)
+  text (fmtNum layout.pageNumber.size <> "px serif") "center" (show (i + 1) <> " / " <> show (A.length placed.pages)) (paper.width / 2.0) (paper.height - paper.margin / 2.0)
   D.save c
   -- 余白の分だけ内側に移し、楽譜の大きさ (scale) に合わせてから、段を順に描く
-  D.translate c margin (margin + (if i == 0 then titleH else 0.0))
-  D.scale c lay.scale lay.scale
+  D.translate c paper.margin (paper.margin + (if i == 0 then paper.titleHeight else 0.0))
+  D.scale c placed.scale placed.scale
   for_ page \{ y, system } -> do
     D.save c
     D.translate c 0.0 y
-    drawSystem sheet c ((pageW - margin * 2.0) / lay.scale) lastBar system
+    drawSystem sheet c (innerWidth / placed.scale) lastBar system
     D.restore c
   D.restore c
   where
   bars = barsOf sheet.score
   lastBar = maybe 0.0 _.b0 (A.last bars)
-  lay = layout sheet.score (map (measure sheet.score) bars)
+  paper = layout.page
+  placed = arrange sheet.score (map (measure sheet.score) bars)
   -- 書体とそろえ方を指定して文字を書く (題名・作曲者・ページ番号)
   text font align s x y = do
     D.setFont c font
@@ -307,7 +327,7 @@ drawSystem sheet c width lastBar sys = do
     room = width - sys.left
     isLast = A.any (\m -> m.bar.b0 == lastBar) sys.bars
     -- 段の幅いっぱいに広げる。曲の最後の段が短いときは、広げすぎない
-    stretch = if isLast then min 1.3 (room / natural) else room / natural
+    stretch = if isLast then min layout.system.maxStretch (room / natural) else room / natural
     right = sys.left + natural * stretch
     placed = (foldl (\acc m -> { x: acc.x + m.width * stretch, out: A.snoc acc.out { m, x: acc.x } }) { x: sys.left, out: [] } sys.bars).out
     marks = tempoMarks score
@@ -406,7 +426,7 @@ drawTempo c x y bpm = do
 -- | 音符の描画は「画面の 1 行目」のつもりで呼び、その五線の一番下の線が y に来るように、縦のずれ (sTop) を決める
 viewAt :: { x :: Number, stretch :: Number, y :: Number } -> Measured -> View
 viewAt o m =
-  { x: \t -> o.x + o.stretch * local t, sl: 0.0, sTop: header + staffTop + staffSpan - o.y, gutter: 0.0, ppt: 1.0, w: pageW, h: pageH, dpr: 1.0 }
+  { x: \t -> o.x + o.stretch * local t, sl: 0.0, sTop: header + staffTop + staffSpan - o.y, gutter: 0.0, ppt: 1.0, w: layout.page.width, h: layout.page.height, dpr: 1.0 }
   where
   -- 音の位置の間は直線で補う。小節の外 (タイの端) は、少しだけはみ出す
   local t
@@ -431,12 +451,12 @@ type Cell = { t :: Number, tex :: String, acc :: Boolean }
 sheetTex :: Sheet -> String
 sheetTex sheet = texDocument
   { heading: oneLine sheet.title
-  , paper: if count > a4Parts then "a3paper" else "a4paper"
+  , paper: if count > layout.tex.a4Parts then "a3paper" else "a4paper"
   , maxParts: show (max defaultPool (count + 1))
   , maxTies: show (max defaultPool (min maxTies (count * tiePool)))
   , title: texText sheet.title
   , composer: texText sheet.composer
-  , size: if count > normalSizeParts then "\\smallmusicsize" else "\\normalmusicsize"
+  , size: if count > layout.tex.normalSizeParts then "\\smallmusicsize" else "\\normalmusicsize"
   , indent: if count > 1 then "24mm" else "16mm" -- 最初の段の左に、楽器の名前を書く幅
   , count: show count
   , instruments: S.joinWith "\n" (A.concat (A.mapWithIndex instrument (A.reverse parts)))
@@ -487,14 +507,6 @@ sheetTex sheet = texDocument
       [ "% " <> show (i + 1) <> (if accFirst then "\n\\hardspace{1.2\\Interligne}" else "") ]
         <> A.mapWithIndex column times
         <> (if i == A.length bars - 1 then [] else [ "\\bar" ])
-
--- | A4 に 1 段が入るパートの数。これより多ければ紙を A3 にする
-a4Parts :: Int
-a4Parts = 14
-
--- | ふつうの大きさの五線で書くパートの数。これより多ければ小さい五線にする
-normalSizeParts :: Int
-normalSizeParts = 4
 
 -- | MusiXTeX がはじめから用意している、楽器・連桁などの入れ物の数。これより少なくはしない
 defaultPool :: Int
