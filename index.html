@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- FM Synth Player: PureScript 製の 4 オペレータ FM 音源シンセ / MML プレイヤー (静的サイト)。 -->
+<!-- compfms: PureScript 製の 4 オペレータ FM 音源シンセ / MML プレイヤー (静的サイト)。 -->
 <!-- 構成: 上から「再生 (曲の選択・MML 入力)」「楽譜」「音色編集」「鍵盤」の 4 つのパネルと、 -->
 <!-- 曲の選択・楽器の選択・曲の出典の 3 つのダイアログ。画面の部品はここで用意し、動きは dist/app.js (src/ の PureScript をビルドしたもの) が -->
 <!-- id・data 属性・class を目印にして結び付ける。そのため、id や class を変えるときは src/ の側も一緒に直すこと。 -->
@@ -10,7 +10,7 @@
   <!-- スマートフォン向け: 画面の幅に合わせ、iPhone のノッチの内側まで使う (viewport-fit=cover) -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <title>FM Synth Player</title>
+  <title>compfms</title>
   <!-- ファビコン (SVG と PNG)。iOS のホーム画面用は apple-touch-icon。tools/make-icons.js で作り直せる -->
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -22,7 +22,7 @@
   <!-- ヘッダー: タイトルと、全体の操作 (音声の開始状態・マスター音量・全消音・曲の出典) -->
   <header class="top">
     <div class="brand">
-      <h1>FM Synth Player</h1>
+      <h1>compfms</h1>
       <span class="sub">4 オペレータ FM 音源 / MML プレイヤー</span>
     </div>
     <div class="master">

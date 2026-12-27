@@ -1,7 +1,7 @@
 {
   "name": "fm-synth-player",
   "private": true,
-  "description": "FM Synth Player (PureScript)",
+  "description": "compfms (PureScript)",
   "scripts": {
     "build": "npm run build:data && spago build && cp src/Score/Editor/glyphs.txt output-es/glyphs.txt && npm run build:wasm && npm run bundle:worklet && npm run bundle:app",
     "build:data": "node tools/gen_data.mjs",

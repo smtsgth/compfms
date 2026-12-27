@@ -1390,7 +1390,7 @@ fromMML text opts =
     parts = A.mapWithIndex outPart score.parts
     -- テンポは先頭のパートにだけ書く
     body = tag "work" (tag "work-title" (escape opts.title))
-      <> tag "identification" (tag "encoding" (tag "software" "FM Synth Player"))
+      <> tag "identification" (tag "encoding" (tag "software" "compfms"))
       <> "\n" <> tag "part-list" ("\n" <> S.joinWith "\n" (map (partHeader opts) parts) <> "\n")
       <> "\n" <> S.joinWith "\n" (A.mapWithIndex (\i -> partBody score bar endTick (if i == 0 then squash (sortWithImpl (\a b -> a.tick - b.tick) score.tempos) else [])) parts)
   in

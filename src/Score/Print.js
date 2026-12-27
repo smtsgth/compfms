@@ -190,7 +190,7 @@ const buildPdf = async (meta, ctx) => {
   }
   object(pages, `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] >>`);
   object(catalog, `<< /Type /Catalog /Pages ${pages} 0 R >>`);
-  object(info, `<< /Title ${infoString(meta.title)} /Author ${infoString(meta.composer)} /Producer (FM Synth Player) >>`);
+  object(info, `<< /Title ${infoString(meta.title)} /Author ${infoString(meta.composer)} /Producer (compfms) >>`);
   const xref = size;
   write(`xref\n0 ${next}\n0000000000 65535 f \n`);
   for (let i = 1; i < next; i++) write(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
