@@ -18,7 +18,7 @@ import Effect.Ref as Ref
 import Mml as Mml
 import Score.Editor.Base (Env, Loc, St, View, clefOf, clefRef, curKeyOf, curLen, curPart, drumPos, eighth, extendEnd, findLast, getView, headOff, header, keyedOf, ls, modifyPart, posAt, posOfNote, selected, songEnd, staffH, tpq, whole, xOf, yOfPos)
 import Score.Editor.Draw (render, renderCursor)
-import Score.Editor.Edit (afterLenChange, changed, copySel, deleteSelection, flushExport, insertNote, paste, preview, pushUndo, redo, selectPart, setBaseLen, setCursorStyle, setMode, shiftSel, toggleChord, transposeSel, undo, updateStatus)
+import Score.Editor.Edit (afterLenChange, changed, copySel, deleteSelection, edit, flushExport, insertNote, paste, preview, pushUndo, redo, selectPart, setBaseLen, setCursorStyle, setMode, shiftSel, toggleChord, transposeSel, undo, updateStatus)
 import Score.Model as SM
 import Score.Model (Part, SNote)
 import Util (at, clampI, clampN, fmtNum, truncI)
@@ -155,9 +155,7 @@ onPointerDown env ev
       onStaff env l \v st p hit -> do
         if D.evButton ev == 2 then -- 右クリック: 削除
           for_ hit \h -> do
-            pushUndo env
-            Ref.write ((modifyPart (\q -> q { notes = A.filter (\n -> n.id /= h.id) q.notes }) st) { sel = Set.delete h.id st.sel }) env.st
-            changed env false
+            edit env \_ -> (modifyPart (\q -> q { notes = A.filter (\n -> n.id /= h.id) q.notes }) st) { sel = Set.delete h.id st.sel }
         else do
           D.preventDefault ev
           D.setPointerCapture env.canvas (D.evPointerId ev)
@@ -587,10 +585,8 @@ backspace :: Env -> St -> Effect Unit
 backspace env st = do
   d <- deleteSelection env
   unless d do
-    for_ (findLast (\n -> n.tick < st.cursor) (curPart st).notes) \prev -> do
-      pushUndo env
-      Ref.write ((modifyPart (\q -> q { notes = A.filter (\n -> n.id /= prev.id) q.notes }) st) { cursor = prev.tick }) env.st
-      changed env false
+    for_ (findLast (\n -> n.tick < st.cursor) (curPart st).notes) \prev ->
+      edit env \_ -> (modifyPart (\q -> q { notes = A.filter (\n -> n.id /= prev.id) q.notes }) st) { cursor = prev.tick }
 
 -- | 英字キーで音を置く。リズムパートはドラム (Mml.drums の文字)、それ以外は音名と H (和音入力の切り替え)
 letterKey :: Env -> St -> String -> Boolean -> Boolean -> Effect Boolean
@@ -674,13 +670,11 @@ moveCursor env dir = do
 -- | 休符を入力する。カーソル位置から音長ぶんの音を消してカーソルを進める
 restInput :: Env -> Effect Unit
 restInput env = do
-  pushUndo env
   st <- Ref.read env.st
   let
     len = curLen st
     st2 = (modifyPart (SM.clearRange st.cursor (st.cursor + len)) st) { cursor = st.cursor + len, sel = Set.empty }
-  Ref.write (extendEnd st2) env.st
-  changed env false
+  edit env \_ -> extendEnd st2
   scrollToTick env (st.cursor + len)
 
 -- | 位置がこれより端に近づいたらスクロールする余白と、スクロールした後の左の余白 (px)

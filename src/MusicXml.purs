@@ -35,7 +35,7 @@ import Data.Foldable (any, foldl, maximum)
 import Data.Int as Int
 import Data.List (List(..), (:))
 import Data.Map as Map
-import Data.Maybe (Maybe(..), fromMaybe, isJust, maybe)
+import Data.Maybe (Maybe(..), fromMaybe, isJust, isNothing, maybe)
 import Data.Number as N
 import Data.Set as Set
 import Data.String as S
@@ -873,19 +873,26 @@ ornamentOf st p start x = A.head (A.mapMaybe one marks)
     Just "16th" -> 2
     Just "32nd" -> 3
     _ -> 0
-  -- 全音階で 1 つ上 (dir = 1) か下 (-1) の音までの、半音の数
-  near dir =
-    let
-      d = p.step + dir
-      natural k = 12 * divF k 7 + at 0 (modP k 7) SM.naturalPC
-      mark = A.find (\a -> attr "placement" a == Just (if dir > 0 then "above" else "below")) accidentals
-      marked = (if A.length accidentals == 1 && not (isJust (attr "placement" =<< A.head accidentals)) then A.head accidentals else mark) >>= accOf <<< textOf
-      -- notes は新しい順だが、別の声部は時刻が前後するので、時刻の一番遅いものを選ぶ
-      earlier = foldl (\m n -> if n.step == d && n.at <= start && maybe true (\o -> n.at > o.at) m then Just n else m) Nothing st.notes
-      alter = fromMaybe (maybe (at 0 (modP d 7) (SM.keyAccs (clampI (-SM.maxKeyAccs) SM.maxKeyAccs st.fifths))) _.alter earlier) marked
-      gap = dir * (natural d + alter - natural p.step - p.alter)
-    in
-      dir * clampI 1 3 gap
+  near = neighbour st p start accidentals
+
+-- | 音 p から、全音階で 1 つ上 (dir = 1) か下 (-1) の音までの、半音の数。start は音の始まりの時刻、
+-- | accidentals は装飾記号に添えられた臨時記号。隣の音の変化は、次の順で最初に見つかったものを使う:
+-- |   1. 添えられた臨時記号 (上か下かの指定が dir と合うもの。1 つだけで指定がなければ、それ)
+-- |   2. 同じ小節の、それより前にある、同じ高さの音の変化
+-- |   3. 調号
+neighbour :: Reading -> Pitch -> Number -> Array Xml -> Int -> Int
+neighbour st p start accidentals dir =
+  dir * clampI 1 3 (dir * (natural d + alter - natural p.step - p.alter))
+  where
+  d = p.step + dir
+  natural k = 12 * divF k 7 + at 0 (modP k 7) SM.naturalPC
+  alter = fromMaybe (maybe inKey _.alter earlier) (accOf <<< textOf =<< mark)
+  inKey = at 0 (modP d 7) (SM.keyAccs (clampI (-SM.maxKeyAccs) SM.maxKeyAccs st.fifths))
+  mark = case accidentals of
+    [ a ] | isNothing (attr "placement" a) -> Just a
+    _ -> A.find (\a -> attr "placement" a == Just (if dir > 0 then "above" else "below")) accidentals
+  -- notes は新しい順だが、別の声部は時刻が前後するので、時刻の一番遅いものを選ぶ
+  earlier = foldl (\m n -> if n.step == d && n.at <= start && maybe true (\o -> n.at > o.at) m then Just n else m) Nothing st.notes
   accOf t = case t of
     "sharp" -> Just 1
     "flat" -> Just (-1)

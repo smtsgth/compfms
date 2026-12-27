@@ -18,7 +18,7 @@ import Effect.Ref as Ref
 import Icons as Icons
 import Mml as Mml
 import Presets (drumFirst)
-import Score.Editor.Base (Env, Snap, barTicks, curKeyOf, curLen, curPart, extendEnd, getView, header, modifyPart, noteLabel, selected, songEnd, staffH, whole)
+import Score.Editor.Base (Env, Snap, St, barTicks, curKeyOf, curLen, curPart, extendEnd, getView, header, modifyPart, noteLabel, selected, songEnd, staffH, whole)
 import Score.Editor.Draw (partIconKey, render, updateSize)
 import Score.Model as SM
 import Score.Model (Part, SNote, Score)
@@ -54,6 +54,14 @@ pushUndo env = do
   s <- snapshot env
   Ref.modify_ (\u -> let u2 = A.snoc u s in if A.length u2 > maxUndo then A.drop 1 u2 else u2) env.undoStack
   Ref.write [] env.redoStack
+
+-- | 編集を 1 つ行う: 元に戻す記録を取り、状態を f で書き換え、表示と MML を更新する。
+-- | 楽譜を変える操作は、ほぼすべてこれを通す (ドラッグのように、記録を最初の 1 回だけにする操作は、順に自分で呼ぶ)
+edit :: Env -> (St -> St) -> Effect Unit
+edit env f = do
+  pushUndo env
+  Ref.modify_ f env.st
+  changed env false
 
 -- | 記録した状態に戻す (選択は解除し、音符の id の連番も合わせる)
 restore :: Env -> Snap -> Effect Unit
@@ -156,9 +164,7 @@ deleteSelection env = do
   st <- Ref.read env.st
   if Set.isEmpty st.sel then pure false
   else do
-    pushUndo env
-    Ref.write ((modifyPart (\p -> p { notes = A.filter (\n -> not (Set.member n.id st.sel)) p.notes }) st) { sel = Set.empty }) env.st
-    changed env false
+    edit env \_ -> (modifyPart (\p -> p { notes = A.filter (\n -> not (Set.member n.id st.sel)) p.notes }) st) { sel = Set.empty }
     pure true
 
 -- | 選択中の音符を半音 semi だけ移調する (範囲外には出さない。リズムパートでは何もしない)
@@ -167,12 +173,9 @@ transposeSel env semi = do
   st <- Ref.read env.st
   let p = curPart st
   unless (Set.isEmpty st.sel || p.rhythm) do
-    pushUndo env
-    let
-      p2 = p { notes = map (\n -> if Set.member n.id st.sel then n { note = clampI SM.noteMin SM.noteMax (n.note + semi) } else n) p.notes }
-    Ref.write (modifyPart (const p2) st) env.st
+    let p2 = p { notes = map (\n -> if Set.member n.id st.sel then n { note = clampI SM.noteMin SM.noteMax (n.note + semi) } else n) p.notes }
     for_ (A.find (\n -> Set.member n.id st.sel) p2.notes) (preview env p2)
-    changed env false
+    edit env (modifyPart (const p2))
 
 -- | 移調。scope: "sel" 選択した音 / "part" 現在のパート / "all" 曲全体 (調号も移す)。
 -- | 音域 (SM.noteMin〜SM.noteMax) を超える音があるときは何も変えず、その旨のメッセージを返す。成功したら ""。
@@ -197,15 +200,13 @@ transposeScope env scope semi = do
   else if not anyNote then pure Txt.score.transposeNoNotes
   else if hit > 0 then pure (Txt.score.transposeOutOfRange { low: noteName SM.noteMin, high: noteName SM.noteMax, count: show hit })
   else do
-    pushUndo env
     let
       k = curKeyOf st.score
       -- 調号 (♯ の数): 半音 1 つで 5 度 (♯ 7 つ分) 動く。-5〜6 に収める
       -- (一部だけの移調では、曲の調は変わらないので調号もそのまま)
       k2 = ((k + 7 * semi + 5) `mod` 12 + 12) `mod` 12 - 5
       score2 = if scope == "all" then st.score { parts = parts, key = Just k2 } else st.score { parts = parts }
-    Ref.write st { score = score2 } env.st
-    changed env false
+    edit env (_ { score = score2 })
     pure ""
 
 -- | 選択中の音符を時間方向に dt0 ティックずらす (0 より前には出さない。重なった音は切り詰めるか消す)
@@ -218,11 +219,8 @@ shiftSel env dt0 = do
     -- 先頭より前に出るときは、一番前の音が 0 に来る所で止める (音どうしの間隔は変えない)
     dt = if minTick + dt0 < 0.0 then -minTick else dt0
   unless (A.null sel || dt == 0.0) do
-    pushUndo env
-    let
-      st2 = modifyPart (\p -> SM.resolveOverlaps st.sel true (p { notes = map (\n -> if Set.member n.id st.sel then n { tick = n.tick + dt } else n) p.notes })) st
-    Ref.write st2 { cursor = max 0.0 (st.cursor + dt) } env.st
-    changed env false
+    let st2 = modifyPart (\p -> SM.resolveOverlaps st.sel true (p { notes = map (\n -> if Set.member n.id st.sel then n { tick = n.tick + dt } else n) p.notes })) st
+    edit env \_ -> st2 { cursor = max 0.0 (st.cursor + dt) }
 
 -- | 選択中の音符の長さを、いま選んでいる入力の音長にそろえる。最後の音符の終わりにカーソルを移す
 setLenOfSel :: Env -> Effect Unit
@@ -265,7 +263,6 @@ paste env = do
   let p = curPart st
   case mc of
     Just clip | clip.rhythm == p.rhythm -> do
-      pushUndo env
       -- 貼るたびに新しい id を振る (同じものを何度貼っても、別の音符になる)
       added <- A.foldM (\acc n -> do
         id <- newId env
@@ -276,8 +273,7 @@ paste env = do
         p1 = if p.rhythm then p else SM.clearRange st.cursor (st.cursor + clip.span) p
         p2 = SM.resolveOverlaps ids true (p1 { notes = p1.notes <> added })
         st2 = (modifyPart (const p2) st) { sel = ids, cursor = st.cursor + clip.span }
-      Ref.write (extendEnd st2) env.st
-      changed env false
+      edit env \_ -> extendEnd st2
     _ -> pure unit
 
 -- | 入力の基本の音長 (付点・3 連符を除く) を変える

@@ -143,8 +143,7 @@ kbdNoteOff :: Env -> Int -> Effect Unit
 kbdNoteOff env note = voiceOff env (KNote note)
 
 -- | 鍵盤の要素を作る。
--- | 位置と幅は % で指定し (白鍵の数で等分、黒鍵は白鍵の境目に重ねる)、画面の幅が変わっても崩れないようにする。
--- | マウス・タッチはポインタごとに追い、押したまま動かすとグリッサンドになる
+-- | 位置と幅は % で指定し (白鍵の数で等分、黒鍵は白鍵の境目に重ねる)、画面の幅が変わっても崩れないようにする
 buildKeyboard :: Env -> Effect Unit
 buildKeyboard env = do
   kb <- D.qs "#keyboard"
@@ -160,7 +159,11 @@ buildKeyboard env = do
     when (not (isBlack n) && n `mod` 12 == 0) $ D.setHTML k ("<span>" <> noteName n <> "</span>")
     D.appendChild kb k
     Ref.modify_ (_ `A.snoc` Tuple n k) env.keyEls
-  -- マウス・タッチ: ドラッグでグリッサンド
+  bindPointers env kb
+
+-- | 鍵盤 kb をマウス・タッチで弾く。ポインタごとに追い、押したまま動かすとグリッサンドになる
+bindPointers :: Env -> D.Element -> Effect Unit
+bindPointers env kb = do
   -- 指 (ポインタの番号) ごとの、いま鳴らしている鍵。鍵の外にあるときは Nothing
   pointers <- Ref.new (Map.empty :: Map.Map Int (Maybe Int))
   let

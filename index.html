@@ -426,51 +426,5 @@
 
   <!-- PureScript (src/) から作った本体。作り直すには npm run build -->
   <script src="dist/app.js"></script>
-  <!-- 小さな補助の script その 1: 曲の出典ダイアログの開閉と、パートの一覧の折りたたみ、右の小地図の表示 (状態は localStorage の fmPartsOpen と fmVMap に覚える) -->
-  <script>
-    (function () {
-      var d = document.getElementById("creditsDlg");
-      function show(v) { d.hidden = !v; }
-      document.getElementById("btnCredits").addEventListener("click", function () { show(true); });
-      document.getElementById("creditsClose").addEventListener("click", function () { show(false); });
-      d.addEventListener("click", function (e) { if (e.target === d) show(false); });
-      document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !d.hidden) show(false); });
-      // パートの一覧と設定 (追加ボタン・パート選択・楽器・音量…) の折りたたみ。状態は localStorage に覚える
-      var col = document.querySelector(".parts-col"), tg = document.getElementById("scInspToggle"), ar = document.getElementById("scInspArrow");
-      function fold(closed) {
-        col.classList.toggle("collapsed", closed);
-        col.parentNode.classList.toggle("parts-open", !closed);
-        ar.textContent = closed ? "▸" : "▾";
-        tg.setAttribute("aria-expanded", closed ? "false" : "true");
-        try { localStorage.setItem("fmPartsOpen", closed ? "0" : "1"); } catch (e) {}
-      }
-      try { fold(localStorage.getItem("fmPartsOpen") !== "1"); } catch (e) {}
-      tg.addEventListener("click", function () { fold(!col.classList.contains("collapsed")); });
-      // 楽譜の右の小地図 (縦のミニマップ) の表示。隠すと楽譜がその分広くなる (楽譜は大きさの変化に合わせて自動で描き直される)
-      var vm = document.getElementById("scVMapOn");
-      function showMap(on) {
-        vm.checked = on;
-        document.querySelector(".score-main").classList.toggle("no-vmap", !on);
-      }
-      try { showMap(localStorage.getItem("fmVMap") !== "0"); } catch (e) {}
-      vm.addEventListener("change", function () {
-        showMap(vm.checked);
-        try { localStorage.setItem("fmVMap", vm.checked ? "1" : "0"); } catch (e) {}
-      });
-    })();
-  </script>
-<script>
-  // 楽譜の記号ボタンの下に、割り当てキー (title の「(キー)」) をキーの絵で表示する
-  (function () {
-    document.querySelectorAll(".score-tools button[title]").forEach(function (b) {
-      var m = /\(([^()\s]+?)(?: で[^()]*)?\)/.exec(b.title);
-      if (!m) return;
-      var k = m[1].replace("Delete", "Del");
-      var c = document.createElement("kbd");
-      c.className = "kc"; c.textContent = k; c.setAttribute("aria-hidden", "true");
-      b.appendChild(c); b.classList.add("hask");
-    });
-  })();
-</script>
 </body>
 </html>

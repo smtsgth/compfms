@@ -103,38 +103,42 @@ buildEditor env = do
   gp <- D.qs "#gparams"
   for_ globalParams \def -> D.appendChild gp =<< paramRow env def (getGlobal def.key) (setGlobal def.key)
   ops <- D.qs "#ops"
-  -- オペレータごとの列: 役割の表示、AM のボタン、エンベロープの図、波形の選択、数値の項目。addUpdater は、音色を切り替えたときに表示を合わせる処理の登録
-  forE 0 opCount \i -> do
-    col <- D.createElement "div"
-    D.setClassName col "op"
-    D.setHTML col ("<div class=\"ophead\"><span class=\"opname\">OP" <> show (i + 1) <> "</span><span class=\"oprole\"></span>"
-      <> "<label class=\"togglebtn am\" title=\"" <> Txt.patchEditor.amTip <> "\"><input type=\"checkbox\">" <> Icons.uiIcon "tremolo" <> "AM</label></div>"
-      <> "<canvas class=\"env\"></canvas>"
-      <> "<label class=\"prow wave\" title=\"" <> Txt.patchEditor.waveTip <> "\"><span class=\"plabel\">" <> Txt.patchEditor.wave <> "</span><select></select></label>")
-    waveSel <- fromMaybe col <<< toMaybe <$> D.qsIn col ".wave select"
-    forWithIndex_ Txt.names.waves \k w -> D.addOption waveSel w (show k)
-    -- modOp この列のオペレータを書き換える、opOf 音色からこの列のオペレータを取り出す
-    let modOp f = modifyCur env \p -> p { ops = fromMaybe p.ops (A.modifyAt i f p.ops) }
-    let opOf p = fromMaybe offOp (A.index p.ops i)
-    D.on waveSel "change" \_ -> do
-      v <- D.getValue waveSel
-      modOp (_ { wave = fromMaybe 0 (Int.fromString v) })
-      onPatchEdited env
-    addUpdater env do
-      p <- curPatchOf env
-      D.setValue waveSel (show (opOf p).wave)
-    for_ opParams \def ->
-      D.appendChild col =<< paramRow env def (\_ p -> Just (getOp def.key (opOf p)))
-        (\v p -> p { ops = fromMaybe p.ops (A.modifyAt i (setOp def.key (truncI v)) p.ops) })
-    am <- fromMaybe col <<< toMaybe <$> D.qsIn col ".am input"
-    D.on am "change" \_ -> do
-      c <- D.getChecked am
-      modOp (_ { am = c })
-      onPatchEdited env
-    addUpdater env do
-      p <- curPatchOf env
-      D.setChecked am (opOf p).am
-    D.appendChild ops col
+  forE 0 opCount \i -> D.appendChild ops =<< operatorColumn env i
+
+-- | オペレータ 1 つ (i 番) の列: 役割の表示、AM のボタン、エンベロープの図、波形の選択、数値の項目。
+-- | addUpdater で、音色を切り替えたときに表示を合わせる処理も登録する
+operatorColumn :: Env -> Int -> Effect D.Element
+operatorColumn env i = do
+  col <- D.createElement "div"
+  D.setClassName col "op"
+  D.setHTML col ("<div class=\"ophead\"><span class=\"opname\">OP" <> show (i + 1) <> "</span><span class=\"oprole\"></span>"
+    <> "<label class=\"togglebtn am\" title=\"" <> Txt.patchEditor.amTip <> "\"><input type=\"checkbox\">" <> Icons.uiIcon "tremolo" <> "AM</label></div>"
+    <> "<canvas class=\"env\"></canvas>"
+    <> "<label class=\"prow wave\" title=\"" <> Txt.patchEditor.waveTip <> "\"><span class=\"plabel\">" <> Txt.patchEditor.wave <> "</span><select></select></label>")
+  waveSel <- fromMaybe col <<< toMaybe <$> D.qsIn col ".wave select"
+  forWithIndex_ Txt.names.waves \k w -> D.addOption waveSel w (show k)
+  -- modOp この列のオペレータを書き換える、opOf 音色からこの列のオペレータを取り出す
+  let modOp f = modifyCur env \p -> p { ops = fromMaybe p.ops (A.modifyAt i f p.ops) }
+  let opOf p = fromMaybe offOp (A.index p.ops i)
+  D.on waveSel "change" \_ -> do
+    v <- D.getValue waveSel
+    modOp (_ { wave = fromMaybe 0 (Int.fromString v) })
+    onPatchEdited env
+  addUpdater env do
+    p <- curPatchOf env
+    D.setValue waveSel (show (opOf p).wave)
+  for_ opParams \def ->
+    D.appendChild col =<< paramRow env def (\_ p -> Just (getOp def.key (opOf p)))
+      (\v p -> p { ops = fromMaybe p.ops (A.modifyAt i (setOp def.key (truncI v)) p.ops) })
+  am <- fromMaybe col <<< toMaybe <$> D.qsIn col ".am input"
+  D.on am "change" \_ -> do
+    c <- D.getChecked am
+    modOp (_ { am = c })
+    onPatchEdited env
+  addUpdater env do
+    p <- curPatchOf env
+    D.setChecked am (opOf p).am
+  pure col
 
 -- | 音色の選択欄に出す名前 (メロディは "@番号 名前"、ドラムは "R:文字 名前")
 patchLabel :: Array Patch -> Int -> String

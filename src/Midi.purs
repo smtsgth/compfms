@@ -508,55 +508,77 @@ toScore buf opts = parse buf >>= (readEvents >>> buildScore opts)
 -- | 音は番号をキーにした Map で持つ (配列は途中を 1 つ書き換えるたびに全体の写しができるので、
 -- | 大きなファイルではとても遅くなる)
 readEvents :: MidiFile -> Events
-readEvents mf =
-  let
-    -- ファイルの 1 ティックが、MML の何ティックか (分解能が 0 なら 480 とみなす)
-    scale = tpq / toN (if mf.division == 0 then defaultDivision else mf.division)
-    all = sortWithImpl (\x y -> if x.e.tick /= y.e.tick then toN (x.e.tick - y.e.tick) else if x.track /= y.track then toN (x.track - y.track) else toN (x.k - y.k))
-      (A.concat (A.mapWithIndex (\ti evs -> A.mapWithIndex (\k e -> { e, track: ti, k }) evs) mf.tracks))
-    initCh = { program: 0, cc7: defaultChannelVolume, cc11: defaultExpression, pan: centerPan, modDepth: 0 }
-    -- notes は音の番号 (鳴り始めの順) → 音。open はチャンネルと高さ → 鳴っている音の番号 (古い順)
-    init = { tempos: [], meters: [], keys: [], notes: Map.empty, count: 0, open: Map.empty, chs: A.replicate midiChannels initCh }
-    step acc { e, track } =
-      let
-        t = toN e.tick * scale
-        cs = fromMaybe initCh (A.index acc.chs e.ch)
-        setCs c = acc { chs = fromMaybe acc.chs (A.updateAt e.ch c acc.chs) }
-        nkey = e.ch * (maxNote + 1) + e.a -- チャンネルと高さの組
-      in
-        case e.kind of
-          -- テンポ (4 分音符のマイクロ秒)、拍子 (分母は 2 の何乗か)、調 (♯ の数、符号つき 1 バイト)
-          "meta"
-            | e.meta == metaTempo && A.length e.dat >= 3 ->
-                let us = shl (byteAt e.dat 0) 16 .|. shl (byteAt e.dat 1) 8 .|. byteAt e.dat 2
-                in if us > 0 then acc { tempos = A.snoc acc.tempos { tick: snap t, bpm: Mml.clampBpm (N.round ((usPerMinute / toN us) * 100.0) / 100.0) } } else acc
-            | e.meta == metaTimeSig && A.length e.dat >= 2 -> acc { meters = A.snoc acc.meters { tick: t, n: byteAt e.dat 0, d: truncI (N.pow 2.0 (toN (byteAt e.dat 1))) } }
-            | e.meta == metaKeySig && A.length e.dat >= 1 -> acc { keys = A.snoc acc.keys { tick: t, sf: shr (shl (byteAt e.dat 0) 24) 24 } }
-            | otherwise -> acc
-          "program" -> setCs cs { program = e.a }
-          "cc"
-            | e.a == ccVolume -> setCs cs { cc7 = e.b }
-            | e.a == ccExpression -> setCs cs { cc11 = e.b }
-            | e.a == ccPan -> setCs cs { pan = e.b }
-            | e.a == ccModulation -> setCs cs { modDepth = e.b }
-            | e.a == ccResetControllers -> setCs cs { modDepth = 0 }
-            | otherwise -> acc
-          "on" ->
-            let
-              idx = acc.count
-              n = { start: t, end: -1.0, ch: e.ch, note: e.a, vel: e.b, program: cs.program, vol: volOf e.b cs.cc7 cs.cc11, pan: cs.pan, modDepth: cs.modDepth, track, k: idx }
-            in
-              acc { notes = Map.insert idx n acc.notes, count = idx + 1, open = Map.insert nkey (A.snoc (fromMaybe [] (Map.lookup nkey acc.open)) idx) acc.open }
-          "off" ->
-            case Map.lookup nkey acc.open >>= A.uncons of
-              Just { head: idx, tail } -> acc { notes = Map.update (Just <<< (_ { end = t })) idx acc.notes, open = Map.insert nkey tail acc.open }
-              Nothing -> acc
-          _ -> acc
-    r = foldl step init all
-    -- 終わり (ノートオフ) のない音は 4 分音符にする
-    close n = if n.end < 0.0 then n { end = n.start + tpq } else n
-  in
-    { tempos: r.tempos, meters: r.meters, keys: r.keys, notes: map close (A.fromFoldable (Map.values r.notes)) }
+readEvents mf = { tempos: r.tempos, meters: r.meters, keys: r.keys, notes: map close (A.fromFoldable (Map.values r.notes)) }
+  where
+  -- ファイルの 1 ティックが、MML の何ティックか (分解能が 0 なら 480 とみなす)
+  scale = tpq / toN (if mf.division == 0 then defaultDivision else mf.division)
+  -- 全トラックのイベントを、時刻 → トラック → トラックの中の順に並べる
+  all = sortWithImpl (\x y -> if x.e.tick /= y.e.tick then toN (x.e.tick - y.e.tick) else if x.track /= y.track then toN (x.track - y.track) else toN (x.k - y.k))
+    (A.concat (A.mapWithIndex (\track evs -> A.mapWithIndex (\k e -> { e, track, k }) evs) mf.tracks))
+  r = foldl step { tempos: [], meters: [], keys: [], notes: Map.empty, count: 0, open: Map.empty, chs: A.replicate midiChannels initialChannel } all
+  step st { e, track } =
+    let
+      t = toN e.tick * scale
+      cs = fromMaybe initialChannel (A.index st.chs e.ch)
+      setCs c = st { chs = fromMaybe st.chs (A.updateAt e.ch c st.chs) }
+      nkey = e.ch * (maxNote + 1) + e.a -- チャンネルと高さの組
+    in
+      case e.kind of
+        "meta" -> readMeta t e st
+        "program" -> setCs cs { program = e.a }
+        "cc" -> setCs (control e.a e.b cs)
+        "on" ->
+          let
+            idx = st.count
+            n = { start: t, end: -1.0, ch: e.ch, note: e.a, vel: e.b, program: cs.program, vol: volOf e.b cs.cc7 cs.cc11, pan: cs.pan, modDepth: cs.modDepth, track, k: idx }
+          in
+            st { notes = Map.insert idx n st.notes, count = idx + 1, open = Map.insert nkey (A.snoc (fromMaybe [] (Map.lookup nkey st.open)) idx) st.open }
+        "off" -> case Map.lookup nkey st.open >>= A.uncons of
+          Just { head: idx, tail } -> st { notes = Map.update (Just <<< (_ { end = t })) idx st.notes, open = Map.insert nkey tail st.open }
+          Nothing -> st
+        _ -> st
+  -- 終わり (ノートオフ) のない音は 4 分音符にする
+  close n = if n.end < 0.0 then n { end = n.start + tpq } else n
+
+-- | チャンネル 1 つの、いまの設定 (program 音色、cc7 音量、cc11 エクスプレッション)
+type Channel = { program :: Int, cc7 :: Int, cc11 :: Int, pan :: Int, modDepth :: Int }
+
+-- | 何も指定されていないチャンネルの設定
+initialChannel :: Channel
+initialChannel = { program: 0, cc7: defaultChannelVolume, cc11: defaultExpression, pan: centerPan, modDepth: 0 }
+
+-- | コントロールチェンジ (番号と値) を、チャンネルの設定に反映する。使わない番号なら何も変えない
+control :: Int -> Int -> Channel -> Channel
+control number value c
+  | number == ccVolume = c { cc7 = value }
+  | number == ccExpression = c { cc11 = value }
+  | number == ccPan = c { pan = value }
+  | number == ccModulation = c { modDepth = value }
+  | number == ccResetControllers = c { modDepth = 0 }
+  | otherwise = c
+
+-- | イベントを読んでいる途中の状態。notes は音の番号 (鳴り始めの順) → 音、count は次の音の番号、
+-- | open はチャンネルと高さの組 → 鳴っている音の番号 (古い順)、chs はチャンネルごとの設定
+type EventState =
+  { tempos :: Array Mml.Tempo
+  , meters :: Array { tick :: Number, n :: Int, d :: Int }
+  , keys :: Array { tick :: Number, sf :: Int }
+  , notes :: Map.Map Int RawNote
+  , count :: Int
+  , open :: Map.Map Int (Array Int)
+  , chs :: Array Channel
+  }
+
+-- | メタイベントのうち、テンポ (4 分音符のマイクロ秒)、拍子 (分母は 2 の何乗か)、調 (♯ の数、符号つき 1 バイト) を記録する。
+-- | t は MML のティックに直した時刻。中身のバイト数が足りないものは無視する
+readMeta :: Number -> MidiEvent -> EventState -> EventState
+readMeta t e st
+  | e.meta == metaTempo && A.length e.dat >= 3 =
+      let us = shl (byteAt e.dat 0) 16 .|. shl (byteAt e.dat 1) 8 .|. byteAt e.dat 2
+      in if us > 0 then st { tempos = A.snoc st.tempos { tick: snap t, bpm: Mml.clampBpm (N.round ((usPerMinute / toN us) * 100.0) / 100.0) } } else st
+  | e.meta == metaTimeSig && A.length e.dat >= 2 = st { meters = A.snoc st.meters { tick: t, n: byteAt e.dat 0, d: truncI (N.pow 2.0 (toN (byteAt e.dat 1))) } }
+  | e.meta == metaKeySig && A.length e.dat >= 1 = st { keys = A.snoc st.keys { tick: t, sf: shr (shl (byteAt e.dat 0) 24) 24 } }
+  | otherwise = st
 
 -- | 読み取った指定と音から楽譜を組み立てる。
 -- |   1. 拍子・調は曲の先頭の指定を使う (途中の拍子の変更は、警告して無視する)

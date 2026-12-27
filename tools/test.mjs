@@ -7,7 +7,7 @@
 // 【確かめる内容】
 //   1. MML の決まり … 短い MML と、期待する音符 (下の cases)。どの決まりが壊れたかが、名前で分かる
 //   2. SoundFont   … その場で作った小さな .sf2 を読み、Web Audio の代わりの記録係に鳴らして、つまみの値を見る
-//   3. 内蔵曲      … 全曲を、演奏データ・楽譜を通した MML・MIDI・MusicXML に変え、その要約値 (ハッシュ) を
+//   3. 内蔵曲      … 全曲を、演奏データ・楽譜を通した MML・MIDI (と、その読み直し)・MusicXML に変え、その要約値 (ハッシュ) を
 //                    tools/data/test_songs.json の記録と比べる。思いがけない違いを、広く浅く見つけるためのもの
 //
 // 【内蔵曲の記録が違ったとき】
@@ -23,7 +23,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (file) => readFileSync(root + file, 'utf8');
-const RECORD = 'tools/data/test_songs.json'; // 内蔵曲の記録: ファイル名 → [曲の中身, 演奏データ, MML, MIDI, MusicXML] の要約値
+const RECORD = 'tools/data/test_songs.json'; // 内蔵曲の記録: ファイル名 → [曲の中身, 演奏データ, MML, MIDI, MIDI の読み直し, MusicXML] の要約値
 const BUNDLE = root + 'output-es/test-bundle.mjs';
 
 if (isMainThread) await main();
@@ -239,7 +239,7 @@ async function testSongs(update) {
   const known = files.filter((f) => saved[f]?.[0] === now[f][0]);
   if (known.length < files.length) console.log(`記録のない曲: ${files.length - known.length} (npm run test:update で記録できます)`);
   // どの出力が違ったかを名前で出す (期待は「違いなし」= 空の配列)
-  const labels = ['曲の中身', '演奏データ', '楽譜を通した MML', 'MIDI', 'MusicXML'];
+  const labels = ['曲の中身', '演奏データ', '楽譜を通した MML', 'MIDI', 'MIDI の読み直し', 'MusicXML'];
   return check('内蔵曲', known.map((f) => [f, labels.filter((_, i) => saved[f][i] !== now[f][i]), []]));
 }
 
@@ -256,12 +256,15 @@ async function runSongs(files) {
   for (const f of files) {
     const mml = read(f);
     // エラーは数だけを見る (文を直しても、記録を作り直さずに済む)
+    const midi = Uint8Array.from(Midi.fromMML(mml)(gmOf).bytes);
     const { tracks, events, duration, tempos, endTick, errors } = Mml.compile(mml);
     out[f] = [
       hash(mml),
       hash(json([tracks, events, duration, tempos, endTick, errors.length])),
       hash(SM.exportMML(SM.importMML(mml).score)('題')),
-      hash(Uint8Array.from(Midi.fromMML(mml)(gmOf).bytes)),
+      hash(midi),
+      // 書き出した MIDI をもう一度読んで、楽譜にした結果 (ファイルを開くときの処理)
+      hash(json(Midi.toScore(midi)({ maxParts: 26, keepLeadingRest: false }))),
       hash(MX.fromMML(mml)({ title: '題', gmOf, patchName: (i) => String(i) }).text),
     ];
   }

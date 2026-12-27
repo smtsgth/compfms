@@ -153,11 +153,21 @@ init = do
   -- 音色エディタと鍵盤
   setupPatchEditor env
   setupKeyboard env
+  setupCredits
   -- 画面の更新ループ
   updateAudioBadge
   sc <- newScope
   D.requestAnimationFrame \_ -> frame env sc
   pure (appApi env mml)
+
+-- | 「曲の出典」のダイアログ (中身は index.html に書いてある)。閉じるボタン・背景・Esc で閉じる
+setupCredits :: Effect Unit
+setupCredits = do
+  dlg <- D.qs "#creditsDlg"
+  D.on' "#btnCredits" "click" (D.setHidden dlg false)
+  D.on' "#creditsClose" "click" (D.setHidden dlg true)
+  D.on dlg "click" \e -> when (D.isSameEl (D.evTarget e) dlg) (D.setHidden dlg true)
+  D.onWindow "keydown" \e -> when (D.evKey e == "Escape") (D.setHidden dlg true)
 
 -- | 選択欄と曲選択画面に曲の一覧を入れる。内蔵の曲に続けて、songs/index.json の曲 (全曲版) を足す。
 -- | 返すのは全曲版の一覧 (読み込めるまで空)。
