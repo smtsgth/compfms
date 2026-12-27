@@ -755,13 +755,13 @@
 |---|---|
 | トルコ行進曲 (ピアノソナタ K.331 第 3 楽章) | `songs/mozart-k331-3.mml` |
 | アイネ・クライネ・ナハトムジーク K. 525 第 1 楽章 | `songs/mozart-k525-1.mml` |
-| きらきら星変奏曲 K.331 主題 | `songs/mozart-k331-1-tema.mml` |
-| きらきら星変奏曲 K.331 第 1 変奏 | `songs/mozart-k331-1-var1.mml` |
-| きらきら星変奏曲 K.331 第 2 変奏 | `songs/mozart-k331-1-var2.mml` |
-| きらきら星変奏曲 K.331 第 3 変奏 | `songs/mozart-k331-1-var3.mml` |
-| きらきら星変奏曲 K.331 第 4 変奏 | `songs/mozart-k331-1-var4.mml` |
-| きらきら星変奏曲 K.331 第 5 変奏 | `songs/mozart-k331-1-var5.mml` |
-| きらきら星変奏曲 K.331 第 6 変奏 | `songs/mozart-k331-1-var6.mml` |
+| ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 主題 | `songs/mozart-k331-1-tema.mml` |
+| ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 第 1 変奏 | `songs/mozart-k331-1-var1.mml` |
+| ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 第 2 変奏 | `songs/mozart-k331-1-var2.mml` |
+| ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 第 3 変奏 | `songs/mozart-k331-1-var3.mml` |
+| ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 第 4 変奏 | `songs/mozart-k331-1-var4.mml` |
+| ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 第 5 変奏 | `songs/mozart-k331-1-var5.mml` |
+| ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 第 6 変奏 | `songs/mozart-k331-1-var6.mml` |
 | 幻想曲 ニ短調 K. 397 | `songs/mozart-k397.mml` |
 | アイネ・クライネ・ナハトムジーク K. 525 第 1 楽章 (弦楽合奏) | `songs/mozart-k525-s1.mml` |
 | アイネ・クライネ・ナハトムジーク K. 525 第 2 楽章 ロマンツェ | `songs/mozart-k525-s2.mml` |

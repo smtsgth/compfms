@@ -1,6 +1,6 @@
 #meter 6/8
 #key 3   ; イ長調 / 嬰ヘ短調
-; きらきら星変奏曲 K.331 主題 (Mutopia Project より)
+; ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 主題 (Mutopia Project より)
 A  t56 @0 v10 p64 q7 l8 o5 c+8. d16 c+ e4 e | < b8. > c+16 < b > d4 d | < a4 a b4 b | > c+4 < b 'a>c+'4 'g+b'
 A  r2. | b8. > c+16 < b r4. | a4 b r4 v15 'f+b>d' | r2.
 A  v10 > c+8. d16 c+ e4 e | r4. d4 d | r2. | c+4 e16 d16 r4.

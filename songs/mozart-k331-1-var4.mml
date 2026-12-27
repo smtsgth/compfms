@@ -1,6 +1,6 @@
 #meter 6/8
 #key 3   ; イ長調 / 嬰ヘ短調
-; きらきら星変奏曲 K.331 第 4 変奏 (Mutopia Project より)
+; ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 第 4 変奏 (Mutopia Project より)
 A  t76 @0 v10 p64 q7 l16 o4 'a>c+' e 'a>c+' e 'b>d' e > 'c+e' < e 'b>d' e 'a>c+' e | 'g+b' e 'g+b' e 'a>c+' e 'b>d' e 'a>c+' e 'g+b' e | 'ea' c+ 'ea' c+ 'ea' c+ 'g+b' e 'g+b' e 'g+b' e | 'a>c+' e 'b>d' e 'a>c+' e 'g+b' e r4
 A  v12 'a>c+' e 'a>c+' e 'b>d' e > 'c+e' < e 'b>d' e 'a>c+' e | 'g+b' e 'g+b' e 'a>c+' e 'b>d' e 'a>c+' e 'g+b' e | 'ea' c+ 'ea' c+ 'g+b' e 'a>c+' e 'a>c+' e 'b>d' e | 'a>c+' e 'a>c+' e 'g+b' e a e c+ e a8
 A  v10 'a>c+' e 'a>c+' e 'b>d' e > 'c+e' < e 'b>d' e 'a>c+' e | 'g+b' e 'g+b' e 'a>c+' e 'b>d' e 'a>c+' e 'g+b' e | 'ea' c+ 'ea' c+ 'ea' c+ 'g+b' e 'g+b' e 'g+b' e | 'a>c+' e 'b>d' e 'a>c+' e 'g+b' e r4

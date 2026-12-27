@@ -101,6 +101,15 @@ storeKey = "fmPlaylist"
 openStoreKey :: String
 openStoreKey = "fmOpenLists"
 
+-- | 曲名を直した曲の、前の名前と今の名前 (キーの曲名の始まりの部分)。
+-- | 曲リストは曲名で曲を覚えているので、前の名前で保存されたリストも、読むときに今の名前に直す
+renamedSongs :: Array (Tuple String String)
+renamedSongs = [ Tuple "\tきらきら星変奏曲 K.331 " "\tピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 " ]
+
+-- | 保存されていた曲のキーを、今の曲名のキーにする
+currentKey :: String -> String
+currentKey key = A.foldl (\k (Tuple old new) -> S.replace (Pattern old) (Replacement new) k) key renamedSongs
+
 -- | 文字列の配列を localStorage から読む (壊れていれば空)
 loadStrings :: String -> Effect (Array String)
 loadStrings key = do
@@ -128,7 +137,7 @@ loadSaved = do
     o <- J.toObject j
     name <- O.lookup "name" o >>= J.toString
     keys <- O.lookup "keys" o >>= J.toArray >>= traverse J.toString
-    pure { name, keys }
+    pure { name, keys: map currentKey keys }
 
 -- | 名前付きの曲リストを保存する
 storeSaved :: Array Saved -> Effect Unit
@@ -434,7 +443,7 @@ type View = { es :: Array Entry, ks :: Array String, cur :: String, q :: String 
 newPicker :: D.Element -> Effect Picker
 newPicker sel = do
   entries <- Ref.new ([] :: Array Entry)
-  keys <- loadStrings storeKey >>= Ref.new
+  keys <- loadStrings storeKey >>= Ref.new <<< map currentKey
   saved <- loadSaved >>= Ref.new
   active <- Ref.new ""
   openLists <- loadStrings openStoreKey >>= Ref.new
