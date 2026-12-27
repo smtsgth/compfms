@@ -512,41 +512,39 @@ bufferOf font id s start end =
   cached font.buffers (id * 100000 + start - s.start)
     (sampleBuffer font.view (font.smpl + start * 2) (end - start) (sampleRateOf s))
 
--- | 1 つの鳴らし方を、時刻 t に始める
-startRegion :: forall ctx node. Font -> ctx -> node -> EngineEvent -> Int -> Region -> Number -> Effect (Maybe Sounding)
-startRegion font ctx out ev key r t = case A.index font.samples r.sample of
-  Nothing -> pure Nothing
-  Just s -> do
-    let
-      g = r.gens
-      offset fine coarse = gen g fine + gen g coarse * coarseStep
-      start = clamp s.start (s.end - 1) (s.start + offset param.startOffset param.startCoarse)
-      end = clamp (start + 1) s.end (s.end + offset param.endOffset param.endCoarse)
-      loopStart = s.loopStart + offset param.loopStartOffset param.loopStartCoarse
-      loopEnd = s.loopEnd + offset param.loopEndOffset param.loopEndCoarse
-      rate = sampleRateOf s
-      -- 1 と 3 はループする
-      loop = gen g param.sampleModes `mod` 2 == 1 && loopStart >= start && loopEnd <= end && loopEnd > loopStart
-      root = if gen g param.rootKey >= 0 then gen g param.rootKey else if s.key <= maxNote then s.key else middleC
-      cents = Int.toNumber ((key - root) * gen g param.scaleTuning + gen g param.coarseTune * 100 + gen g param.fineTune + s.correction)
-      fc = clamp minCutoff openCutoff (gen g param.filterFc)
-      -- 高い音ほど短くする指定のある時間 (中央のドを基準に、1 鍵ごとに perKey の分だけ変える)
-      keyScaled oper perKey = seconds (clamp noTime maxTime (gen g oper + (middleC - key) * gen g perKey))
-      attenuation = attenuationFactor * Int.toNumber (clamp 0 maxAttenuation (gen g param.attenuation)) / 10.0
-      sustainDb = Int.toNumber (clamp 0 1000 (gen g param.sustain)) / 10.0
-      release = clamp minRelease maxRelease (seconds (gen g param.release))
-      envCents = depth param.modEnvToFc
-      -- モジュレーションの sustain は、最大からの下がり (0.1% 単位)。decay は全部下がりきるまでの時間
-      modDrop = Int.toNumber (clamp 0 1000 (gen g param.modSustain)) / 1000.0
-      depth i = Int.toNumber (clamp (-maxDepth) maxDepth (gen g i))
-      lfoCutoff = depth param.modLfoToFc
-      -- カットオフが開いたままで、動かないときは、フィルタを通さない
-      filtered = fc < openCutoff || envCents < 0.0 || lfoCutoff /= 0.0
-      hertz c = centZeroHz * ratioOf (Int.toNumber c)
-      -- 音量の揺れ (指定は 0.1 dB 単位)。大きくなりすぎないように ±24 dB までにする
-      tremolo = Int.toNumber (clamp (-maxTremolo) maxTremolo (gen g param.modLfoToVolume)) / 10.0
-    buffer <- bufferOf font r.sample s start end
-    voice <- startVoice ctx out buffer
+-- | 鳴らし方の指定 g と波形 s から、鍵 key を鳴らすための値をすべて決める (ここでは、まだ鳴らさない)。
+-- | start・end は波形のうち使う範囲 (サンプルの番号)、release は離したときの消音の時間 (秒)、params はそのほかのつまみ。
+-- | 規格の単位 (セント・0.1 dB・タイムセント) は、ここで秒・Hz・比に直す
+voiceOf :: EngineEvent -> Int -> Sample -> Gens -> { start :: Int, end :: Int, release :: Number, params :: VoiceParams }
+voiceOf ev key s g =
+  let
+    offset fine coarse = gen g fine + gen g coarse * coarseStep
+    start = clamp s.start (s.end - 1) (s.start + offset param.startOffset param.startCoarse)
+    end = clamp (start + 1) s.end (s.end + offset param.endOffset param.endCoarse)
+    loopStart = s.loopStart + offset param.loopStartOffset param.loopStartCoarse
+    loopEnd = s.loopEnd + offset param.loopEndOffset param.loopEndCoarse
+    rate = sampleRateOf s
+    -- 1 と 3 はループする
+    loop = gen g param.sampleModes `mod` 2 == 1 && loopStart >= start && loopEnd <= end && loopEnd > loopStart
+    root = if gen g param.rootKey >= 0 then gen g param.rootKey else if s.key <= maxNote then s.key else middleC
+    cents = Int.toNumber ((key - root) * gen g param.scaleTuning + gen g param.coarseTune * 100 + gen g param.fineTune + s.correction)
+    fc = clamp minCutoff openCutoff (gen g param.filterFc)
+    -- 高い音ほど短くする指定のある時間 (中央のドを基準に、1 鍵ごとに perKey の分だけ変える)
+    keyScaled oper perKey = seconds (clamp noTime maxTime (gen g oper + (middleC - key) * gen g perKey))
+    attenuation = attenuationFactor * Int.toNumber (clamp 0 maxAttenuation (gen g param.attenuation)) / 10.0
+    sustainDb = Int.toNumber (clamp 0 1000 (gen g param.sustain)) / 10.0
+    release = clamp minRelease maxRelease (seconds (gen g param.release))
+    envCents = depth param.modEnvToFc
+    -- モジュレーションの sustain は、最大からの下がり (0.1% 単位)。decay は全部下がりきるまでの時間
+    modDrop = Int.toNumber (clamp 0 1000 (gen g param.modSustain)) / 1000.0
+    depth i = Int.toNumber (clamp (-maxDepth) maxDepth (gen g i))
+    lfoCutoff = depth param.modLfoToFc
+    -- カットオフが開いたままで、動かないときは、フィルタを通さない
+    filtered = fc < openCutoff || envCents < 0.0 || lfoCutoff /= 0.0
+    hertz c = centZeroHz * ratioOf (Int.toNumber c)
+    -- 音量の揺れ (指定は 0.1 dB 単位)。大きくなりすぎないように ±24 dB までにする
+    tremolo = Int.toNumber (clamp (-maxTremolo) maxTremolo (gen g param.modLfoToVolume)) / 10.0
+    params =
       { speed: ratioOf cents
       , loop
       , loopStart: Int.toNumber (loopStart - start) / rate
@@ -578,8 +576,16 @@ startRegion font ctx out ev key r t = case A.index font.samples r.sample of
       , lfoCutoff
       , lfoVolume: tremolo
       }
-      t
-    pure (Just { voice, release })
+  in
+    { start, end, release, params }
+
+-- | 1 つの鳴らし方を、時刻 t に始める (指している波形がなければ Nothing)
+startRegion :: forall ctx node. Font -> ctx -> node -> EngineEvent -> Int -> Region -> Number -> Effect (Maybe Sounding)
+startRegion font ctx out ev key r t = for (A.index font.samples r.sample) \s -> do
+  let v = voiceOf ev key s r.gens
+  buffer <- bufferOf font r.sample s v.start v.end
+  voice <- startVoice ctx out buffer v.params t
+  pure { voice, release: v.release }
 
 -- | 音を鳴らす。now は今の時刻 (秒)、at はイベントの時刻 (秒) を返す関数 (過ぎていれば now にする)
 play :: forall ctx node. Player -> ctx -> node -> Number -> (EngineEvent -> Number) -> Array EngineEvent -> Effect Unit

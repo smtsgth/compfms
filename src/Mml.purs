@@ -53,8 +53,9 @@ import Data.Array as A
 import Data.Array.ST as STA
 import Data.Char (toCharCode)
 import Data.Either (Either(..))
-import Data.Foldable (foldl, for_)
+import Data.Foldable (foldl, for_, null)
 import Data.Int as Int
+import Data.List (List(..), (:))
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Number (pow)
 import Data.String as S
@@ -462,76 +463,66 @@ splitTracks text = run do
   pure { names: n, srcs: s, errors: e }
 
 -- | [ ... ]n のループを展開する。':' は最終回にそこで抜ける。
+-- | out は展開した文字列 (大きすぎるときは、その理由)、errors はほかに見つかった間違い (読むのは続ける)。
+-- |
+-- | 先頭から 1 回だけ読む。'[' に来たら、いま書きためている分を outer に積んで中へ入り、']' に来たら、
+-- | 中身を回数分並べて、積んでおいた外側の続きに足す (入れ子は、積む深さが増えるだけ)
 expandLoops :: String -> String -> { out :: Either String String, errors :: Array String }
-expandLoops src track = run do
-  -- iR いま読んでいる位置、totalR 展開した文字数の合計、errs 見つかった間違い (読むのは続ける)
-  iR <- Ref.new 0
-  totalR <- Ref.new 0
-  errs <- STA.new
+expandLoops src track = go { i: 0, total: 0, cur: "", parts: [], outer: Nil, errors: [] }
+  where
   -- 位置と長さは UTF-16 単位 (codeAt・SCU.slice と同じ数え方。下の Reader の説明を参照)
-  let len = SCU.length src
-  -- seq: 部分 (':' で区切る) の配列を返す。展開が大きすぎれば Left
-  let
-    seq inLoop = do
-      -- parts 区切りの済んだ部分、cur いま書きためている部分、res 途中でやめるときの理由、done 閉じる ] まで読んだか
-      parts <- STA.new
-      cur <- Ref.new ""
-      res <- Ref.new Nothing
-      done <- Ref.new false
-      while ((\d r i -> not d && r == Nothing && i < len) <$> Ref.read done <*> Ref.read res <*> Ref.read iR) do
-        i <- Ref.read iR
-        let ch = codeAt i src
-        -- [ : 中身を (入れ子ごと) 展開してから、続く数字の回数だけ繰り返す。数字がなければ 2 回
-        if ch == cLBr then do
-          _ <- Ref.write (i + 1) iR
-          body <- seq true
-          case body of
-            Left e -> void $ Ref.write (Just e) res
-            Right bodyParts -> do
-              j <- Ref.read iR
-              let
-                digits = countDigits src j
-                count = if digits > 0 then fromMaybe 2 (Int.fromString (SCU.slice j (j + digits) src)) else 2
-              _ <- Ref.write (j + digits) iR
-              -- 展開後の長さの合計は、入れ子の内側とも共有する (内側だけ小さくても、外側で何倍にもなるため)
-              total <- Ref.read totalR
-              case repeatBody bodyParts count total of
-                Just r -> do
-                  void $ Ref.write r.total totalR
-                  void $ Ref.modify (_ <> r.text) cur
-                Nothing -> void $ Ref.write (Just (Txt.mml.trackError { track, message: Txt.mml.loopTooLarge })) res
-        -- ] : ループの中なら終わり。外にあれば間違いとして記録し、読み飛ばす
-        else if ch == cRBr then do
-          if not inLoop then do
-            _ <- STA.push (Txt.mml.trackError { track, message: Txt.mml.unmatchedLoopEnd }) errs
-            void $ Ref.write (i + 1) iR
-          else do
-            _ <- Ref.write (i + 1) iR
-            void $ Ref.write true done
-        -- : ここまでを 1 つの部分として区切る
-        else if ch == cColon && inLoop then do
-          c <- Ref.read cur
-          _ <- STA.push c parts
-          _ <- Ref.write "" cur
-          void $ Ref.write (i + 1) iR
-        else do
+  len = SCU.length src
+  failed message = Txt.mml.trackError { track, message }
+  go :: LoopState -> { out :: Either String String, errors :: Array String }
+  go s
+    | s.i >= len = case s.outer of
+        Nil -> { out: Right (S.joinWith "" (A.snoc s.parts s.cur)), errors: s.errors }
+        -- 閉じる ] がないまま終わったとき。曲の終わりで閉じたものとして扱う
+        _ -> closed (s { errors = A.snoc s.errors (failed Txt.mml.unclosedLoop) })
+    | otherwise =
+        let
+          ch = codeAt s.i src
+          next = s { i = s.i + 1 }
+          inLoop = not (null s.outer)
+        in
+          if ch == cLBr then go (next { cur = "", parts = [], outer = { cur: s.cur, parts: s.parts } : s.outer })
+          else if ch == cRBr then
+            if inLoop then closed next
+            -- ループの外の ] は間違いとして記録し、読み飛ばす
+            else go (next { errors = A.snoc s.errors (failed Txt.mml.unmatchedLoopEnd) })
+          -- : ここまでを 1 つの部分として区切る
+          else if ch == cColon && inLoop then go (next { cur = "", parts = A.snoc s.parts s.cur })
           -- 特別な文字が出るまでまとめて写す
-          let j = scanPlain src i len inLoop
-          _ <- Ref.modify (_ <> SCU.slice i j src) cur
-          void $ Ref.write j iR
-      d <- Ref.read done
-      -- 閉じる ] がないまま終わったとき。曲の終わりで閉じたものとして扱う
-      when (inLoop && not d) $ void $ STA.push (Txt.mml.trackError { track, message: Txt.mml.unclosedLoop }) errs
-      r <- Ref.read res
-      case r of
-        Just e -> pure (Left e)
-        Nothing -> do
-          c <- Ref.read cur
-          _ <- STA.push c parts
-          Right <$> STA.freeze parts
-  top <- seq false
-  e <- STA.freeze errs
-  pure { out: map (S.joinWith "") top, errors: e }
+          else let j = scanPlain src s.i len inLoop in go (s { i = j, cur = s.cur <> SCU.slice s.i j src })
+  -- ループを 1 つ閉じて続ける。展開が大きすぎれば、そこでやめる
+  closed s = case closeLoop src s of
+    Just s' -> go s'
+    Nothing -> { out: Left (failed Txt.mml.loopTooLarge), errors: s.errors }
+
+-- | ループを展開している途中の状態。i 読んでいる位置、total これまでに展開した文字数、cur 書きためている部分、
+-- | parts その前の、':' で区切りの済んだ部分、outer 外側のループの書きかけ (内側から順)、errors 見つかった間違い
+type LoopState =
+  { i :: Int
+  , total :: Int
+  , cur :: String
+  , parts :: Array String
+  , outer :: List { cur :: String, parts :: Array String }
+  , errors :: Array String
+  }
+
+-- | いちばん内側のループを閉じる。i は ] の次の位置で、続く数字が回数 (なければ 2 回)。
+-- | 展開後の長さの合計 (total) は、入れ子の内側とも共有する (内側だけ小さくても、外側で何倍にもなるため)。
+-- | 上限を超えたら Nothing
+closeLoop :: String -> LoopState -> Maybe LoopState
+closeLoop src s = case s.outer of
+  Nil -> Just s
+  up : outer ->
+    let
+      digits = countDigits src s.i
+      count = if digits > 0 then fromMaybe 2 (Int.fromString (SCU.slice s.i (s.i + digits) src)) else 2
+    in
+      repeatBody (A.snoc s.parts s.cur) count s.total <#> \r ->
+        s { i = s.i + digits, total = r.total, cur = up.cur <> r.text, parts = up.parts, outer = outer }
 
 -- | ループの中身 (':' で区切った部分) を count 回並べる。最後の回は最初の ':' で抜ける。
 -- | 例: [c d : e]3 は、parts = ["c d ", " e"]、count = 3 で、「c d e c d e c d」にあたる文字列になる。
@@ -1107,23 +1098,11 @@ compile text = run do
     case r of
       Left e -> void $ STA.push e errors
       Right t -> do
-        let rhythm = name == rhythmName
-        -- リズムトラックは、打楽器ごとに決まったボイス (drumVoiceBase から後ろ) を使うので、割り当てない
-        if rhythm then void $ STA.push { name, rhythm, notes: t.notes, endTick: t.endTick, lanes: t.lanes, voice: -1 } tracks
-        else do
-          -- トラックの同時発音数ぶんのボイスを割り当てる。足りなければ和音の上の音から削る
-          voice <- Ref.read voiceR
-          let avail = melodicVoices - voice
-          tr <-
-            if avail <= 0 then do
-              _ <- STA.push (Txt.mml.trackError { track: name, message: Txt.mml.noVoices }) errors
-              pure { name, rhythm, notes: [], endTick: t.endTick, lanes: 0, voice }
-            else if t.lanes > avail then do
-              _ <- STA.push (Txt.mml.trackError { track: name, message: Txt.mml.voicesTrimmed }) errors
-              pure { name, rhythm, notes: A.filter (\n -> n.lane < avail) t.notes, endTick: t.endTick, lanes: avail, voice }
-            else pure { name, rhythm, notes: t.notes, endTick: t.endTick, lanes: t.lanes, voice }
-          _ <- Ref.write (voice + tr.lanes) voiceR
-          void $ STA.push tr tracks
+        voice <- Ref.read voiceR
+        let fitted = fitVoices name voice t
+        for_ fitted.error \message -> STA.push (Txt.mml.trackError { track: name, message }) errors
+        _ <- STA.push fitted.track tracks
+        void $ Ref.write fitted.next voiceR
   -- 全トラックを読み終えてから、テンポの区間を作り、ティックを秒に直す (テンポは、どのトラックに書いても全体に効く)
   ts <- STA.freeze tracks
   tps <- STA.freeze tempos
@@ -1132,27 +1111,10 @@ compile text = run do
     segs = makeTempoMap tps
     toSec = toSecWith segs
     endTick = foldl (\m t -> max m t.endTick) 0.0 ts
-    -- 音符 1 つを、鳴らすイベントと離すイベントの 2 つにする
-    evs = do
-      t <- ts
-      n <- t.notes
-      if n.drum >= 0 then
-        let v = drumVoiceBase + drumVoice n.drum
-        in
-          [ { time: toSec n.tick, on: true, v, note: -1, drum: n.drum, gain: n.gain, pan: centerPan, patch: 0, modDepth: 0, track: t.name }
-          , { time: toSec (n.tick + n.gate), on: false, v, note: -1, drum: n.drum, gain: 0.0, pan: centerPan, patch: 0, modDepth: 0, track: t.name }
-          ]
-      else
-        let v = t.voice + n.lane
-        in
-          [ { time: toSec n.tick, on: true, v, note: n.note, drum: -1, gain: n.gain, pan: n.pan, patch: n.patch, modDepth: n.modDepth, track: t.name }
-          , { time: toSec (n.tick + n.gate), on: false, v, note: n.note, drum: -1, gain: 0.0, pan: n.pan, patch: n.patch, modDepth: n.modDepth, track: t.name }
-          ]
-    -- 時刻順に並べる。同じ時刻では「離す」を先にする (同じボイスの次の音を、すぐ離してしまわないように)
-    events = sortWithImpl (\a b -> if a.time /= b.time then a.time - b.time else (if a.on then 1.0 else 0.0) - (if b.on then 1.0 else 0.0)) evs
   pure
     { tracks: ts
-    , events
+    -- 時刻順に並べる。同じ時刻では「離す」を先にする (同じボイスの次の音を、すぐ離してしまわないように)
+    , events: sortWithImpl (\a b -> if a.time /= b.time then a.time - b.time else order a - order b) (A.concatMap (trackEvents toSec) ts)
     , duration: toSec endTick
     , bpm: maybe defaultBpm _.bpm (A.head segs)
     , errors: errs
@@ -1160,3 +1122,37 @@ compile text = run do
     , endTick
     , segs
     }
+  where
+  order e = if e.on then 1.0 else 0.0
+
+-- | 読んだトラックに、同時発音数 (lanes) の分のボイスを voice 番から割り当てる。next は、次のトラックが使える番号。
+-- | 残りのボイスが足りなければ、和音の上の音から省いて error で知らせる。
+-- | リズムトラックは、打楽器ごとに決まったボイス (drumVoiceBase から後ろ) を使うので、割り当てない
+fitVoices :: String -> Int -> { notes :: Array Note, endTick :: Number, lanes :: Int } -> { track :: Track, next :: Int, error :: Maybe String }
+fitVoices name voice t
+  | name == rhythmName = { track: { name, rhythm: true, notes: t.notes, endTick: t.endTick, lanes: t.lanes, voice: -1 }, next: voice, error: Nothing }
+  | otherwise =
+      let
+        lanes = max 0 (min t.lanes (melodicVoices - voice))
+        -- lane は和音の中の低い方からの番号なので、番号の大きい音 (上の音) が省かれる
+        notes = if lanes < t.lanes then A.filter (\n -> n.lane < lanes) t.notes else t.notes
+        error
+          | voice >= melodicVoices = Just Txt.mml.noVoices
+          | lanes < t.lanes = Just Txt.mml.voicesTrimmed
+          | otherwise = Nothing
+      in
+        { track: { name, rhythm: false, notes, endTick: t.endTick, lanes, voice }, next: voice + lanes, error }
+
+-- | トラックの音符 1 つずつを、鳴らすイベントと離すイベントの 2 つにする (toSec はティック → 秒)。
+-- | ドラムの音色と定位は、鳴らすときにドラムの番号から決まるので、ここでは決まった値を入れる
+trackEvents :: (Number -> Number) -> Track -> Array Event
+trackEvents toSec t = t.notes >>= \n ->
+  let
+    event =
+      if n.drum >= 0 then
+        { time: toSec n.tick, on: true, v: drumVoiceBase + drumVoice n.drum, note: -1, drum: n.drum, gain: n.gain, pan: centerPan, patch: 0, modDepth: 0, track: t.name }
+      else
+        { time: toSec n.tick, on: true, v: t.voice + n.lane, note: n.note, drum: -1, gain: n.gain, pan: n.pan, patch: n.patch, modDepth: n.modDepth, track: t.name }
+  in
+    [ event, event { time = toSec (n.tick + n.gate), on = false, gain = 0.0 } ]
+
