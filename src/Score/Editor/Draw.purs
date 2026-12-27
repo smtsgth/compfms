@@ -31,9 +31,11 @@ import UiText as Txt
 extraBars :: Number
 extraBars = 4.0
 
+-- | 楽譜の右端の余白
 endMargin :: Number
 endMargin = 40.0
 
+-- | 楽譜の下端の余白
 bottomMargin :: Number
 bottomMargin = 12.0
 
@@ -41,6 +43,7 @@ bottomMargin = 12.0
 cursorTop :: Number
 cursorTop = 28.0
 
+-- | カーソルの高さ (上のパート名の部分を避けて、行の高さより短くする)
 cursorHeight :: Number
 cursorHeight = staffH - 32.0
 
@@ -385,15 +388,19 @@ partIconKey p = if p.rhythm then "kit" else Icons.keyOfPatch p.patch
 mapPad :: Number
 mapPad = 2.0
 
+-- | 縦の図の左端に出す、パートの色の帯の幅
 mapColorBar :: Number
 mapColorBar = 5.0
 
+-- | 行がこれ以上高ければ、パート名を上に書く
 mapTallRow :: Number
 mapTallRow = 30.0
 
+-- | 図の幅がこれ以上なら、楽器のアイコンも出す
 mapWideWidth :: Number
 mapWideWidth = 80.0
 
+-- | 見えている範囲の枠の最小の大きさ (長い曲でも、見失わないように)
 mapMinWindow :: Number
 mapMinWindow = 6.0
 
@@ -755,6 +762,10 @@ drawGhostNote c st v r p h = do
 -- 1 小節分の描画要素 (休符、または和音・単音)
 type Head = { pos :: Int, kind :: String, color :: String, acc :: String, id :: Int }
 
+-- | 小節の中の描画要素 1 つ (休符、単音、または和音)。
+-- | rest 休符か、s・e 始まりと終わり (ティック)、t 符頭を描く時刻、sh 音符の形、heads 符頭 (休符なら空)、
+-- | tieIn 前の小節から続くタイがあるか、tieOut 後ろへタイを引くか、tieTo タイの行き先の時刻 (Nothing なら小節の終わりまで)、
+-- | color 色、stemUp 符尾の向き (Nothing なら音の位置から決める)
 type Item =
   { rest :: Boolean
   , s :: Number
@@ -777,6 +788,7 @@ restItem s e = { rest: true, s, e, t: s, sh: shape3, heads: [], tieIn: false, ti
 headColor :: St -> Boolean -> SNote -> String
 headColor st isCur n = if Set.member n.id st.sel && isCur then colSel else if isCur then colNote else colOther
 
+-- | 同じ時刻に始まる音符のまとまり (和音)。len は一番長い音の長さ
 type Group = { tick :: Number, len :: Number, notes :: Array SNote }
 
 -- | 音符を開始時刻ごとの和音にまとめる (開始時刻順に並んでいる前提)。長さは和音の中で一番長いもの
@@ -917,6 +929,7 @@ beamUnit s
 -- | 連桁の組: 拍の番号、3 連符か、要素の番号、符尾が上向きか
 type BeamGroup = { beat :: Int, tri :: Boolean, idx :: Array Int, up :: Boolean }
 
+-- | 描いた和音の符尾の位置。stemX 符尾の x、yFar 根元の側の符頭の y、yNear 連桁に近い符頭の y。連桁を後から描くときに使う
 type Geo = { stemX :: Number, yFar :: Number, yNear :: Number }
 
 -- | 和音の音の位置の中央 (一番上と一番下の平均)。符尾の向きを決めるのに使う
@@ -976,6 +989,7 @@ drawItems c st v r items b0 b1 rhythm = case items of
 stemWidth :: Number
 stemWidth = 1.2
 
+-- | 連桁でない符尾の長さ (線の間隔 3.5 個分 = 1 オクターブ)
 stemLen :: Number
 stemLen = 3.5 * ls
 
@@ -1071,15 +1085,19 @@ drawAccidentals c v r right heads = do
 beamStemLen :: Number
 beamStemLen = 3.3 * ls
 
+-- | 連桁の符尾の最小の長さ
 minStemLen :: Number
 minStemLen = 2.6 * ls
 
+-- | 連桁の線の太さ (px)
 beamThickness :: Number
 beamThickness = 3.2
 
+-- | 16 分音符以下で、重ねる連桁の間隔 (px)
 beamGap :: Number
 beamGap = 5.0
 
+-- | 隣とつながらない部分連桁の長さ (px)
 beamStub :: Number
 beamStub = 7.0
 
@@ -1146,6 +1164,7 @@ drawRests c v r s e = void $ A.foldM (\t sh -> do
   restGlyph c v (xOf v t + headOff - 3.0) r sh
   pure (t + sh.ticks)) s (shapesOf (e - s))
 
+-- | 休符の記号 1 つと、付点・3 連符の印を描く。x は左端、r はパートの行
 restGlyph :: D.Ctx -> View -> Number -> Int -> Shape -> Effect Unit
 restGlyph c v x r sh = do
   let

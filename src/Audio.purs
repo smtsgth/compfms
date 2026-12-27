@@ -59,38 +59,62 @@ import UiText as Txt
 
 -- | AudioContext か OfflineAudioContext
 foreign import data Context :: Type
+-- | 音声グラフの部品 (AudioNode)
 foreign import data Node :: Type
+-- | 部品のつまみ (AudioParam)。時刻を指定して値を変えられる
 foreign import data Param :: Type
+-- | 描き終わった音声のデータ (チャンネルごとの Float32Array)
 foreign import data AudioBuffer :: Type
 
+-- | 画面の再生に使う AudioContext を作る
 foreign import newAudioContext :: Effect Context
 -- | チャンネル数・長さ (サンプル)・サンプルレート
 foreign import newOfflineContext :: Int -> Int -> Number -> Effect Context
+-- | 状態 ("running"、"suspended"、"closed" など)
 foreign import ctxState :: Context -> Effect String
+-- | 止まっている音声を動かす (ブラウザは、利用者が操作するまで音声を止めておく)
 foreign import resume :: Context -> Effect Unit
+-- | 状態が変わるたびに呼ぶ関数を付ける
 foreign import onStateChange :: Context -> Effect Unit -> Effect Unit
+-- | 音声の時刻 (秒)。画面の時計ではなく、この時刻で発音の予定を決める
 foreign import ctxTime :: Context -> Effect Number
+-- | サンプルレート (Hz)
 foreign import ctxSampleRate :: Context -> Number
+-- | 音声の出口 (スピーカー、または書き出し先のバッファ)
 foreign import destination :: Context -> Node
+-- | 1 つ目の部品の出力を、2 つ目の部品につなぐ
 foreign import connect :: Node -> Node -> Effect Unit
+-- | AudioWorklet のモジュールを URL から読み込む (下の addModule から使う)
 foreign import addModuleImpl :: Context -> String -> EffectFnAff Unit
 -- | 入力なし・出力 1 つ (チャンネル数を指定) の AudioWorkletNode
 foreign import newWorkletNode :: forall opts. Context -> String -> Int -> (String -> String) -> opts -> Effect Node
+-- | ワークレットにメッセージを送る
 foreign import postMessage :: forall msg. Node -> msg -> Effect Unit
+-- | 音量を変える部品 (GainNode) を作る
 foreign import newGain :: Context -> Effect Node
+-- | 音量のつまみ
 foreign import gainParam :: Node -> Param
+-- | 大きすぎる音を抑える部品 (DynamicsCompressorNode) を作る
 foreign import newCompressor :: Context -> Effect Node
 -- | DynamicsCompressorNode の threshold・knee・ratio・attack・release
 foreign import compressorParam :: Node -> String -> Param
+-- | つまみの値をすぐに変える
 foreign import setValue :: Param -> Number -> Effect Unit
 -- | 値・開始時刻・時定数
 foreign import setTargetAtTime :: Param -> Number -> Number -> Number -> Effect Unit
+-- | 波形を読み出す部品 (AnalyserNode) を作る。整数は 1 回に読むサンプル数
 foreign import newAnalyser :: Context -> Int -> Effect Node
+-- | いまの波形を配列に書き込む (オシロスコープ用)
 foreign import getFloatTimeDomainData :: Node -> Float32Array -> Effect Unit
+-- | OfflineAudioContext で描き始め、できたら AudioBuffer を返す (下の startRendering から使う)
 foreign import startRenderingImpl :: Context -> EffectFnAff AudioBuffer
+-- | チャンネル数
 foreign import numberOfChannels :: AudioBuffer -> Int
+-- | 1 チャンネルのサンプル数
 foreign import bufferLength :: AudioBuffer -> Int
+-- | サンプルレート (Hz)
 foreign import bufferSampleRate :: AudioBuffer -> Number
+-- | 指定したチャンネル (0 始まり) の波形
 foreign import getChannelData :: AudioBuffer -> Int -> Effect Float32Array
 
 -- | AudioWorklet のモジュールを読み込む
@@ -140,9 +164,11 @@ wavTailSeconds = 2.0
 wavHeaderBytes :: Int
 wavHeaderBytes = 44
 
+-- | 1 サンプルのビット数
 bitsPerSample :: Int
 bitsPerSample = 16
 
+-- | 1 サンプルのバイト数
 bytesPerSample :: Int
 bytesPerSample = bitsPerSample / 8
 
@@ -150,6 +176,7 @@ bytesPerSample = bitsPerSample / 8
 pcmPositiveScale :: Number
 pcmPositiveScale = 32767.0
 
+-- | 負の側の倍率。16bit の整数は -32768〜32767 なので、正の側より 1 大きい
 pcmNegativeScale :: Number
 pcmNegativeScale = 32768.0
 
@@ -161,6 +188,9 @@ type EngineEvent = T.EngineEvent
 -- | 準備の状態: 待っている処理がある / できた / 失敗した
 data Status = Waiting (Array (Effect Unit)) | Ready | Failed
 
+-- | 画面の再生に使う音声一式。
+-- | ctx AudioContext、status 準備の状態、node 音源ワークレット、master マスター音量、analyser オシロスコープ用の部品。
+-- | node・master・analyser は、準備ができるまで Nothing
 type Live =
   { ctx :: Context, status :: Status, node :: Maybe Node, master :: Maybe Node, analyser :: Maybe Node }
 

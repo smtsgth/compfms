@@ -71,12 +71,15 @@ import Presets (Patch)
 import Unsafe.Coerce (unsafeCoerce)
 
 -- ボイスの割り当て: 曲のメロディ (0〜223)、曲のリズムトラック (224〜247)、鍵盤・ドラムパッド (248〜263) の順
+-- | 曲のメロディに使うボイスの数
 melodicVoices :: Int
 melodicVoices = 224
 
+-- | 曲のリズムトラックに使うボイスの数
 rhythmVoices :: Int
 rhythmVoices = 24
 
+-- | 鍵盤・ドラムパッド・試聴に使うボイスの数
 keyVoices :: Int
 keyVoices = 16
 
@@ -113,18 +116,23 @@ envMax = 96.0
 --   stDecay   : 最大音量から SL (サステインレベル) まで DR の速さで減衰する
 --   stSustain : SL 以降。SR の速さでゆっくり減衰する (SR=0 なら保つ)
 --   stRelease : 消音 (ノートオフ) 後。RR の速さで無音まで減衰する
+-- | 止まっている
 stOff :: Number
 stOff = 0.0
 
+-- | 立ち上がり
 stAttack :: Number
 stAttack = 1.0
 
+-- | 最初の減衰 (DR)
 stDecay :: Number
 stDecay = 2.0
 
+-- | その後の減衰 (SR)
 stSustain :: Number
 stSustain = 3.0
 
+-- | 離した後の減衰 (RR)
 stRelease :: Number
 stRelease = 4.0
 
@@ -140,9 +148,11 @@ zeroMulRatio = 0.5
 sustainStepDb :: Number
 sustainStepDb = 3.0
 
+-- | SL の最大値
 sustainMax :: Int
 sustainMax = 15
 
+-- | SL が最大のときの減衰 (dB)。段の幅どおりなら 45 dB だが、ほとんど聞こえない大きさまで下げる
 sustainMaxDb :: Number
 sustainMaxDb = 93.0
 
@@ -158,6 +168,7 @@ maxRate = 31.0
 slowestAttack :: Number
 slowestAttack = 8.0
 
+-- | レート 1 のとき、envMax 落ちるまでの時間 (秒)
 slowestDecay :: Number
 slowestDecay = 16.0
 
@@ -169,6 +180,7 @@ attackCurve = 4.6
 keyScaleBaseNote :: Number
 keyScaleBaseNote = 36.0
 
+-- | 1 オクターブ・KS 1 段あたりに足すレート
 keyScaleStep :: Number
 keyScaleStep = 0.5
 
@@ -222,6 +234,7 @@ releaseRate rr = toNumber (rr * 2 + 1)
 -- | on が false (消音) のときは v だけを見る
 type EngineEvent = { t :: Number, on :: Boolean, v :: Int, note :: Int, gain :: Number, pan :: Int, patch :: Int, modDepth :: Int }
 
+-- | 画面の側から音源へ送るメッセージ
 data Msg
   = SetPatch Int Patch -- ^ 音色の登録・更新 (鳴っているボイスにも反映)
   | SetPatches (Array Patch) -- ^ 音色をすべて入れ替え
@@ -234,10 +247,13 @@ type Options = { patches :: Array Patch, events :: Array EngineEvent }
 
 -- ================================================================== 型付き配列の操作 (arraybuffer パッケージの上に作る)
 
+-- | 音源の状態 (書き換える)。小さな誤差がたまらないように倍精度
 type F64 = Float64Array
 
+-- | 出力バッファ (書き換える)。ブラウザが渡すものなので単精度
 type Out = Float32Array
 
+-- | 数表 (作った後は読むだけ)
 type Table = Float64Array
 
 -- | 波形テーブル (単精度。メモリを小さく保つ)

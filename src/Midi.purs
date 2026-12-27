@@ -63,24 +63,31 @@ tpq = toN Mml.tpq
 statusNoteOff :: Int
 statusNoteOff = 0x80
 
+-- | 音を鳴らす。ベロシティ 0 のものは、ノートオフと同じ意味
 statusNoteOn :: Int
 statusNoteOn = 0x90
 
+-- | コントロールチェンジ (下の cc〜 の値を変える)
 statusControl :: Int
 statusControl = 0xb0
 
+-- | プログラムチェンジ (音色番号を変える)。データは 1 バイト
 statusProgram :: Int
 statusProgram = 0xc0
 
+-- | チャンネルプレッシャー。内容は使わないが、データが 1 バイトなので読み飛ばす長さを決めるのに要る
 statusChannelPressure :: Int
 statusChannelPressure = 0xd0
 
+-- | システムエクスクルーシブ (機種ごとの設定)。長さの分だけ読み飛ばす
 statusSysex :: Int
 statusSysex = 0xf0
 
+-- | システムエクスクルーシブの続き。これも読み飛ばす
 statusSysexContinue :: Int
 statusSysexContinue = 0xf7
 
+-- | メタイベント (テンポや曲名など、演奏以外の情報)。次の 1 バイトが下の meta〜 の種類
 statusMeta :: Int
 statusMeta = 0xff
 
@@ -88,15 +95,19 @@ statusMeta = 0xff
 metaTrackName :: Int
 metaTrackName = 0x03
 
+-- | トラックの終わり。どのトラックの最後にも必ず書く
 metaEndOfTrack :: Int
 metaEndOfTrack = 0x2f
 
+-- | テンポ (4 分音符の長さ。マイクロ秒を 3 バイトで表す)
 metaTempo :: Int
 metaTempo = 0x51
 
+-- | 拍子
 metaTimeSig :: Int
 metaTimeSig = 0x58
 
+-- | 調号
 metaKeySig :: Int
 metaKeySig = 0x59
 
@@ -104,12 +115,15 @@ metaKeySig = 0x59
 ccModulation :: Int
 ccModulation = 1
 
+-- | チャンネルの音量
 ccVolume :: Int
 ccVolume = 7
 
+-- | 定位 (0 左 〜 64 中央 〜 127 右)
 ccPan :: Int
 ccPan = 10
 
+-- | エクスプレッション。チャンネルの音量に掛けて使う、曲の途中の強弱
 ccExpression :: Int
 ccExpression = 11
 
@@ -121,6 +135,7 @@ ccResetControllers = 121
 midiChannels :: Int
 midiChannels = 16
 
+-- | ドラムのチャンネル。普通「10 チャンネル」と呼ぶものの、0 から数えた番号
 drumChannel :: Int
 drumChannel = 9
 
@@ -128,6 +143,7 @@ drumChannel = 9
 defaultChannelVolume :: Int
 defaultChannelVolume = 100
 
+-- | 指定がないときのエクスプレッション (最大 = 音量を下げない)
 defaultExpression :: Int
 defaultExpression = 127
 
@@ -143,6 +159,7 @@ usPerMinute = 60.0e6
 clocksPerClick :: Int
 clocksPerClick = 24
 
+-- | 4 分音符に入る 32 分音符の数 (普通は 8)
 thirtySecondsPerQuarter :: Int
 thirtySecondsPerQuarter = 8
 
@@ -151,6 +168,7 @@ thirtySecondsPerQuarter = 8
 gridStraight :: Number
 gridStraight = tpq / 8.0
 
+-- | 16 分 3 連符の格子 (4 分音符の 6 分の 1)
 gridTriplet :: Number
 gridTriplet = tpq / 6.0
 
@@ -162,6 +180,7 @@ gridPreference = 0.01
 legatoGap :: Number
 legatoGap = tpq / 4.0
 
+-- | 次の音までの間隔に対する、埋めてよい隙間の割合
 legatoGapRatio :: Number
 legatoGapRatio = 0.25
 
@@ -169,6 +188,7 @@ legatoGapRatio = 0.25
 minLenRatio :: Number
 minLenRatio = 0.6
 
+-- | 音価に寄せる範囲の上限 (音価に対する割合)
 maxLenRatio :: Number
 maxLenRatio = 1.05
 
@@ -180,6 +200,7 @@ maxMidiChord = 8
 volumeJitter :: Int
 volumeJitter = 1
 
+-- | 強弱をそろえるのに必要な、音量の近い音の割合
 uniformVolumeRatio :: Number
 uniformVolumeRatio = 0.9
 
@@ -191,6 +212,7 @@ velocityDbPerDecade = 40.0
 maxDrumTicks :: Int
 maxDrumTicks = Mml.tpq / 4
 
+-- | ベロシティなどが 0 のときに使う dB (聞こえない大きさ)
 silentDb :: Number
 silentDb = -96.0
 
@@ -233,6 +255,8 @@ gmToDrum n = Map.lookup n table
 type MidiEvent =
   { tick :: Int, kind :: String, ch :: Int, a :: Int, b :: Int, meta :: Int, dat :: Array Int }
 
+-- | 読み込んだ MIDI ファイル。format 形式 (0 は 1 トラックに全部、1 は複数トラック)、
+-- | division 4 分音符あたりのティック数、tracks トラックごとのイベント
 type MidiFile = { format :: Int, division :: Int, tracks :: Array (Array MidiEvent) }
 
 -- ================================================================== 読み込み

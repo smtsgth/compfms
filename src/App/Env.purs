@@ -15,6 +15,9 @@ import Mml as Mml
 import Presets (Patch)
 import Web.Dom as D
 
+-- | 「パートの鳴っている状態」の 1 行。
+-- | name パート名、color パートの色、rhythm リズムのパートか、el〜 書き換える要素 (音色名・アイコン・音名・メーター)、
+-- | st いまの状態 (毎フレーム読み書きする)
 type TrackView =
   { name :: String
   , color :: String
@@ -26,6 +29,7 @@ type TrackView =
   , st :: Ref.Ref TrackState
   }
 
+-- | パートの状態。項目の意味は、すぐ下の emptyTrackState の説明を参照
 type TrackState =
   { label :: Maybe String, midi :: Maybe Int, notes :: Map.Map Int Int, level :: Number, patch :: Maybe Int, iconKey :: String, ptext :: String, ntext :: String, meter :: Int }
 
@@ -35,6 +39,8 @@ type TrackState =
 emptyTrackState :: TrackState
 emptyTrackState = { label: Nothing, midi: Nothing, notes: Map.empty, level: 0.0, patch: Nothing, iconKey: "", ptext: "", ntext: "-", meter: -1 }
 
+-- | 鍵盤側で鳴らしている音の識別子 (消音する相手を探すのに使う)。
+-- | KNote 鍵盤の音 (ノート番号)、KPad ドラムパッド (ドラム番号)、KPreview 楽譜エディタの試聴 (呼ぶたびに変わる通し番号)
 data HeldKey = KNote Int | KPad Int | KPreview Int
 
 derive instance Eq HeldKey
@@ -44,6 +50,17 @@ derive instance Ord HeldKey
 -- | start は発音の時刻、muted は他の音に奪われて消音済みか (そのボイスの本来の消音は送らない)
 type PolyNote = { start :: Number, muted :: Boolean }
 
+-- | アプリ全体で共有する状態。どれも Ref (書き換えられる入れ物) で、newEnv で 1 回だけ作って各モジュールに渡す。
+-- | 【音色】 bank 音色バンク、curPatch 編集中の音色番号、clipboard コピーした音色、saveTimer バンクの保存待ちのタイマー
+-- | 【再生】 song 再生中の曲、playing 再生中か、startTime 曲の 0 秒にあたる音声の時刻、cursor 次に送るイベントの番号、
+-- |   loopOffset ループで進んだ分の秒数、timer 先読みのタイマー、uiQueue 音源に送ったが画面にはまだ出していないイベント、
+-- |   polyState 鳴っているメロディの音 (同時発音数の制限用)、tracks パートの表示の行
+-- | 【音色エディタ】 updaters 音色が変わったときに、画面の部品を合わせる関数
+-- | 【鍵盤】 held 鳴らしている音 → ボイス、voiceLastUse ボイス → 最後に使った順番、useCounter その順番を振る数、
+-- |   kbdOctave PC キー下段のオクターブ、keyEls ノート番号と鍵の要素、pcHeld 押している PC キー → 音、
+-- |   lastKeyState 前に描いた鍵の状態 (変わった鍵だけ描き直すため)、previewSeq 試聴の通し番号
+-- | 【曲】 songDirty 読み込んだ後に MML を書き換えたか、saveSongTimer MML の保存待ちのタイマー、
+-- |   lastSel 最後に選んだ曲、songLoaded 曲を読み込んだときに呼ぶ関数、onEnd は項目の横の説明を参照
 type Env =
   { bank :: Ref.Ref (Array Patch)
   , curPatch :: Ref.Ref Int

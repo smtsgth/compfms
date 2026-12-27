@@ -162,9 +162,11 @@ foreign import wasmFinish :: EffectFn4 Wasm Out Out Int Unit
 -- 音色から各ボイスのパラメータ (位相の増分・レート・TL など) を計算する applyPatch は JS だけにある。WebAssembly 版は、
 -- その結果が入った st を読んで、サンプルごとの計算だけを行う
 
+-- | 位相変調の強さ (周期)
 modIndex :: Number
 modIndex = 2.0 -- フルスケールのモジュレータ出力 = ±2 周期 (4π rad) の位相変調
 
+-- | dB を自然対数の指数に直す係数 (振幅 = exp (-dB × dbToLin))
 dbToLin :: Number
 dbToLin = ln10 / 20.0
 
@@ -172,6 +174,7 @@ dbToLin = ln10 / 20.0
 expSteps :: Number
 expSteps = 64.0
 
+-- | 減衰 → 振幅の表。j 番目が j / expSteps dB の振幅
 expTab :: Table
 expTab = table $ A.range 0 (toIdx (envMax * expSteps) + 1) <#> \j -> exp (-(toNumber j / expSteps) * dbToLin)
 
@@ -184,6 +187,7 @@ attToLin att = at expTab (toIdx (att * expSteps + 0.5))
 outScale :: Number
 outScale = 0.3
 
+-- | ノイズの細かさ
 noiseRate :: Number
 noiseRate = 4.0 -- ノイズの更新頻度 = オペレータ周波数 × この値
 
@@ -191,6 +195,7 @@ noiseRate = 4.0 -- ノイズの更新頻度 = オペレータ周波数 × この
 noiseSeed :: Int
 noiseSeed = 0x2545f491
 
+-- | 32 ビットの乱数を [-1, 1) にするための割る数
 noiseScale :: Number
 noiseScale = 2147483648.0
 
@@ -206,6 +211,7 @@ feedbackExponentBias = 6.0
 a4Hz :: Number
 a4Hz = 440.0
 
+-- | A4 のノート番号
 a4Note :: Number
 a4Note = 69.0
 
@@ -217,9 +223,11 @@ minPitchTime = 0.001
 modCents :: Number
 modCents = 50.0
 
+-- | 音符のビブラートの深さの最大値 (MML の m127)
 modMax :: Number
 modMax = 127.0
 
+-- | 音色に LFO がないときの、ビブラートの速さ (Hz)
 modHz :: Number
 modHz = 5.0
 
@@ -283,6 +291,7 @@ opAt v k = v * voiceStride + opBase + k * opStride
 tabSize :: Int
 tabSize = 4096
 
+-- | 1 つの波形が表の中で使う長さ
 tabLen :: Int
 tabLen = tabSize + 1 -- 補間用に先頭の値を末尾にも置く
 
@@ -290,9 +299,11 @@ tabLen = tabSize + 1 -- 補間用に先頭の値を末尾にも置く
 halfSineLevel :: Number
 halfSineLevel = 1.6
 
+-- | 絶対値サインの大きさの調整
 absSineLevel :: Number
 absSineLevel = 2.2
 
+-- | 倍音を足して作る波形 (矩形・ノコギリ) の大きさの調整
 additiveLevel :: Number
 additiveLevel = 0.85
 
@@ -300,9 +311,12 @@ additiveLevel = 0.85
 squareHarmonics :: Array Int
 squareHarmonics = [ 1, 3, 5, 7, 9, 11, 13, 15 ]
 
+-- | ノコギリ波に使う倍音の数
 sawHarmonics :: Int
 sawHarmonics = 16
 
+-- | 波形の表。サイン・ハーフサイン・絶対値サイン・矩形・ノコギリの順に、tabLen ずつ 1 本に並べる
+-- | (ノイズは表を使わず、乱数で作る)
 tables :: Wave
 tables = wave (A.concatMap mk waves)
   where
@@ -323,6 +337,7 @@ tables = wave (A.concatMap mk waves)
 readTab :: Int -> Number -> Number
 readTab start p = runFn2 readTabFn start p
 
+-- | readTab の本体。隣り合う 2 点の間を直線でつなぐ
 readTabFn :: Fn2 Int Number Number
 readTabFn = mkFn2 \start p ->
   let
@@ -841,6 +856,7 @@ opSample eng k ph en sg np nv sAdd sMul sLim md y = do
 -- アタックは lim 以下、それ以外は lim 以上になったら次の段階へ移る。
 -- 段階が変わったときだけ計算し直す
 
+-- | 段階 sg で、1 サンプルごとに減衰量に足す値 (dB)
 stageAdd :: OpK -> Number -> Number
 stageAdd k sg
   | sg == stDecay = k.drD

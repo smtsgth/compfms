@@ -65,6 +65,10 @@ import Presets (centerPan, middleC)
 import Util (clampI, clampN, divF, modP, sortWithImpl, toN, truncI)
 import UiText as Txt
 
+-- | 楽譜の音符 1 つ。
+-- | id 音符の番号 (選択や編集で見分ける)、tick 始まり、len 長さ (ティック)、note 音高 (MIDI のノート番号。ドラムは -1)、
+-- | drum ドラム番号 (メロディは -1)、vol・patch・pan・modDepth・q この音だけの音量・音色・定位・ビブラート・ゲート
+-- | (-1 ならパートの設定に従う)、slur 次の音へつなげて弾くか
 type SNote =
   { id :: Int
   , tick :: Number
@@ -79,6 +83,9 @@ type SNote =
   , slur :: Boolean
   }
 
+-- | パート 1 つ。
+-- | name 名前 (MML のトラック名)、rhythm リズムのパートか、patch・vol・pan・modDepth・q パート全体の
+-- | 音色・音量・定位・ビブラートの深さ・ゲート、clef 音部記号 ("auto" なら音の高さから決める)、notes 音符 (時刻順)
 type Part =
   { name :: String
   , rhythm :: Boolean
@@ -91,8 +98,11 @@ type Part =
   , notes :: Array SNote
   }
 
+-- | 拍子。num 分子、den 分母
 type Meter = { num :: Int, den :: Int }
 
+-- | 楽譜。meter 拍子 (曲の途中では変わらない)、key 調号 (♯ の数。♭ は負の数、指定がなければ Nothing)、
+-- | tempos テンポの指定、endTick 楽譜の終わり (ティック)、parts パート (上から順)
 type Score =
   { meter :: Meter
   , key :: Maybe Int
@@ -105,6 +115,7 @@ type Score =
 noteMin :: Int
 noteMin = Mml.noteOfC 0
 
+-- | 置ける音の上限
 noteMax :: Int
 noteMax = Mml.noteOfC Mml.maxOctave + 11
 
@@ -116,6 +127,7 @@ defaultMeter = { num: 4, den: 4 }
 meterDens :: Array Int
 meterDens = [ 1, 2, 4, 8, 16 ]
 
+-- | 拍子の分子の上限
 maxMeterNum :: Int
 maxMeterNum = 32
 
@@ -196,6 +208,8 @@ keyAccs k =
 diatonicNat :: Int -> Int
 diatonicNat nat = (divF nat 12 - 1) * 7 + ix letterOfPC (modP nat 12)
 
+-- | 音の綴り。d 全音階番号 (五線上の位置のもと)、acc 変化記号 (-1 ♭ / 0 なし / 1 ♯)。
+-- | 同じ高さの音でも、調号によって C♯ と D♭ のように変わる
 type Spelled = { d :: Int, acc :: Int }
 
 -- | MIDI ノート番号を調号に合わせて綴る → { d: 全音階番号 (オクターブ×7 + 音名), acc: -1 / 0 / +1 }

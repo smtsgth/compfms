@@ -370,6 +370,7 @@ addEntry pk composer group name reading value = Ref.modify_ (_ `A.snoc` { compos
 halfWidthEm :: Number
 halfWidthEm = 0.58
 
+-- | これより前の文字コードを半角とみなす (英数字・記号と、アクセント付きのラテン文字)
 halfWidthEnd :: Int
 halfWidthEnd = 0x250
 
@@ -381,9 +382,11 @@ emWidth s = A.foldl (\w c -> w + (if fromEnum c < halfWidthEnd then halfWidthEm 
 minColEm :: Number
 minColEm = 11.0
 
+-- | 列の幅の上限 (em)。長い曲名が 1 つあっても、列が広がりすぎないようにする
 maxColEm :: Number
 maxColEm = 38.0
 
+-- | 曲名のほかに要る幅 (em)。＋ ボタンと左右の余白の分
 colPadEm :: Number
 colPadEm = 4.4
 
@@ -391,9 +394,11 @@ colPadEm = 4.4
 kataFirst :: Int
 kataFirst = 0x30A1
 
+-- | カタカナの範囲の終わり (ヶ)
 kataLast :: Int
 kataLast = 0x30F6
 
+-- | カタカナの文字コードからこれを引くと、対応するひらがなになる
 kanaOffset :: Int
 kanaOffset = 0x60
 

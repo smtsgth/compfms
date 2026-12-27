@@ -32,9 +32,11 @@ import UiText as Txt
 defaultVelocity :: Number
 defaultVelocity = 100.0
 
+-- | ベロシティの最大値。この値で鳴らすと音量の比が 1 になる
 maxVelocity :: Number
 maxVelocity = 127.0
 
+-- | ベロシティの比に掛ける指数。1 より大きいので、弱く弾いた音は比よりも小さくなる
 velocityCurve :: Number
 velocityCurve = 1.5
 

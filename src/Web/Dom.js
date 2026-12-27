@@ -168,7 +168,6 @@ export const bytesBlob = (bytes) => (type) => new Blob([new Uint8Array(bytes)], 
 // ArrayBuffer から Blob を作る (WAV の保存用)
 export const bufferBlob = (buf) => (type) => new Blob([buf], { type });
 
-// テキストファイルを取得する (成功: onOk 本文、失敗: onErr 理由)
 // テキストを取得する (成功なら onOk に本文、失敗なら onErr に理由)。cache: no-cache で、毎回サーバーに更新がないか確かめる (曲のファイルを直したのに古いまま、を防ぐ)
 export const fetchText = (url) => (onOk) => (onErr) => () => {
   fetch(url, { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status)))).then((t) => onOk(t)(), (e) => onErr(String(e && e.message ? e.message : e))());
@@ -177,7 +176,6 @@ export const fetchText = (url) => (onOk) => (onErr) => () => {
 // 乱数 (0 以上 1 未満)
 export const random = () => Math.random();
 
-// テスト用: window.FMScore.score で今の楽譜を見られるようにする
 // テスト用: window.FMScore.score で、いまの楽譜を読めるようにする (読むたびに get を呼んで最新を返す)
 export const setScoreGlobal = (get) => () => {
   const g = window.FMScore || (window.FMScore = {});

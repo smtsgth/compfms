@@ -24,9 +24,12 @@ import Presets (drumFirst, extFirst, familySize)
 import Util (toFixed)
 import Web.Dom as D
 
+-- | 重ねて描く図形 1 枚。d SVG パスの形、fill 塗りの色、stroke 線の色 (どちらも "" なら描かない)、w 線の太さの倍率 (sw に掛ける)
 type Layer = { d :: String, fill :: String, stroke :: String, w :: Number }
 
+-- | パス (SVG の d) を囲む長方形 (実体は Icons.js)
 foreign import pathBBox :: String -> { x :: Number, y :: Number, width :: Number, height :: Number }
+-- | SVG の d → canvas に描ける Path2D。同じ文字列なら前に作ったものを返す
 foreign import cachedPath :: String -> D.Path2D
 
 -- | 図形を描いた枠の一辺 (src/Icons.json の座標の範囲)
@@ -73,6 +76,7 @@ gmKeysFirst = 104
 stringsFirst :: Int
 stringsFirst = 48
 
+-- | ストリングス系の最後の番号
 stringsLast :: Int
 stringsLast = 51
 

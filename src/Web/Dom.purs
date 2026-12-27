@@ -7,133 +7,233 @@ import Data.Nullable (Nullable)
 import Data.ArrayBuffer.Types (ArrayBuffer)
 import Effect (Effect)
 
+-- | HTML の要素
 foreign import data Element :: Type
+-- | イベント
 foreign import data Event :: Type
+-- | 利用者が選んだファイル
 foreign import data File :: Type
 
+-- | 画面上の位置と大きさ (px)
 type Rect = { left :: Number, top :: Number, width :: Number, height :: Number }
 
+-- | 指 1 本の位置と番号
 type Touch = { x :: Number, y :: Number, id :: Int }
 
 -- | 要素の取得・作成・並べ替え。
 -- | qs: セレクタで 1 つ探す (無いとエラー)、qsa: 全部、qsIn: 要素の中から探す (無ければ null)
+
+-- | セレクタに合う最初の要素 (なければエラー)
 foreign import qs :: String -> Effect Element
+-- | セレクタに合う要素すべて
 foreign import qsa :: String -> Effect (Array Element)
+-- | 要素の中で、セレクタに合う最初のもの (なければ null)
 foreign import qsIn :: Element -> String -> Effect (Nullable Element)
+-- | 名前 ("div" など) の要素を作る
 foreign import createElement :: String -> Effect Element
+-- | 1 つ目の要素の最後に、2 つ目を加える
 foreign import appendChild :: Element -> Element -> Effect Unit
+-- | 要素を取り除く
 foreign import removeEl :: Element -> Effect Unit
+-- | 子の要素すべて
 foreign import children :: Element -> Effect (Array Element)
+-- | 親の要素
 foreign import parentEl :: Element -> Effect Element
 -- | 要素の中身・属性・クラス・スタイルの設定 (setText は文字、setHTML は HTML。HTML には外部の文字列を入れない)
+
+-- | 文字を書く (同じ文字なら何もしない)
 foreign import setText :: Element -> String -> Effect Unit
+-- | HTML を書く
 foreign import setHTML :: Element -> String -> Effect Unit
+-- | 属性 (名前、値)
 foreign import setAttr :: Element -> String -> String -> Effect Unit
+-- | スタイル (名前、値)。"--lit" のような CSS 変数も書ける
 foreign import setStyle :: Element -> String -> String -> Effect Unit
+-- | クラスを付ける (true) か外す (false)
 foreign import setClass :: Element -> String -> Boolean -> Effect Unit
+-- | クラスを全部置き換える
 foreign import setClassName :: Element -> String -> Effect Unit
 -- | 入力欄・選択欄・チェックボックスの値、data 属性、表示・無効の状態
+
+-- | 入力欄・選択欄の値
 foreign import getValue :: Element -> Effect String
+-- | 値を書く。同じ値なら何もしない (カーソルの位置が飛ばないように)
 foreign import setValue :: Element -> String -> Effect Unit
+-- | チェックが入っているか
 foreign import getChecked :: Element -> Effect Boolean
 foreign import setChecked :: Element -> Boolean -> Effect Unit
+-- | 使えない状態にするか
 foreign import setDisabled :: Element -> Boolean -> Effect Unit
+-- | 隠すか
 foreign import setHidden :: Element -> Boolean -> Effect Unit
+-- | data-〜 属性の値 (なければ "")。名前には「data-」を付けない
 foreign import getData :: Element -> String -> Effect String
 foreign import setData :: Element -> String -> String -> Effect Unit
+-- | マウスを載せたときの説明
 foreign import setTitle :: Element -> String -> Effect Unit
 -- | フォーカス・スクロール・大きさ・位置の取得と設定 (clientWidth は内側、offsetWidth は枠込み)
+
+-- | フォーカスする (画面はスクロールさせない)
 foreign import focus :: Element -> Effect Unit
+-- | フォーカスを外す
 foreign import blur :: Element -> Effect Unit
+-- | 要素が見える位置まで、滑らかにスクロールする
 foreign import scrollIntoView :: Element -> Effect Unit
+-- | 画面上の位置と大きさ
 foreign import rect :: Element -> Effect Rect
+-- | 内側の幅と高さ (枠とスクロールバーを除く)
 foreign import clientWidth :: Element -> Effect Number
 foreign import clientHeight :: Element -> Effect Number
+-- | 枠も含む幅と高さ
 foreign import offsetWidth :: Element -> Effect Number
 foreign import offsetHeight :: Element -> Effect Number
+-- | スクロールの位置 (左と上)
 foreign import scrollLeft :: Element -> Effect Number
 foreign import scrollTop :: Element -> Effect Number
+-- | スクロールの位置を変える
 foreign import setScrollLeft :: Element -> Number -> Effect Unit
 foreign import setScrollTop :: Element -> Number -> Effect Unit
 -- | 要素の比較・包含・選択欄 (select) の項目の操作・イベントの発火
+
+-- | 同じ要素か
 foreign import isSameEl :: Element -> Element -> Boolean
+-- | フォーカスのある要素
 foreign import activeElement :: Effect Element
+-- | 1 つ目の要素の中に、2 つ目があるか
 foreign import contains :: Element -> Element -> Effect Boolean
+-- | 選択欄の項目すべて
 foreign import options :: Element -> Effect (Array Element)
+-- | 選択欄 (またはグループ) に項目を足す (表示の文字、値)
 foreign import addOption :: Element -> String -> String -> Effect Unit
+-- | 選択欄に見出し付きのグループを足す。返ったものに addOption で項目を足す
 foreign import addOptGroup :: Element -> String -> Effect Element
+-- | 値で項目を探し、表示の文字を変える (値、文字)
 foreign import setOptionText :: Element -> String -> String -> Effect Unit
+-- | 選んでいる項目の表示の文字
 foreign import selectedText :: Element -> Effect String
+-- | 使えない状態か
 foreign import isDisabled :: Element -> Effect Boolean
+-- | 要素の文字
 foreign import textOf :: Element -> Effect String
+-- | スライダーの範囲の下限と上限
 foreign import getMin :: Element -> Effect Number
 foreign import getMax :: Element -> Effect Number
+-- | イベント ("input"、"change" など) を起こす。値をプログラムから変えたことを知らせるのに使う
 foreign import dispatch :: Element -> String -> Effect Unit
+-- | 要素を押したことにする
 foreign import click :: Element -> Effect Unit
 
 -- | イベントの登録 (on: 要素、onWindow: window)
+
+-- | 要素にイベントの処理を付ける
 foreign import on :: Element -> String -> (Event -> Effect Unit) -> Effect Unit
 -- | preventDefault できるリスナー (passive: false)
 foreign import onActive :: Element -> String -> (Event -> Effect Unit) -> Effect Unit
+-- | window にイベントの処理を付ける
 foreign import onWindow :: String -> (Event -> Effect Unit) -> Effect Unit
 -- | イベントの中身を読む (キー・マウス・ポインタ・ホイール・ファイルの情報)。
 -- | evKey は文字、evCode はキーの物理的な位置 (レイアウトによらない)
+
+-- | ブラウザの標準の動作を止める
 foreign import preventDefault :: Event -> Effect Unit
+-- | 外側の要素にイベントを伝えない
 foreign import stopPropagation :: Event -> Effect Unit
+-- | 入力された文字 ("a"、"Escape" など)
 foreign import evKey :: Event -> String
+-- | キーの位置 ("KeyZ" など)
 foreign import evCode :: Event -> String
 -- | Ctrl または Command
 foreign import evCtrl :: Event -> Boolean
+-- | Shift・Alt を押しているか
 foreign import evShift :: Event -> Boolean
 foreign import evAlt :: Event -> Boolean
+-- | 押し続けによる繰り返しか
 foreign import evRepeat :: Event -> Boolean
+-- | 画面上の座標 (px)
 foreign import evX :: Event -> Number
 foreign import evY :: Event -> Number
+-- | マウスのボタン (0 左、1 中、2 右)
 foreign import evButton :: Event -> Int
+-- | ポインタの番号 (指ごとに違う) と、種類 ("mouse"・"pen"・"touch")
 foreign import evPointerId :: Event -> Int
 foreign import evPointerType :: Event -> String
+-- | ホイールの回転量
 foreign import evDeltaX :: Event -> Number
 foreign import evDeltaY :: Event -> Number
+-- | イベントの起きた要素
 foreign import evTarget :: Event -> Element
+-- | ファイル選択欄で選ばれたファイル
 foreign import evFiles :: Event -> Array File
 -- | ポインタを要素に捕まえる (要素の外に出ても、離すまで move・up を受け取る。ドラッグ用)
+
+-- | 捕まえる (要素、ポインタの番号)
 foreign import setPointerCapture :: Element -> Int -> Effect Unit
+-- | 放す
 foreign import releasePointerCapture :: Element -> Int -> Effect Unit
+-- | 捕まえているか
 foreign import hasPointerCapture :: Element -> Int -> Effect Boolean
 
 -- | ブラウザの機能: 画面の倍率、アニメーションフレーム、タイマー、localStorage (lsGet / lsSet)、確認・入力のダイアログ、乱数、要素の大きさの監視
+
+-- | 画面の倍率 (高精細な画面では 2 など)
 foreign import devicePixelRatio :: Effect Number
+-- | 次に画面を描く直前に 1 回呼ぶ。渡る数は時刻 (ミリ秒)
 foreign import requestAnimationFrame :: (Number -> Effect Unit) -> Effect Unit
+-- | 指定したミリ秒の後に 1 回呼ぶ。返る番号を clearTimeout に渡すと取り消せる
 foreign import setTimeout :: Int -> Effect Unit -> Effect Int
 foreign import clearTimeout :: Int -> Effect Unit
+-- | 指定したミリ秒ごとに呼ぶ。clearInterval で止める
 foreign import setInterval :: Int -> Effect Unit -> Effect Int
 foreign import clearInterval :: Int -> Effect Unit
+-- | localStorage の値 (名前)。ないか、使えなければ null
 foreign import lsGet :: String -> Effect (Nullable String)
+-- | localStorage に書く (名前、値)。書けたら true
 foreign import lsSet :: String -> String -> Effect Boolean
+-- | 「OK / キャンセル」を尋ねる。OK なら true
 foreign import confirm :: String -> Effect Boolean
+-- | 0 以上 1 未満の乱数
 foreign import random :: Effect Number
+-- | 文字の入力を尋ねる (説明、初めの値)。キャンセルなら null
 foreign import prompt :: String -> String -> Effect (Nullable String)
+-- | メッセージを出す
 foreign import alert :: String -> Effect Unit
+-- | 要素の大きさが変わるたびに呼ぶ
 foreign import observeResize :: Element -> Effect Unit -> Effect Unit
+-- | window に値を置く (開発・テスト用)
 foreign import setGlobal :: forall a. String -> a -> Effect Unit
 
 -- | そのほか: 座標から要素を探す、タブが隠れているか、キー入力中か、Tab の挿入、ファイルの読み込み、
 -- | ネットワークからの読み込み (fetchText)、ファイルとしてのダウンロード
+
+-- | ファイルの中身になるデータ
 foreign import data Blob :: Type
+-- | 画面上の座標にある一番手前の要素
 foreign import elementFromPoint :: Number -> Number -> Effect (Nullable Element)
 -- | el から上へ sel に合う要素を探し、その属性 k (なければ "")
 foreign import closestAttr :: Element -> String -> String -> Effect String
+-- | タブが隠れているか
 foreign import docHidden :: Effect Boolean
+-- | イベントの種類 ("pointerup" など)
 foreign import evType :: Event -> String
+-- | 文字の入力欄や選択欄での操作か (このときは、PC キーでの演奏などをしない)
 foreign import isTyping :: Event -> Boolean
+-- | スライダーでの操作か
 foreign import targetIsRange :: Event -> Boolean
+-- | テキスト欄のカーソル位置にタブを入れる
 foreign import insertTab :: Element -> Effect Unit
+-- | ファイルの名前
 foreign import fileName :: File -> String
+-- | ファイルを読み、中身のバイト列を渡す
 foreign import readFileBytes :: File -> (Array Int -> Effect Unit) -> Effect Unit
+-- | UTF-8 のバイト列 → 文字列
 foreign import decodeUtf8 :: Array Int -> String
+-- | URL のテキストを読む。引数は、URL、読めたとき (本文)、失敗したとき (理由)
 foreign import fetchText :: String -> (String -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+-- | ファイルとして保存させる (名前、中身、種類)
 foreign import downloadText :: String -> String -> String -> Effect Unit
+-- | 同じく、中身がバイト列のもの
 foreign import downloadBytes :: String -> Array Int -> String -> Effect Unit
+-- | 同じく、作っておいた Blob
 foreign import downloadBlobImpl :: String -> Blob -> Effect Unit
 -- | 文字列とバイト列から Blob を作る (中身 → 種類)
 foreign import textBlob :: String -> String -> Blob
@@ -156,12 +256,18 @@ foreign import setScoreGlobal :: forall a. Effect a -> Effect Unit
 
 -- ================================================================== Canvas 2D
 
+-- | canvas の描画コンテキスト。以下は、CanvasRenderingContext2D の同じ機能をそのまま呼ぶ
 foreign import data Ctx :: Type
+-- | 作っておいた図形 (SVG のパスから作る)
 foreign import data Path2D :: Type
 
+-- | canvas の描画コンテキスト
 foreign import getContext :: Element -> Effect Ctx
+-- | 画面に出さない canvas を作る (裏で描いて写すため)
 foreign import newCanvas :: Effect Element
+-- | canvas の画素数 (幅、高さ)
 foreign import setCanvasSize :: Element -> Int -> Int -> Effect Unit
+-- | ここから setLineJoin までは、塗りの色・線の色・太さ・フォント・文字の基準位置・線の端と角の形の設定
 foreign import setFill :: Ctx -> String -> Effect Unit
 foreign import setStroke :: Ctx -> String -> Effect Unit
 foreign import setLineWidth :: Ctx -> Number -> Effect Unit
@@ -170,27 +276,41 @@ foreign import setTextAlign :: Ctx -> String -> Effect Unit
 foreign import setTextBaseline :: Ctx -> String -> Effect Unit
 foreign import setLineCap :: Ctx -> String -> Effect Unit
 foreign import setLineJoin :: Ctx -> String -> Effect Unit
+-- | 長方形 (x、y、幅、高さ) を塗る・枠を描く・消す
 foreign import fillRect :: Ctx -> Number -> Number -> Number -> Number -> Effect Unit
 foreign import strokeRect :: Ctx -> Number -> Number -> Number -> Number -> Effect Unit
 foreign import clearRect :: Ctx -> Number -> Number -> Number -> Number -> Effect Unit
+-- | ここから rectPath までは、これから塗る図形を組み立てる命令
 foreign import beginPath :: Ctx -> Effect Unit
 foreign import closePath :: Ctx -> Effect Unit
 foreign import moveTo :: Ctx -> Number -> Number -> Effect Unit
 foreign import lineTo :: Ctx -> Number -> Number -> Effect Unit
+-- | 円弧 (中心 x・y、半径、始めと終わりの角度)
 foreign import arc :: Ctx -> Number -> Number -> Number -> Number -> Number -> Effect Unit
+-- | 角を丸める (角の点、次の点、半径)
 foreign import arcTo :: Ctx -> Number -> Number -> Number -> Number -> Number -> Effect Unit
+-- | 2 次曲線 (制御点、終点)
 foreign import quadTo :: Ctx -> Number -> Number -> Number -> Number -> Effect Unit
 foreign import rectPath :: Ctx -> Number -> Number -> Number -> Number -> Effect Unit
+-- | 組み立てた図形を塗る
 foreign import fill :: Ctx -> Effect Unit
+-- | 組み立てた図形の線を引く
 foreign import stroke :: Ctx -> Effect Unit
+-- | これから描く範囲を、組み立てた図形の中だけにする (save と restore で元に戻す)
 foreign import clip :: Ctx -> Effect Unit
+-- | 文字を書く (文字、x、y)
 foreign import fillText :: Ctx -> String -> Number -> Number -> Effect Unit
+-- | 文字の幅 (px)
 foreign import measureText :: Ctx -> String -> Effect Number
+-- | いまの設定を覚える。restore で戻す
 foreign import save :: Ctx -> Effect Unit
 foreign import restore :: Ctx -> Effect Unit
+-- | 座標の原点をずらす・拡大する・変換を決め直す
 foreign import translate :: Ctx -> Number -> Number -> Effect Unit
 foreign import scale :: Ctx -> Number -> Number -> Effect Unit
 foreign import setTransform :: Ctx -> Number -> Number -> Number -> Number -> Number -> Number -> Effect Unit
+-- | 別の canvas の内容を写す (左上の位置)
 foreign import drawCanvas :: Ctx -> Element -> Number -> Number -> Effect Unit
+-- | 作っておいた図形を塗る・線を引く
 foreign import fillPath :: Ctx -> Path2D -> Effect Unit
 foreign import strokePath :: Ctx -> Path2D -> Effect Unit

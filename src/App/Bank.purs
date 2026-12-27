@@ -35,6 +35,7 @@ defaultName = "Patch"
 oldDrumCount :: Int
 oldDrumCount = 12
 
+-- | 前の形式の音色の数 (メロディ 128 + ドラム 12 = 140)
 oldBankSize :: Int
 oldBankSize = extFirst + oldDrumCount
 
@@ -54,6 +55,9 @@ songKey = "fme.song.v1"
 isDrum :: Int -> Boolean
 isDrum id = id >= drumFirst
 
+-- | 音色のパラメータ 1 つの定義。音色エディタの 1 行 (スライダー) と、読み込んだ値の範囲の検査に使う。
+-- | key 項目の名前 (getOp・getGlobal などで使う)、label 画面の見出し、min・max・step スライダーの範囲と刻み、
+-- | unit 数値の後ろの単位、tip マウスを載せたときの説明、drum ドラム音色だけの項目か、fmt 数値の書き方
 type ParamDef =
   { key :: String, label :: String, min :: Number, max :: Number, step :: Number, unit :: Maybe String, tip :: String, drum :: Boolean, fmt :: Number -> String }
 
@@ -81,27 +85,35 @@ opParams =
 fbDef :: ParamDef
 fbDef = pdef "fb" "FB" 0.0 7.0 1.0 Nothing Txt.params.fbTip
 
+-- | LFO (音の揺れ) の速さ (Hz)
 lfoFreqDef :: ParamDef
 lfoFreqDef = pdef "lfo.freq" Txt.params.lfoFreq 0.0 20.0 0.1 (Just "Hz") Txt.params.lfoFreqTip
 
+-- | LFO で音程を揺らす深さ (セント)。ビブラートになる
 lfoPmdDef :: ParamDef
 lfoPmdDef = pdef "lfo.pmd" Txt.params.vibrato 0.0 100.0 1.0 (Just "cent") Txt.params.vibratoTip
 
+-- | LFO で音量を揺らす深さ (dB)。AM を入れたオペレータだけに効き、キャリアならトレモロになる
 lfoAmdDef :: ParamDef
 lfoAmdDef = pdef "lfo.amd" Txt.params.tremolo 0.0 24.0 0.5 (Just "dB") Txt.params.tremoloTip
 
+-- | ピッチエンベロープの始まりのずれ (半音)。鳴り始めの音程をここからずらし、だんだん元の音程に戻す
 pitchStartDef :: ParamDef
 pitchStartDef = pdef "pitch.start" Txt.params.pitchEg (-48.0) 48.0 1.0 (Just Txt.params.semitoneUnit) Txt.params.pitchEgTip
 
+-- | ピッチエンベロープが元の音程に戻る速さ (時定数、秒)
 pitchTimeDef :: ParamDef
 pitchTimeDef = pdef "pitch.time" Txt.params.pitchTime 0.005 1.0 0.005 (Just Txt.params.secondUnit) Txt.params.pitchTimeTip
 
+-- | ドラムを鳴らす音程 (MIDI のノート番号)。数値の横に音名も出す
 noteDef :: ParamDef
 noteDef = (pdef "note" Txt.params.note 0.0 (toN maxNote) 1.0 (Just "") Txt.params.noteTip) { drum = true, fmt = \v -> fmtNum v <> " " <> noteName (truncI v) }
 
+-- | ドラムの定位 (0 左 〜 centerPan 中央 〜 maxPan 右)
 panDef :: ParamDef
 panDef = (pdef "pan" Txt.params.pan 0.0 (toN maxPan) 1.0 (Just "") (Txt.params.panTip { center: show centerPan })) { drum = true }
 
+-- | 音色全体のパラメータの一覧 (音色エディタに並べる順)
 globalParams :: Array ParamDef
 globalParams = [ fbDef, lfoFreqDef, lfoPmdDef, lfoAmdDef, pitchStartDef, pitchTimeDef, noteDef, panDef ]
 
@@ -172,6 +184,7 @@ sanitize :: Int -> LoosePatch -> Patch
 sanitize id p =
   let
     base = preset id
+    -- 数でない値は既定値 (def) に、範囲の外の値は端に寄せる
     num v lo hi def = if N.isNaN v then def else clampN lo hi v
     -- 全体の項目は、スライダーと同じ範囲に収める
     inDef d v def = num v d.min d.max def
@@ -179,10 +192,12 @@ sanitize id p =
     opOf i =
       let
         b = fromMaybe offOp (A.index base.ops i)
+        -- 保存データの、i 番目のオペレータ。足りなければ、プリセット (b) の値を使う
         s = A.index p.ops i
         fld k lo hi def = case s of
           Just o -> num (looseOpField k o) lo hi def
           Nothing -> def
+        -- 項目の一覧 (opParams) を順に当てはめる。範囲も一覧に書いてあるので、項目を増やしてもここは変えなくてよい
         o1 = foldl (\o d -> setOp d.key (truncI (N.round (fld d.key d.min d.max (getOp d.key b)))) o) b opParams
         am = case s of
           Just o | o.am >= 0 -> o.am == 1
@@ -191,6 +206,7 @@ sanitize id p =
       in
         o1 { am = am, wave = wave }
   in
+    -- gm は変えられない項目なので、いつもプリセットの値。note・pan は、ドラム以外では使わないのでプリセットのまま
     { name: SCU.take maxNameLen nameS
     , alg: truncI (num p.alg 0.0 (toN (algCount - 1)) (toN base.alg))
     , fb: truncI (inDef fbDef p.fb (toN base.fb))
@@ -226,6 +242,7 @@ bankFrom arr = A.mapWithIndex (\i p -> case join (A.index arr i) of
 -- | 旧形式 (0〜127 メロディ、128〜139 ドラム) を今の並びに直す
 migrateOld :: forall a. Array (Maybe a) -> Array (Maybe a)
 migrateOld arr = map (\i ->
+  -- メロディはそのまま、ドラムは 128 番から → 160 番からに移す。間の拡張音色は、前の形式にはないので Nothing (プリセットで埋まる)
   if i < extFirst then join (A.index arr i)
   else if i >= drumFirst && i < drumFirst + oldDrumCount then join (A.index arr (extFirst + i - drumFirst))
   else Nothing) (A.range 0 (bankSize - 1))
@@ -258,6 +275,8 @@ jsBank = A.mapWithIndex (\i p -> encodePatch (isDrum i) p)
 type LooseOp =
   { ar :: Number, dr :: Number, sr :: Number, rr :: Number, sl :: Number, tl :: Number, ks :: Number, mul :: Number, dt :: Number, am :: Int, wave :: Number }
 
+-- | 保存データから読んだ音色。入れ子をほどいてあり、freq・pmd・amd は LFO、start・time はピッチエンベロープの値。
+-- | 数でないもの・無いものは NaN のままにして、sanitize で既定値に置き換える
 type LoosePatch =
   { name :: String, alg :: Number, fb :: Number, freq :: Number, pmd :: Number, amd :: Number, start :: Number, time :: Number
   , ops :: Array LooseOp, note :: Number, pan :: Number }
@@ -332,6 +351,7 @@ loosePatch :: Json -> LoosePatch
 loosePatch json =
   let
     p = J.toObject json
+    -- 途中の段がなかったり、オブジェクトでなかったりしたら、その中の項目は全部「なし」になる
     lfo = jsonField "lfo" p >>= J.toObject
     pitch = jsonField "pitch" p >>= J.toObject
     ops = fromMaybe [] (jsonField "ops" p >>= J.toArray)

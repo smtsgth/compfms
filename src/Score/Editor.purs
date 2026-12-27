@@ -51,6 +51,7 @@ wheelZoomStep = 1.1
 partLetters :: String
 partLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
+-- | A〜Z を使い切ったとき、何巡目まで番号を付けるか (2 巡目は A2、3 巡目は A3 …)
 maxNameRounds :: Int
 maxNameRounds = 10
 
@@ -71,6 +72,9 @@ patchPreviewMs :: Int
 patchPreviewMs = 400
 
 -- ================================================================== MML 欄との同期
+-- | MML を楽譜として読み込む。keepView が true (MML 欄を手で直したとき) なら、選んでいるパート・カーソル・
+-- | 「元に戻す」の履歴・スクロールをそのままにし、false (別の曲を開いたとき) なら全部初めに戻す。
+-- | 読んだばかりなので、MML への書き戻しはしない (changed の noExport)
 loadFromMML :: Env -> String -> Boolean -> Effect Unit
 loadFromMML env text keepView = do
   let s = (SM.importMML text).score
@@ -97,6 +101,7 @@ init api = do
   setupMap env "#scVMap" "v"
   bindCanvas env
   bindMML env
+  -- 記号のフォントは後から届くので、読めたら描き直す
   loadGlyphFont (Ref.write true env.mapDirty *> render env)
   fitCanvas env
   D.requestAnimationFrame \_ -> tickLoop env
@@ -112,6 +117,7 @@ newEnv api = do
   baseCtx <- D.getContext base
   scroller <- D.qs "#scScroll"
   inner <- D.qs "#scInner"
+  -- 初めの状態: 空の楽譜、入力モード、8 分音符
   st <- Ref.new
     { score: SM.emptyScore, cur: 0, cursor: 0.0, sel: Set.empty, mode: "input", baseLen: eighth, dotted: false, triplet: false, chordMode: false }
   undoStack <- Ref.new []
@@ -150,14 +156,17 @@ bindCanvas env = do
   D.on canvas "pointerup" (onPointerUp env)
   D.on canvas "pointercancel" (onPointerUp env)
   D.on canvas "pointerleave" \_ -> do
+    -- マウスが楽譜から出たら、置く位置の予告を消す (ドラッグ中は続ける)
     hv <- Ref.read env.hover
     dr <- Ref.read env.drag
     when (isJust hv && isNothing dr) do
       Ref.write Nothing env.hover
       render env
+  -- 右クリックは音符の削除に使うので、ブラウザのメニューを出さない
   D.on canvas "contextmenu" D.preventDefault
   D.on scroller "scroll" \_ -> render env
   D.on scroller "keydown" (onKeyDown env)
+  -- Ctrl + ホイールは拡大縮小。ブラウザのページの拡大を止めて、拡大率のスライダーを動かす
   D.onActive scroller "wheel" \e -> when (D.evCtrl e) do
     D.preventDefault e
     z <- D.qs "#scZoom"
@@ -185,6 +194,7 @@ bindMML env = do
     t <- D.setTimeout mmlSyncDelayMs do
       text <- api.getMML
       last <- Ref.read env.lastExported
+      -- 楽譜エディタが自分で書いた MML なら、読み直さない
       unless (text == last) do
         pushUndo env
         loadFromMML env text true
@@ -218,6 +228,7 @@ nextPartName s =
   let
     used = Set.fromFoldable (map _.name s.parts)
     letters = A.filter (_ /= "R") (map (\c -> SCU.slice c (c + 1) partLetters) (A.range 0 (SCU.length partLetters - 1)))
+    -- A〜Z、A2〜Z2、… の順に並べて、使っていない最初の名前を取る
     names = A.concatMap (\k -> map (\l -> if k == 0 then l else l <> show (k + 1)) letters) (A.range 0 (maxNameRounds - 1))
   in
     A.find (\n -> not (Set.member n used)) names
@@ -285,6 +296,7 @@ setupKeySelect :: Env -> Effect Unit
 setupKeySelect env = do
   ks <- D.qs "#scKey"
   langSel <- D.qs "#scKeyLang"
+  -- 前に選んだ言語。まだなければ日本語
   saved <- toMaybe <$> D.lsGet keyLangKey
   D.setValue langSel (fromMaybe "ja" saved)
   let
@@ -292,6 +304,7 @@ setupKeySelect env = do
       lang <- D.getValue langSel
       cur <- D.getValue ks
       D.setHTML ks ""
+      -- ♯ の多い方から ♭ の多い方へ並べる。言語を変えても、選んでいる調はそのまま
       for_ (A.reverse (A.range (-SM.maxKeyAccs) SM.maxKeyAccs)) \k -> D.addOption ks (keyLabel lang k) (show k)
       D.setValue ks (if cur == "" then "0" else cur)
   fillKeys
@@ -368,6 +381,7 @@ tempoAtCursor env = do
   st <- Ref.read env.st
   let
     cursor = st.cursor
+    -- ちょうどカーソルの位置にある指定。なければ、その前から続いているテンポを入力欄に入れる
     ex = A.find (\t -> t.tick == cursor) st.score.tempos
     cur0 = case ex of
       Just t -> t.bpm
@@ -376,6 +390,7 @@ tempoAtCursor env = do
   for_ (toMaybe ans) \a -> do
     pushUndo env
     let
+      -- 一度取り除いてから、数が入っていれば入れ直す。曲頭のテンポだけは、空欄でも消さない
       ts1 = A.filter (\t -> t.tick /= cursor || cursor == 0.0) st.score.tempos
       ts2 = case parseNum a of
         Just v | S.trim a /= "" && v > 0.0 ->
@@ -394,6 +409,7 @@ setupZoom env = do
   D.on zoom "input" \_ -> do
     v <- getView env
     z <- fromMaybe 1.0 <<< N.fromString <$> D.getValue zoom
+    -- いま画面の中央にある時刻 (ティック)。拡大した後も、これが中央に来るようにスクロールする
     let center = (v.sl + v.w / 2.0 - v.gutter) / v.ppt
     Ref.write z env.ppt
     updateSize env

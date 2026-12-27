@@ -26,6 +26,7 @@ import Unsafe.Coerce (unsafeCoerce)
 import Util (blackKeyShift, blackKeyWidth, cssVar, isBlack, toN, truncI)
 import Web.Dom as D
 
+-- | オシロスコープの表示の状態。cv・g は描く canvas と描画コンテキスト
 type Scope =
   { cv :: D.Element
   , g :: D.Ctx
@@ -139,6 +140,7 @@ type RollStyle =
 -- | ピアノロールを描き直す回数 (1 秒あたり)
 foreign import setRollFps :: Number -> Effect Unit
 
+-- | ピアノロールを描く本体 (実体は Visuals.js)。引数は、見た目の設定 (RollStyle) と、下の drawRoll と同じもの
 foreign import drawRollImpl :: RollStyle -> Int -> Int -> Number -> Number -> Boolean -> Number -> Effect Unit
 
 -- | ピアノロールを描く。引数は鍵盤の範囲 (低い音・高い音)、再生位置 (秒)、標準の高さで表示する秒数、ループ再生か、曲の長さ (秒)

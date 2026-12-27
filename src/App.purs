@@ -251,8 +251,8 @@ setupSheetNames = for_ sheetNameSelects \s -> do
   D.on el "change" \_ -> void (D.lsSet s.key =<< D.getValue el)
 
 -- | 曲名と作曲者名を、選んだ表記に置き換えて onDone に渡す。
--- | 対訳の表 songs/titles.json (tools/make_titles.py が作る) は大きいので、日本語以外を選んだときに初めて読み、env ではなく
--- | ブラウザのキャッシュに任せて毎回読む。表にない曲 (オリジナル曲や、開いたファイル) は、元の名前のままにする
+-- | 対訳の表 songs/titles.json (tools/make_titles.py が作る) は大きいので、日本語以外を選んだときに初めて読む。
+-- | 読んだ表はアプリでは覚えておかない (2 回目からは、ブラウザのキャッシュから読まれるので速い)。表にない曲 (オリジナル曲や、開いたファイル) は、元の名前のままにする
 sheetNames :: { title :: String, composer :: String } -> ({ title :: String, composer :: String } -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 sheetNames song onDone onError = do
   titleLang <- D.getValue =<< D.qs "#sheetTitleLang"

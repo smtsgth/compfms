@@ -88,9 +88,11 @@ noteAt v st row x y = case A.index st.score.parts row of
   Just p ->
     let
       k = curKeyOf st.score
+      -- 音符は時刻順なので、画面の右へ出たところで打ち切る
       cand = A.takeWhile (\n -> xOf v n.tick + headOff <= v.w + 20.0) p.notes
       step acc n =
         let
+          -- hx 符頭の左端、xe 音の終わり、hy 符頭の高さ。dx は、符頭から音の終わりまでの間なら 0
           hx = xOf v n.tick + headOff
           xe = xOf v (n.tick + n.len)
           hy = yOfPos v row (posOfNote k p n)
@@ -199,6 +201,7 @@ startDrag env l fresh lastPreview = do
 dragThresholdX :: Number
 dragThresholdX = 4.0
 
+-- | 縦の動きは、これ以下なら無視する
 dragThresholdY :: Number
 dragThresholdY = 3.0
 
@@ -206,6 +209,7 @@ dragThresholdY = 3.0
 rubberPad :: Number
 rubberPad = 4.0
 
+-- | これより小さい枠は、ただのクリックとみなす
 rubberMinSize :: Number
 rubberMinSize = 3.0
 
@@ -231,9 +235,12 @@ dragMove env l = do
         k = curKeyOf st.score
         g = gridTicks st
         dt = if d0.fresh then 0.0 else N.round ((l.rawTick - d0.raw0) / g) * g
+        -- 五線上で動いた段の数 (上が正。線と間で 1 段なので、線の間隔の半分)
         dpos = truncI (N.round (-dyPix / (ls / 2.0)))
+        -- 一番前の音が 0 より前に出ない範囲で動かす
         minTick = fromMaybe 0.0 (minimum (map _.tick d0.orig))
         dtc = max dt (-minTick)
+        -- いつも元の位置からの差で計算し直す (少しずつ足すと、丸めの誤差がたまるため)
         origById = Map.fromFoldable (map (\o -> Tuple o.id o) d0.orig)
         upd n = case Map.lookup n.id origById of
           Nothing -> n
@@ -241,11 +248,13 @@ dragMove env l = do
             let n1 = n { tick = o.tick + dtc }
             in
               if p.rhythm then n1 { drum = if dpos /= 0 then nearestDrum (o.pos + dpos) false else o.drum }
+              -- 縦に動かした音は、調号どおりの音にする。動いていなければ、臨時記号の付いた元の音のまま
               else if dpos /= 0 then n1 { note = clampI SM.noteMin SM.noteMax (keyedOf k ((SM.spell o.note k).d + dpos)) }
               else n1 { note = o.note }
         p2 = SM.sortNotes (p { notes = map upd p.notes })
       Ref.write (modifyPart (const p2) st) env.st
       let first = A.head d0.orig >>= \o -> A.find (\n -> n.id == o.id) p2.notes
+      -- 試聴は先頭の音だけ。音高が変わったときに 1 回鳴らす
       lp <- case first of
         Just n -> do
           let val = if p.rhythm then n.drum else n.note
@@ -284,6 +293,7 @@ onPointerMove env ev
                 h = case onNote of
                   Just _ -> Nothing
                   Nothing -> Just { row: l.row, tick: snapTick st l.rawTick, value: valueAt v (curKeyOf st.score) p l.row l.y (D.evShift ev), join: joinWanted st p (D.evAlt ev) }
+              -- 予告の位置が変わったときだけ描き直す
               when (h /= hv) do
                 Ref.write h env.hover
                 render env
@@ -319,6 +329,7 @@ onPointerUp env ev
           let
             p = curPart st
             k = curKeyOf st.score
+            -- どの向きに引いても、左上と右下にそろえる
             x0 = min rb.x0 rb.x1
             x1 = max rb.x0 rb.x1
             y0 = min rb.y0 rb.y1
@@ -329,6 +340,7 @@ onPointerUp env ev
                 y = yOfPos v st.cur (posOfNote k p n)
               in
                 x >= x0 - rubberPad && x <= x1 + rubberPad && y >= y0 - rubberPad && y <= y1 + rubberPad
+          -- Shift で始めたときは、前の選択が残っているので、それに足される
           when (x1 - x0 > rubberMinSize || y1 - y0 > rubberMinSize) $
             Ref.write st { sel = Set.union st.sel (Set.fromFoldable (map _.id (A.filter inside p.notes))) } env.st
           Ref.write Nothing env.rubber
@@ -350,6 +362,7 @@ onTouchDown env ev = do
   Ref.modify_ (Map.insert (D.evPointerId ev) { x: D.evX ev, y: D.evY ev }) env.touches
   ts <- Ref.read env.touches
   let n = Map.size ts
+  -- 2 本目の指が触れたら、していた操作を終えて、指の間隔 (d) と拡大率 (z0) を覚える
   if n == 2 then do
     dr <- Ref.read env.drag
     when (isJust dr) $ finishDrag env
@@ -368,6 +381,7 @@ onTouchDown env ev = do
     sTop <- D.scrollTop env.scroller
     st <- Ref.read env.st
     v <- getView env
+    -- まだ何の操作か分からないので、保留にしておく。3 本目以降の指は使わない
     let base = { mode: "pending", id: D.evPointerId ev, x0: D.evX ev, y0: D.evY ev, sl, st: sTop, loc: l, d0: 1.0, z0: 1.0 }
     Ref.write (Just base) env.touch
     when (l.row == st.cur && l.x > v.gutter && l.y > header) do
@@ -395,6 +409,7 @@ onTouchMove env ev = do
         z <- D.qs "#scZoom"
         lo <- D.getMin z
         hi <- D.getMax z
+        -- 拡大率のスライダーを動かしたことにして、処理は 1 か所 (setupZoom) にまとめる
         D.setValue z (fmtNum (clampN lo hi (t.z0 * (d / t.d0))))
         D.dispatch z "input"
       else when (D.evPointerId ev == t.id) do
@@ -402,6 +417,7 @@ onTouchMove env ev = do
           dx = D.evX ev - t.x0
           dy = D.evY ev - t.y0
         if t.mode == "drag" then dragMove env =<< locate env ev
+        -- 触れた所から panThreshold を超えて動いたら、スクロールと決める。タッチではブラウザの標準のスクロールを止めているので、自分で動かす
         else do
           let mode = if t.mode == "pending" && hypot dx dy > panThreshold then "pan" else t.mode
           when (mode /= t.mode) $ Ref.write (Just t { mode = mode }) env.touch
@@ -416,6 +432,7 @@ onTouchUp env ev = do
   mt <- Ref.read env.touch
   for_ mt \t ->
     if t.mode == "pinch" then do
+      -- ピンチは、全部の指が離れてから終える (1 本だけ残った指で、音を置いたりしないように)
       ts <- Ref.read env.touches
       when (Map.isEmpty ts) $ Ref.write Nothing env.touch
     else when (D.evPointerId ev == t.id) do
@@ -579,6 +596,7 @@ letterKey env st code shift alt
 -- | ドラム di を置く。同じ位置に続けて打つと重ねる (Shift でカーソルを戻して同時打ち)
 inputDrum :: Env -> St -> Int -> Boolean -> Effect Unit
 inputDrum env st di shift = do
+  -- Shift のときは、いま打った音の位置に戻って重ねる
   let tick = if shift then max 0.0 (st.cursor - curLen st) else st.cursor
   insertNote env tick di { join: false, noUndo: false, keepCursor: false }
   when shift $ Ref.modify_ (\s -> s { cursor = tick + curLen s }) env.st
@@ -591,11 +609,14 @@ inputPitch :: Env -> St -> Int -> Boolean -> Boolean -> Effect Unit
 inputPitch env st l shift chord = do
   let
     p = curPart st
+    -- 音名の半音 + 調号の ♯・♭ + Shift の分
     semi = at 0 l SM.naturalPC + at 0 l (SM.keyAccs (curKeyOf st.score)) + (if shift then 1 else 0)
+    -- カーソルより前で、一番近い音の時刻 (なければ -1)
     prevTick = foldl (\m n -> if n.tick < st.cursor && n.tick > m then n.tick else m) (-1.0) p.notes
   if chord && prevTick >= 0.0 then do
     let
       top = fromMaybe 0 (maximum (map _.note (A.filter (\n -> n.tick == prevTick) p.notes)))
+      -- 一番上の音より高い中で、一番低いオクターブ
       m = A.find (_ > top) (map (\o -> Mml.noteOfC o + semi) (A.range 0 (Mml.maxOctave + 1)))
     for_ m \mm -> when (mm <= SM.noteMax) do
       insertNote env prevTick mm { join: true, noUndo: false, keepCursor: true }
@@ -603,6 +624,7 @@ inputPitch env st l shift chord = do
   else do
     let
       ref = lastPitchBefore p st.cursor
+      -- 置ける範囲のオクターブを全部作り、基準の音 (ref) に一番近いものを選ぶ
       cands = A.filter (\m -> m >= SM.noteMin && m <= SM.noteMax) (map (\o -> Mml.noteOfC o + semi) (A.range (-1) (Mml.maxOctave + 1)))
       dist m = let d = m - ref in if d < 0 then -d else d
       best = foldl (\b m -> case b of
@@ -625,6 +647,7 @@ moveCursor env dir = do
     p = curPart st
     target =
       if dir < 0.0 then findLast (\n -> n.tick < st.cursor) p.notes
+      -- 右へは、カーソルの位置の音がまだ選ばれていなければ、まずその音を選ぶ
       else A.find (\n -> n.tick > st.cursor || (n.tick == st.cursor && not (Set.member n.id st.sel))) p.notes
   case target of
     Just t -> do
@@ -650,9 +673,11 @@ restInput env = do
 scrollMarginLeft :: Number
 scrollMarginLeft = 20.0
 
+-- | 右端がこれより近ければスクロールする
 scrollMarginRight :: Number
 scrollMarginRight = 60.0
 
+-- | スクロールした後に、位置の左に空ける余白
 scrollLead :: Number
 scrollLead = 60.0
 
@@ -660,6 +685,7 @@ scrollLead = 60.0
 followMargin :: Number
 followMargin = 40.0
 
+-- | 再生位置を追ってスクロールした後に、左に空ける余白
 followLead :: Number
 followLead = 30.0
 
@@ -698,6 +724,7 @@ tickLoop env = do
     follow <- D.getChecked =<< D.qs "#scFollow"
     dr <- Ref.read env.drag
     rub <- Ref.read env.rubber
+    -- ドラッグや範囲選択の最中は、手元の楽譜が動かないように追わない
     for_ nt \n -> when (follow && isNothing dr && isNothing rub) do
       v <- getView env
       let x = v.gutter + n * v.ppt

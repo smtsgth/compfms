@@ -37,6 +37,7 @@ ls = 7.0
 staffLines :: Int
 staffLines = 5
 
+-- | 五線の高さ (px)
 staffSpan :: Number
 staffSpan = toN (staffLines - 1) * ls
 
@@ -48,6 +49,7 @@ linePos n = (n - 1) * 2
 midLine :: Int
 midLine = linePos 3
 
+-- | 一番上の線 (第 5 線) の五線上の位置
 topLine :: Int
 topLine = linePos staffLines
 
@@ -75,12 +77,15 @@ headShift = 8.6
 staffLeft :: Number
 staffLeft = 6.0
 
+-- | 音部記号の左端
 clefX :: Number
 clefX = 9.0
 
+-- | 調号の最初の記号の左端
 keySigX :: Number
 keySigX = 32.0
 
+-- | 調号の記号 1 つ分の幅
 keySigStep :: Number
 keySigStep = 6.6
 
@@ -131,6 +136,7 @@ colMapCur = cssVar "--map-cur" :: String
 monoFont :: String -> String
 monoFont size = size <> " ui-monospace, Consolas, monospace"
 
+-- | 文字用のフォント (画面のほかの部分と同じ、OS の標準の書体)
 uiFont :: String -> String
 uiFont size = size <> " system-ui, sans-serif"
 
@@ -138,6 +144,7 @@ uiFont size = size <> " system-ui, sans-serif"
 drumPosMin :: Int
 drumPosMin = -2
 
+-- | 打楽器の五線上の位置の上端
 drumPosMax :: Int
 drumPosMax = 13
 
@@ -193,6 +200,10 @@ sharpPos = [ 8, 5, 9, 6, 3, 7, 4 ]
 flatPos :: Array Int
 flatPos = [ 4, 7, 3, 6, 2, 5, 1 ]
 
+-- | 楽譜エディタの編集の状態。
+-- | score 楽譜、cur 編集中のパートの番号、cursor 入力位置 (ティック)、sel 選択中の音符の id、
+-- | mode 操作のモード ("input" 入力 / "select" 選択)、baseLen 入力する基本の音長 (ティック。付点と 3 連符は含まない)、
+-- | dotted 付点か、triplet 3 連符か、chordMode 和音入力か
 type St =
   { score :: Score
   , cur :: Int
@@ -205,12 +216,21 @@ type St =
   , chordMode :: Boolean
   }
 
+-- | 「元に戻す」の履歴 1 件。値は書き換えずに作り直しているので、楽譜を丸ごと持っても、変わらない部分は共有される
 type Snap = { score :: Score, cur :: Int, cursor :: Number }
 
+-- | マウスの下に薄く出す、置く位置の予告。
+-- | row パートの行、tick 時刻、value 音高 (リズムのパートではドラム番号)、join 今ある音に重ねて和音にするか
 type Hover = { row :: Int, tick :: Number, value :: Int, join :: Boolean }
 
+-- | 範囲選択の枠 (canvas の中の座標、px)。x0・y0 が押した位置、x1・y1 がいまの位置
 type Rubber = { x0 :: Number, y0 :: Number, x1 :: Number, y1 :: Number }
 
+-- | 音符のドラッグの状態。
+-- | x0・y0・raw0 押した位置 (px とティック)、moved 動かし始めたか (わずかな動きは無視する)、
+-- | fresh 置いた直後の音か (このときは音高だけを動かす)、undoPushed 「元に戻す」の履歴に積んだか、
+-- | orig 動かす音符の元の位置 (いつも元の位置から計算するので、丸めの誤差がたまらない)、
+-- | lastPreview 直前に試聴した音 (同じ音を何度も鳴らさないため)
 type Drag =
   { x0 :: Number
   , y0 :: Number
@@ -222,11 +242,19 @@ type Drag =
   , lastPreview :: Maybe Int
   }
 
+-- | 押した位置。x・y canvas の中の座標 (px)、row パートの行 (どの行でもなければ -1)、rawTick 時刻 (格子に丸める前のティック)
 type Loc = { x :: Number, y :: Number, row :: Int, rawTick :: Number }
 
+-- | 指の操作の状態。
+-- | mode "pending" (まだ決まらない) / "pan" (スクロール) / "drag" (音符を動かす) / "pinch" (拡大縮小)、
+-- | id 指の番号、x0・y0 触れた位置、sl・st そのときのスクロール位置、loc 触れた所の楽譜の位置、
+-- | d0・z0 ピンチを始めたときの指の間隔と拡大率
 type Touch =
   { mode :: String, id :: Int, x0 :: Number, y0 :: Number, sl :: Number, st :: Number, loc :: Loc, d0 :: Number, z0 :: Number }
 
+-- | 小地図 1 つ (下の横の図と、右の縦の図)。
+-- | kind "h" 横 / "v" 縦、cv・ctx 見えている canvas、base・baseCtx 曲の中身だけを描いておく裏の canvas
+-- | (スクロールや再生では、これを写して枠と線だけ描き直す)、dims 大きさと画面の倍率
 type MapView =
   { kind :: String
   , cv :: D.Element
@@ -236,6 +264,18 @@ type MapView =
   , dims :: Ref.Ref { w :: Number, h :: Number, dpr :: Number }
   }
 
+-- | 楽譜エディタの部品と状態。最初に 1 回だけ作り、各関数に渡す。
+-- | 【楽譜】 api アプリ本体との窓口、st 編集の状態、undoStack・redoStack 元に戻す・やり直しの履歴、
+-- |   clip コピーした音符 (rhythm リズムのパートのものか、notes 先頭を 0 とした音符、span 全体の長さ)、
+-- |   nextId 次に作る音符の id、exportTimer MML への書き戻しを待つタイマー (0 は待ちなし)、
+-- |   lastExported 最後に書き戻した (または読んだ) MML。MML 欄が手で書き換えられたかを見分ける
+-- | 【表示】 canvas・ctx 楽譜を描く canvas、scroller スクロールする枠、inner その中身 (曲の長さに合わせた大きさ)、
+-- |   ppt 1 ティックの幅 (px。拡大率)、viewW・viewH 見えている範囲の大きさ、dpr 画面の倍率、
+-- |   playTick 再生中の位置 (止まっていれば Nothing)、
+-- |   renderQueued・cursorQueued 次のフレームで描き直す予約をしたか (何度頼まれても 1 フレームに 1 回だけ描く)
+-- | 【操作】 hover 置く位置の予告、rubber 範囲選択の枠、drag 音符のドラッグ、
+-- |   touches 触れている指の位置 (番号ごと)、touch 指の操作の状態
+-- | 【小地図】 maps 小地図、mapDirty 中身を描き直す必要があるか
 type Env =
   { api :: AppApi
   , st :: Ref.Ref St
@@ -317,6 +357,7 @@ extendEnd st =
 bassFirst :: Int
 bassFirst = 32
 
+-- | ベースの系統の終わりの次の番号
 bassEnd :: Int
 bassEnd = 40
 
@@ -394,6 +435,7 @@ noteLabel k midi =
   let sp = SM.spell midi k
   in SCU.slice (modP sp.d 7) (modP sp.d 7 + 1) "CDEFGAB" <> (if sp.acc > 0 then "♯" else if sp.acc < 0 then "♭" else "") <> show (divF sp.d 7)
 
+-- | 音符 1 つの形。ticks 長さ、typ 何分音符か (1・2・4・8 …)、dots 付点の数、tri 3 連符か
 type Shape = { ticks :: Number, typ :: Int, dots :: Int, tri :: Boolean }
 
 -- | 音符の形の一覧 (全音符〜64 分音符、付点、3 連符)。長さ (ティック)・音価・付点の数・3 連符かを持つ
@@ -455,6 +497,7 @@ findLast f xs = A.find f (A.reverse xs)
 -- | OS のフォントに頼ると、環境によって音部記号・臨時記号・休符の字形が変わってしまうため。
 -- | 記号は SMuFL の符号位置で指定する。大きさはフォントサイズ = 五線の間隔 × 4。
 
+-- | 記号のフォントを読み込む本体 (実体は Base.js)
 foreign import loadGlyphFontImpl :: Effect Unit -> Effect Unit
 
 -- | フォントを読み込む。読み込めたら onLoaded を呼ぶ (再描画のため)

@@ -57,6 +57,7 @@ import Util (at, clampI, clampN, divF, fmtNum, modP, parseNum, sortWithImpl, toN
 -- | XML の要素 1 つ: 名前、属性、文字 (子の要素があれば空)、子の要素
 newtype Xml = Xml { name :: String, attrs :: Array { k :: String, v :: String }, text :: String, kids :: Array Xml }
 
+-- | XML を読む本体 (実体は MusicXml.js。圧縮した .mxl もここで開く)。引数は、ファイルのバイト列、失敗したとき、読めたとき
 foreign import readTreeImpl :: Array Int -> Effect Unit -> (Xml -> Effect Unit) -> Effect Unit
 -- | ファイルの先頭が MusicXML に見えるか
 foreign import looksLikeXml :: Array Int -> Boolean
@@ -65,12 +66,15 @@ foreign import looksLikeXml :: Array Int -> Boolean
 readTree :: Array Int -> (Maybe Xml -> Effect Unit) -> Effect Unit
 readTree bytes k = readTreeImpl bytes (k Nothing) (k <<< Just)
 
+-- | 要素の名前
 nameOf :: Xml -> String
 nameOf (Xml x) = x.name
 
+-- | 要素に書かれた文字
 textOf :: Xml -> String
 textOf (Xml x) = x.text
 
+-- | 子の要素すべて (書かれた順)
 allKids :: Xml -> Array Xml
 allKids (Xml x) = x.kids
 
@@ -78,9 +82,11 @@ allKids (Xml x) = x.kids
 kids :: String -> Xml -> Array Xml
 kids name (Xml x) = A.filter (\c -> nameOf c == name) x.kids
 
+-- | 名前が name の最初の子
 kid :: String -> Xml -> Maybe Xml
 kid name (Xml x) = A.find (\c -> nameOf c == name) x.kids
 
+-- | 名前が name の子があるか
 has :: String -> Xml -> Boolean
 has name = isJust <<< kid name
 
@@ -88,6 +94,7 @@ has name = isJust <<< kid name
 path :: Array String -> Xml -> Maybe Xml
 path names x = foldl (\m n -> m >>= kid n) (Just x) names
 
+-- | 属性の値
 attr :: String -> Xml -> Maybe String
 attr k (Xml x) = _.v <$> A.find (\a -> a.k == k) x.attrs
 
@@ -95,12 +102,15 @@ attr k (Xml x) = _.v <$> A.find (\a -> a.k == k) x.attrs
 kidText :: String -> Xml -> Maybe String
 kidText name x = textOf <$> kid name x
 
+-- | 子の要素に書かれた数 (要素がないか、数でなければ Nothing)
 kidNum :: String -> Xml -> Maybe Number
 kidNum name x = kidText name x >>= parseNum
 
+-- | 子の要素に書かれた整数 (小数は四捨五入)
 kidInt :: String -> Xml -> Maybe Int
 kidInt name x = truncI <<< N.round <$> kidNum name x
 
+-- | 属性に書かれた数
 attrNum :: String -> Xml -> Maybe Number
 attrNum k x = attr k x >>= parseNum
 
@@ -121,9 +131,11 @@ baseVelocity = 90.0
 qLegato :: Number
 qLegato = Mml.qDivisions
 
+-- | スタッカートのゲート
 qStaccato :: Number
 qStaccato = 4.0
 
+-- | スタッカーティシモのゲート
 qStaccatissimo :: Number
 qStaccatissimo = 2.0
 
@@ -235,6 +247,7 @@ type Marks =
   , fine :: Boolean -- D.C. / D.S. の後に、ここで終わる
   }
 
+-- | 記号が何もない小節
 noMarks :: Marks
 noMarks = { forward: false, back: 0, ending: [], endingStop: false, daCapo: false, dalSegno: false, segno: false, coda: false, toCoda: false, fine: false }
 
@@ -335,6 +348,7 @@ partsOf root
       in
         map (\id -> { id, measures: map (\m -> fromMaybe empty (A.find (\p -> idOf p == id) (kids "part" m))) measures }) ids
 
+-- | 要素の id 属性 (なければ "")
 idOf :: Xml -> String
 idOf = fromMaybe "" <<< attr "id"
 
@@ -410,6 +424,7 @@ readElement insts st x = case nameOf x of
 duration :: Reading -> Xml -> Number
 duration st x = max 0.0 (fromMaybe 0.0 (kidNum "duration" x)) * tpq / st.divisions
 
+-- | 読んでいる位置を len だけ進める (小節の終わりも、必要なら延ばす)
 advance :: Number -> Reading -> Reading
 advance len st = let c = st.cursor + len in st { cursor = c, end = max st.end c }
 
@@ -499,6 +514,7 @@ noteTypes =
   , Tuple "16th" (tpq / 4.0), Tuple "32nd" (tpq / 8.0), Tuple "64th" (tpq / 16.0)
   ]
 
+-- | 音符の種類の名前 (quarter など) → 長さ (ティック)。知らない名前は Nothing
 noteTypeTicks :: String -> Maybe Number
 noteTypeTicks name = snd <$> A.find (\(Tuple n _) -> n == name) noteTypes
 
@@ -726,6 +742,7 @@ wedgeReach = tpq
 wordsReach :: Number
 wordsReach = tpq * 16.0
 
+-- | 行き先の強弱記号が wordsReach の中にないとき、cresc. などの変化にかける長さ
 wordsLen :: Number
 wordsLen = tpq * 8.0
 
@@ -858,6 +875,7 @@ ornamentOf st p start x = A.head (A.mapMaybe one marks)
 ornamentUnits :: Array Number
 ornamentUnits = [ 3.0, 6.0, 8.0, 12.0, 24.0 ]
 
+-- | 細かい音 1 つの長さの下限 (秒)
 ornamentMinSec :: Number
 ornamentMinSec = 0.08
 

@@ -21,6 +21,7 @@ type SongEntry = { group :: String, name :: String, mml :: String, reading :: St
 -- | まとめた一覧の 1 曲。make が "" でなければ、mml の代わりにその名前の曲を組み立てる
 type Builtin = { group :: String, name :: String, mml :: String, make :: String, reading :: String, composer :: String }
 
+-- | 内蔵曲の一覧 (tools/gen_data.mjs がまとめたもの。実体は Songs.js)
 foreign import builtin :: Array Builtin
 
 -- | 音色番号 → 音色名 (音色一覧の曲の説明用)

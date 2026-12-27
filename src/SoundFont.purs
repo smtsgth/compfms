@@ -33,27 +33,48 @@ import Web.Dom (File)
 
 -- ================================================================== ブラウザの機能 (実体は SoundFont.js)
 
+-- | ファイルの中身を、バイト位置を指定して読むもの (DataView)。整数はリトルエンディアン
 foreign import data View :: Type
+-- | 作った波形の置き場
 foreign import data Cache :: Type
+-- | 鳴らせる形にした波形 (AudioBuffer)
 foreign import data Buffer :: Type
+-- | 鳴らしている音 1 つ (音の出どころ、LFO、消音のつまみ、終わる時刻)
 foreign import data Voice :: Type
 
+-- | ファイルの中身から View を作る
 foreign import newView :: ArrayBuffer -> View
+-- | 全体のバイト数
 foreign import byteLength :: View -> Int
+-- | 符号なし 8 ビット。i8・u16 なども同じで、整数はバイト位置
 foreign import u8 :: View -> Int -> Int
+-- | 符号付き 8 ビット
 foreign import i8 :: View -> Int -> Int
+-- | 符号なし 16 ビット
 foreign import u16 :: View -> Int -> Int
+-- | 符号付き 16 ビット
 foreign import i16 :: View -> Int -> Int
+-- | 符号なし 32 ビット
 foreign import u32 :: View -> Int -> Int
+-- | 4 文字の名札 (チャンクの種類。"RIFF" や "shdr" など)
 foreign import tag :: View -> Int -> String
+-- | 波形を取り出す。引数は、ファイル、始まりのバイト位置、サンプル数、サンプルレート
 foreign import sampleBuffer :: View -> Int -> Int -> Number -> Effect Buffer
+-- | 空の置き場を作る
 foreign import newCache :: Effect Cache
+-- | 番号の波形が置き場にあればそれを、なければ作って置いてから返す
 foreign import cached :: Cache -> Int -> Effect Buffer -> Effect Buffer
+-- | 時刻 (秒) に音を鳴らし始める。引数は、音声、出力先、波形、鳴らし方、時刻
 foreign import startVoice :: forall ctx node. ctx -> node -> Buffer -> VoiceParams -> Number -> Effect Voice
+-- | 時刻 (秒) から、指定した秒数をかけて音を消す。もう消え始めている音には何もしない
 foreign import releaseVoice :: Voice -> Number -> Number -> Effect Unit
+-- | 音をすぐに止める (消音の時間をかけない)
 foreign import killVoice :: Voice -> Effect Unit
+-- | 鳴り始める時刻 (秒)
 foreign import voiceStart :: Voice -> Number
+-- | 鳴り終わる時刻 (秒)。離していない繰り返しの波形では無限大
 foreign import voiceEnd :: Voice -> Effect Number
+-- | WAV の書き出し用: 書き出しの途中で、一定の間隔ごとに処理をはさむ (実体は SoundFont.js)
 foreign import onEachStep :: forall ctx. ctx -> Number -> Int -> (Int -> Effect Unit) -> Effect Unit
 -- | 選ばれたファイルの中身を読む
 foreign import readBuffer :: File -> (ArrayBuffer -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
@@ -94,7 +115,9 @@ type VoiceParams =
 
 -- | 開いた SoundFont のブラウザへの保存 (名前とファイルの中身)。次に開いたときに loadSaved で読み戻す
 foreign import storeSaved :: String -> ArrayBuffer -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
+-- | 保存した SoundFont があれば、名前と中身を渡す (なければ何もしない)
 foreign import loadSaved :: (String -> ArrayBuffer -> Effect Unit) -> Effect Unit
+-- | 保存した SoundFont を消す。引数は、できたときと、失敗したとき
 foreign import removeSaved :: Effect Unit -> (String -> Effect Unit) -> Effect Unit
 
 -- ================================================================== 読み込んだ SoundFont
@@ -110,6 +133,7 @@ type Gens = Map.Map Int Int
 type Region =
   { keyLo :: Int, keyHi :: Int, velLo :: Int, velHi :: Int, sample :: Int, gens :: Gens }
 
+-- | 開いた SoundFont。view ファイルの中身、samples 波形の見出し、buffers 作った波形の置き場
 type Font =
   { view :: View
   , smpl :: Int -- ^ 波形データの先頭の位置 (バイト)
@@ -118,6 +142,7 @@ type Font =
   , buffers :: Cache
   }
 
+-- | バンクと音色番号を、1 つの整数にまとめる
 presetKey :: Int -> Int -> Int
 presetKey bank program = bank * 128 + program
 
@@ -127,6 +152,7 @@ drumBank = 128
 
 -- ---------------------------------------------------------------- generator の番号
 
+-- | 波形の始まり・終わり・繰り返しの始まり・終わりをずらすサンプル数。Coarse の付くものは 32768 サンプル単位
 gStartOffset :: Int
 gStartOffset = 0
 gEndOffset :: Int
@@ -137,12 +163,16 @@ gLoopEndOffset :: Int
 gLoopEndOffset = 3
 gStartCoarse :: Int
 gStartCoarse = 4
+-- | ローパスフィルタのカットオフ (8.176 Hz からのセント)
 gFilterFc :: Int
 gFilterFc = 8
+-- | フィルタの共振 (0.1 dB 単位)
 gFilterQ :: Int
 gFilterQ = 9
+-- | モジュレーションエンベロープが、カットオフを動かす量 (セント)
 gModEnvToFc :: Int
 gModEnvToFc = 11
+-- | ここから下はモジュレーションエンベロープ。時間はタイムセント (0 が 1 秒、-1200 で半分)
 gModDelay :: Int
 gModDelay = 25
 gModAttack :: Int
@@ -151,12 +181,15 @@ gModHold :: Int
 gModHold = 27
 gModDecay :: Int
 gModDecay = 28
+-- | 最大からの下がり (0.1% 単位)
 gModSustain :: Int
 gModSustain = 29
+-- | 高い鍵ほど、hold・decay を短くする割合 (タイムセント / 鍵)
 gKeyToModHold :: Int
 gKeyToModHold = 31
 gKeyToModDecay :: Int
 gKeyToModDecay = 32
+-- | ここから下は LFO。揺れの深さ (音程とカットオフはセント、音量は 0.1 dB 単位)
 gModLfoToPitch :: Int
 gModLfoToPitch = 5
 gVibLfoToPitch :: Int
@@ -165,6 +198,7 @@ gModLfoToFc :: Int
 gModLfoToFc = 10
 gModLfoToVolume :: Int
 gModLfoToVolume = 13
+-- | LFO が始まるまでの時間と、速さ (8.176 Hz からのセント)
 gModLfoDelay :: Int
 gModLfoDelay = 21
 gModLfoFreq :: Int
@@ -175,8 +209,10 @@ gVibLfoFreq :: Int
 gVibLfoFreq = 24
 gEndCoarse :: Int
 gEndCoarse = 12
+-- | 定位 (-500 左 〜 500 右)
 gPan :: Int
 gPan = 17
+-- | ここから下は音量のエンベロープ。時間はタイムセント
 gDelay :: Int
 gDelay = 33
 gAttack :: Int
@@ -185,38 +221,51 @@ gHold :: Int
 gHold = 35
 gDecay :: Int
 gDecay = 36
+-- | 最大からの減衰 (0.1 dB 単位)
 gSustain :: Int
 gSustain = 37
 gRelease :: Int
 gRelease = 38
+-- | 高い鍵ほど、hold・decay を短くする割合 (タイムセント / 鍵)
 gKeyToHold :: Int
 gKeyToHold = 39
 gKeyToDecay :: Int
 gKeyToDecay = 40
+-- | プリセットが使う楽器の番号
 gInstrument :: Int
 gInstrument = 41
+-- | 鳴らす鍵の範囲 (下位 8 ビットが下限、上位 8 ビットが上限)
 gKeyRange :: Int
 gKeyRange = 43
+-- | 鳴らすベロシティの範囲 (同じ形)
 gVelRange :: Int
 gVelRange = 44
 gLoopStartCoarse :: Int
 gLoopStartCoarse = 45
+-- | 音量を下げる量 (0.1 dB 単位)
 gAttenuation :: Int
 gAttenuation = 48
 gLoopEndCoarse :: Int
 gLoopEndCoarse = 50
+-- | 音程のずれ (半音)
 gCoarseTune :: Int
 gCoarseTune = 51
+-- | 音程のずれ (セント)
 gFineTune :: Int
 gFineTune = 52
+-- | 楽器が使う波形の番号
 gSampleId :: Int
 gSampleId = 53
+-- | 繰り返しの種類 (1 と 3 は繰り返す)
 gSampleModes :: Int
 gSampleModes = 54
+-- | 鍵 1 つで変わる音程 (セント。普通は 100、0 ならどの鍵でも同じ高さ)
 gScaleTuning :: Int
 gScaleTuning = 56
+-- | 排他クラス。同じ番号の音は同時に鳴らない (ハイハットの開閉など)
 gExclusive :: Int
 gExclusive = 57
+-- | 波形をそのままの高さで鳴らす鍵 (-1 なら波形の見出しの値を使う)
 gRootKey :: Int
 gRootKey = 58
 
@@ -377,9 +426,11 @@ region samples total pg ig = do
   if keys.lo > keys.hi || vels.lo > vels.hi || s.end > total || s.start >= s.end || s.rate <= 0 then Nothing
   else Just { keyLo: keys.lo, keyHi: keys.hi, velLo: vels.lo, velHi: vels.hi, sample, gens }
 
+-- | from 以上 to 未満の整数の配列
 rangeTo :: Int -> Int -> Array Int
 rangeTo from to = if to > from then A.range from (to - 1) else []
 
+-- | 0 から n - 1 までの番号に f を当てはめた配列
 times :: forall a. Int -> (Int -> a) -> Array a
 times n f = map f (rangeTo 0 n)
 
@@ -401,11 +452,14 @@ cutSeconds = 0.02
 minRelease :: Number
 minRelease = 0.01
 
+-- | 消音にかける時間の上限 (秒)
 maxRelease :: Number
 maxRelease = 20.0
 
+-- | 鳴らしている音 1 つと、離したときの消音の時間 (秒)
 type Sounding = { voice :: Voice, release :: Number }
 
+-- | 演奏の状態。font 使う SoundFont、live 画面の再生か (WAV の書き出しなら false)
 type Player =
   { font :: Font
   -- ^ 鳴っていて、まだ離していない音 (ボイス番号ごと)
@@ -417,6 +471,7 @@ type Player =
   , live :: Boolean
   }
 
+-- | 何も鳴っていない演奏の状態を作る
 newPlayer :: Font -> Boolean -> Effect Player
 newPlayer font live = do
   held <- Ref.new Map.empty
@@ -443,6 +498,7 @@ regionsOf font bank program drum =
         | drum -> []
         | otherwise -> fromMaybe [] (map _.value (Map.findMin font.presets))
 
+-- | 項目の値 (なければ 0)
 gen :: Gens -> Int -> Int
 gen g oper = fromMaybe 0 (Map.lookup oper g)
 
@@ -454,6 +510,7 @@ seconds tc = pow 2.0 (Int.toNumber tc / 1200.0)
 amplitude :: Number -> Number
 amplitude db = pow 10.0 (-db / 20.0)
 
+-- | 波形 id の start〜end の部分を、鳴らせる形にする (一度作ったら使い回す)
 bufferOf :: Font -> Int -> Sample -> Int -> Int -> Effect Buffer
 bufferOf font id s start end =
   -- 開始位置をずらす指定があるときは、別の波形として作る

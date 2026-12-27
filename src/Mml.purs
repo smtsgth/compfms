@@ -98,12 +98,15 @@ melodicVoices = Types.melodicVoices
 defaultBpm :: Number
 defaultBpm = 120.0
 
+-- | 指定できるテンポの下限
 minBpm :: Number
 minBpm = 20.0
 
+-- | 指定できるテンポの上限
 maxBpm :: Number
 maxBpm = 400.0
 
+-- | テンポを指定できる範囲に収める
 clampBpm :: Number -> Number
 clampBpm = clampN minBpm maxBpm
 
@@ -111,9 +114,11 @@ clampBpm = clampN minBpm maxBpm
 defaultVol :: Int
 defaultVol = 12
 
+-- | 音量 v の最大値。このとき振幅が 1.0
 maxVol :: Int
 maxVol = 15
 
+-- | 音量 v を 1 下げるごとに小さくなる量 (dB)
 volStepDb :: Number
 volStepDb = 2.0
 
@@ -125,9 +130,11 @@ maxModDepth = 127
 defaultQ :: Number
 defaultQ = 7.0
 
+-- | ゲート q の最小値
 minQ :: Number
 minQ = 1.0
 
+-- | ゲート q の分母で、最大値でもある (q8 なら切れ目なし)
 qDivisions :: Number
 qDivisions = 8.0
 
@@ -135,6 +142,7 @@ qDivisions = 8.0
 defaultOctave :: Int
 defaultOctave = 4
 
+-- | オクターブ o の最大値
 maxOctave :: Int
 maxOctave = 8
 
@@ -212,6 +220,9 @@ type Note =
   , lane :: Int
   }
 
+-- | 1 つのトラックを読んだ結果。
+-- | name トラック名、rhythm リズムトラックか、notes 音符 (ティック単位)、endTick トラックの終わり、
+-- | lanes 使うボイスの数 (最大の同時発音数)、voice 最初のボイスの番号 (リズムは -1。ドラムごとに決まったボイスを使う)
 type Track =
   { name :: String
   , rhythm :: Boolean
@@ -235,10 +246,16 @@ type Event =
   , track :: String
   }
 
+-- | テンポの指定。tick からの速さが bpm (1 分あたりの 4 分音符の数)
 type Tempo = { tick :: Number, bpm :: Number }
 
+-- | テンポが一定の区間。tick 区間の始まり、sec その時刻 (秒)、spt 1 ティックの長さ (秒)、bpm 速さ。
+-- | ティックを秒に直すときは、入っている区間を探して sec + (ティック - tick) × spt とする
 type TempoSeg = { tick :: Number, sec :: Number, spt :: Number, bpm :: Number }
 
+-- | MML を読んだ結果。
+-- | tracks トラックごとの音符、events 全トラックの発音・消音 (時刻順)、duration 曲の長さ (秒)、bpm 最初のテンポ、
+-- | errors 見つかったエラーの文、tempos テンポの指定、endTick 曲の終わり (ティック)、segs テンポの区間 (ティックと秒の変換用)
 type Song =
   { tracks :: Array Track
   , events :: Array Event
@@ -267,40 +284,57 @@ cNbsp :: Int
 cNbsp = toCharCode '\xA0'
 cIdeoSpace :: Int
 cIdeoSpace = toCharCode '\x3000'
+-- | 小節の区切り (読みやすくするためのもので、読み飛ばす)
 cBar :: Int
 cBar = toCharCode '|'
+-- | タイ・スラー
 cAmp :: Int
 cAmp = toCharCode '&'
+-- | 長さを足す (c4^8)
 cHat :: Int
 cHat = toCharCode '^'
+-- | ティック数での長さの指定 (c%36)
 cPct :: Int
 cPct = toCharCode '%'
+-- | 付点
 cDot :: Int
 cDot = toCharCode '.'
+-- | ♯ (+ も # も同じ)
 cPlus :: Int
 cPlus = toCharCode '+'
+-- | ♭
 cMinus :: Int
 cMinus = toCharCode '-'
 cSharp :: Int
 cSharp = toCharCode '#'
+-- | 和音の始まりと終わり
 cQuote :: Int
 cQuote = toCharCode '\''
+-- | 繰り返しの始まり
 cLBr :: Int
 cLBr = toCharCode '['
+-- | 繰り返しの終わり (後ろに回数)
 cRBr :: Int
 cRBr = toCharCode ']'
+-- | 繰り返しの最後の回に、ここで抜ける
 cColon :: Int
 cColon = toCharCode ':'
+-- | オクターブを 1 つ上げる
 cGt :: Int
 cGt = toCharCode '>'
+-- | オクターブを 1 つ下げる
 cLt :: Int
 cLt = toCharCode '<'
+-- | 音量を下げる
 cLParen :: Int
 cLParen = toCharCode '('
+-- | 音量を上げる
 cRParen :: Int
 cRParen = toCharCode ')'
+-- | 音色番号
 cAt :: Int
 cAt = toCharCode '@'
+-- | ここから cUpperZ までは、数字と英大文字の範囲を調べるための両端
 c0 :: Int
 c0 = toCharCode '0'
 c9 :: Int
@@ -309,6 +343,7 @@ cUpperA :: Int
 cUpperA = toCharCode 'A'
 cUpperZ :: Int
 cUpperZ = toCharCode 'Z'
+-- | ここから cG までが音名 (b は「シ」)
 cA :: Int
 cA = toCharCode 'a'
 cB :: Int
@@ -323,22 +358,31 @@ cF :: Int
 cF = toCharCode 'f'
 cG :: Int
 cG = toCharCode 'g'
+-- | 移調
 cK :: Int
 cK = toCharCode 'k'
+-- | 長さを省いたときの音長
 cL :: Int
 cL = toCharCode 'l'
+-- | ビブラートの深さ
 cM :: Int
 cM = toCharCode 'm'
+-- | オクターブ
 cO :: Int
 cO = toCharCode 'o'
+-- | 定位
 cP :: Int
 cP = toCharCode 'p'
+-- | ゲート (音を切る割合)
 cQ :: Int
 cQ = toCharCode 'q'
+-- | 休符
 cR :: Int
 cR = toCharCode 'r'
+-- | テンポ
 cT :: Int
 cT = toCharCode 't'
+-- | 音量
 cV :: Int
 cV = toCharCode 'v'
 

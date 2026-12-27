@@ -38,6 +38,7 @@ exportDelayMs = 250
 drumPreviewMs :: Int
 drumPreviewMs = 200
 
+-- | ドラム以外の音の試聴の長さ
 notePreviewMs :: Int
 notePreviewMs = 280
 
@@ -58,6 +59,7 @@ pushUndo env = do
 restore :: Env -> Snap -> Effect Unit
 restore env s = do
   Ref.modify_ (\st -> st { score = s.score, cur = clampI 0 (A.length s.score.parts - 1) s.cur, cursor = s.cursor, sel = Set.empty }) env.st
+  -- 戻した楽譜にある id と、これから作る音符の id がぶつからないようにする
   Ref.modify_ (max (SM.maxId s.score + 1)) env.nextId
 
 -- | 元に戻す。いまの状態を「やり直し」に積んでから、履歴の最後の状態に戻す
@@ -85,12 +87,14 @@ redo env = do
 -- | 編集後: 並べ直し・描画・MML への書き戻し
 changed :: Env -> Boolean -> Effect Unit
 changed env noExport = do
+  -- 音符は時刻順に並んでいる前提の処理が多いので、まず並べ直す
   Ref.modify_ (\st -> st { score = st.score { parts = map SM.sortNotes st.score.parts } }) env.st
   refreshParts env
   refreshInspector env
   updateStatus env
   updateSize env
   render env
+  -- 続けて編集している間は待ち時間を延ばし、手が止まってから 1 回だけ書き戻す
   D.clearTimeout =<< Ref.read env.exportTimer
   Ref.write 0 env.exportTimer
   unless noExport do
@@ -118,12 +122,15 @@ insertNote env tick value opts = do
   id <- newId env
   let
     p = curPart st0
+    -- 和音に加えるときは、今ある音の長さにそろえる (和音の中で長さの違う音は 1 つの和音として書けないため)
     len = case A.find (\m -> m.tick == tick) p.notes of
       Just mate | not p.rhythm && opts.join -> mate.len
       _ -> curLen st0
+    -- value は、リズムのパートではドラム番号、それ以外では音高
     n = (if p.rhythm then SM.mkNote tick len (-1) value else SM.mkNote tick len (clampI SM.noteMin SM.noteMax value) (-1)) { id = id }
   unless opts.noUndo $ pushUndo env
   let
+    -- 重なる音を調整する。その結果、置いた音が残らないことがあるので、選ぶ音は調整の後で探す
     p2 = SM.resolveOverlaps (Set.singleton id) opts.join (p { notes = A.snoc p.notes n })
     placed = A.find (\m -> m.id == id) p2.notes
     sel = case placed of
@@ -178,6 +185,7 @@ transposeScope env scope semi = do
       "sel" -> i == st.cur && Set.member n.id st.sel
       "part" -> i == st.cur
       _ -> not p.rhythm
+    -- 先に移調した結果を作ってみて、音域を出る音の数 (hit) を数える。1 つでもあれば、何も変えずに返す
     parts = A.mapWithIndex (\i p -> if p.rhythm then p else p { notes = map (\n -> if inScope i p n then n { note = n.note + semi } else n) p.notes }) st.score.parts
     hit = A.length (A.filter (\n -> n.note < SM.noteMin || n.note > SM.noteMax) (A.concatMap (\p -> if p.rhythm then [] else p.notes) (A.mapWithIndex (\i p -> p { notes = A.filter (inScope i p) p.notes }) parts)))
     anyNote = A.any (\p -> not p.rhythm && not (A.null p.notes)) st.score.parts
@@ -193,6 +201,7 @@ transposeScope env scope semi = do
     let
       k = curKeyOf st.score
       -- 調号 (♯ の数): 半音 1 つで 5 度 (♯ 7 つ分) 動く。-5〜6 に収める
+      -- (一部だけの移調では、曲の調は変わらないので調号もそのまま)
       k2 = ((k + 7 * semi + 5) `mod` 12 + 12) `mod` 12 - 5
       score2 = if scope == "all" then st.score { parts = parts, key = Just k2 } else st.score { parts = parts }
     Ref.write st { score = score2 } env.st
@@ -206,6 +215,7 @@ shiftSel env dt0 = do
   let
     sel = selected st
     minTick = fromMaybe 0.0 (minimum (map _.tick sel))
+    -- 先頭より前に出るときは、一番前の音が 0 に来る所で止める (音どうしの間隔は変えない)
     dt = if minTick + dt0 < 0.0 then -minTick else dt0
   unless (A.null sel || dt == 0.0) do
     pushUndo env
@@ -224,6 +234,7 @@ setLenOfSel env = do
       len = curLen st
       st2 = modifyPart (\p -> SM.resolveOverlaps st.sel true (p { notes = map (\n -> if Set.member n.id st.sel then n { len = len } else n) p.notes })) st
       sel2 = selected st2
+      -- 一番後ろの音 (続けて入力するときに、その次から始められるように)
       last = foldl (\a b -> case a of
         Nothing -> Just b
         Just x -> if b.tick > x.tick then Just b else a) Nothing sel2
@@ -239,6 +250,7 @@ copySel env cut = do
   let list = A.sortWith _.tick (selected st)
   for_ (A.head list) \first -> do
     let
+      -- 先頭の音を 0 とした位置で覚えるので、どこにでも貼れる
       t0 = first.tick
       span = fromMaybe 0.0 (maximum (map (\n -> n.tick + n.len) list)) - t0
     Ref.write (Just { rhythm: (curPart st).rhythm, notes: map (\n -> n { tick = n.tick - t0 }) list, span }) env.clip
@@ -254,6 +266,7 @@ paste env = do
   case mc of
     Just clip | clip.rhythm == p.rhythm -> do
       pushUndo env
+      -- 貼るたびに新しい id を振る (同じものを何度貼っても、別の音符になる)
       added <- A.foldM (\acc n -> do
         id <- newId env
         pure (A.snoc acc (n { tick = n.tick + st.cursor, id = id }))) [] clip.notes
@@ -300,6 +313,7 @@ selectPart env i keepScroll = do
     unless keepScroll do
       v <- getView env
       let y = header + toN cur * staffH
+      -- 行の上か下が見えていないときだけ動かす
       when (y < v.sTop + header || y + staffH > v.sTop + v.h) $ D.setScrollTop env.scroller (max 0.0 (y - header - 10.0))
 
 -- | パート一覧に出す音色の表示 (リズムは「ドラム (リズム)」、それ以外は "@番号 名前")
@@ -317,9 +331,11 @@ refreshParts env = do
   box <- D.qs "#scParts"
   let parts = st.score.parts
   rows0 <- D.children box
+  -- 多すぎる行を消す
   for_ (A.drop (A.length parts) rows0) D.removeEl
   forWithIndex_ parts \i p -> do
     rows <- D.children box
+    -- 今ある行を使い、足りなければ作る。クリックの処理は、行に書いた番号 (data-i) を読むので、付け直さなくてよい
     row <- case A.index rows i of
       Just r -> pure r
       Nothing -> do
@@ -339,6 +355,7 @@ refreshParts env = do
       D.setStyle chip "background" (trackColor p.name)
     let ik = partIconKey p
     old <- D.getData row "icon"
+    -- アイコンは、変わったときだけ描き直す
     when (old /= ik) do
       D.setData row "icon" ik
       for_ (A.index cs 1) \ic -> D.setHTML ic (Icons.svg ik 20)
@@ -350,6 +367,7 @@ refreshParts env = do
     mc = A.length (A.filter (not <<< _.rhythm) parts)
   cnt <- D.qs "#scPartCount"
   D.setText cnt (show mc <> "/" <> show Mml.maxTracks <> (if hasR then " + R" else ""))
+  -- メロディは maxTracks 個、リズムは 1 個まで
   flip D.setDisabled (mc >= Mml.maxTracks) =<< D.qs "#scAddPart"
   flip D.setDisabled hasR =<< D.qs "#scAddDrum"
 
@@ -362,6 +380,7 @@ refreshInspector env = do
     D.setDisabled s p.rhythm
     icon <- D.qs "#scPatchIcon"
     D.setHTML icon (Icons.svg (Icons.keyOfPatch (if p.rhythm then drumFirst else p.patch)) 24)
+    -- 音色の名前は音色エディタで変えられるので、選択欄の表示も毎回合わせる
     if not p.rhythm then do
       opts <- D.options s
       for_ opts \o -> do
@@ -371,6 +390,7 @@ refreshInspector env = do
       D.setValue s (show p.patch)
     else D.setValue s ""
     let
+      -- field 入力欄の値、text 横に出す数、dis 使えない状態。リズムのパートでは、音色ごとに決まるものを使えなくする
       field id val = flip D.setValue val =<< D.qs id
       text id val = flip D.setText val =<< D.qs id
       dis id b = flip D.setDisabled b =<< D.qs id
@@ -404,6 +424,7 @@ refreshToolbar env = do
     rhythm = maybe false _.rhythm (A.index st.score.parts st.cur)
     noSel = Set.isEmpty st.sel
     s = st.score
+  -- 音長のボタンは、data-len (ティック) がいまの音長と同じものを光らせる
   lens <- D.qsa "#scLens button"
   for_ lens \b -> do
     l <- D.getData b "len"
@@ -433,8 +454,10 @@ refreshToolbar env = do
   ms <- D.qs "#scMeter"
   opts <- D.options ms
   vals <- for' opts D.getValue
+  -- 選択欄にない拍子 (MML で書かれた 7/16 など) は、項目を足して表示する
   unless (A.elem m vals) $ D.addOption ms m m
   D.setValue ms m
+  -- テンポと小節数は、入力している最中には書き換えない
   active <- D.activeElement
   tempo <- D.qs "#scTempo"
   unless (D.isSameEl active tempo) $ D.setValue tempo (fmtNum (maybe Mml.defaultBpm _.bpm (A.head s.tempos)))
@@ -482,6 +505,7 @@ posText s tick =
   let
     bar = barTicks s
     beat = whole / toN s.meter.den
+    -- b 小節、bt 拍 (どちらも 0 始まり。表示は 1 から)、rest 拍に収まらない端数
     b = N.floor (tick / bar)
     inBar = tick - b * bar
     bt = N.floor (inBar / beat)
@@ -504,6 +528,7 @@ updateStatus env = do
       _ | A.length sel > 1 ->
         let
           t0 = maybe 0.0 _.tick (A.head sel)
+          -- 全部が同じ時刻なら、和音として音名を並べる
           chord = not p.rhythm && A.all (\n -> n.tick == t0) sel
         in
           if chord then Txt.score.statusChord { notes: S.joinWith " " (map (noteLabel k) (A.sort (map _.note sel))) }

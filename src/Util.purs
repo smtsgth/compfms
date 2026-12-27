@@ -13,14 +13,20 @@ import Effect (Effect)
 
 -- | i 番目の文字コード (範囲外なら -1)
 foreign import codeAt :: Int -> String -> Int
+-- | JS の parseFloat (数でなければ NaN)。下の parseNum から使う
 foreign import parseFloatImpl :: String -> Number
+-- | JS の toFixed。引数は、桁数と数
 foreign import toFixedImpl :: Int -> Number -> String
+-- | 有限の数か (NaN と無限大は false)
 foreign import isFiniteNum :: Number -> Boolean
 -- | 安定ソート (数値のキー)
 -- | 安定ソート (比較関数が負・0・正の数を返す)
 foreign import sortWithImpl :: forall a. (a -> a -> Number) -> Array a -> Array a
+-- | 値を JSON の文字列にする
 foreign import jsonStringify :: forall a. a -> String
+-- | 値を、字下げして読みやすくした JSON の文字列にする
 foreign import jsonStringifyPretty :: forall a. a -> String
+-- | 文字コードの配列 → 文字列
 foreign import fromCharCodes :: Array Int -> String
 -- | css/style.css の :root で定義した変数の値 (例: cssVar "--accent")。canvas に描く色はここから読む
 foreign import cssVar :: String -> String
@@ -56,6 +62,7 @@ fmtNum x =
   let r = N.round (x * 1000.0) / 1000.0
   in if r == N.floor r then show (truncI r) else trimZ (toFixed 3 r)
 
+-- | 小数の末尾の余分な 0 を除く (1.500 → 1.5)
 foreign import trimZ :: String -> String
 
 -- | 割り算の余り (常に 0 以上)
@@ -141,5 +148,6 @@ isBlack n = A.elem (n `mod` 12) [ 1, 3, 6, 8, 10 ]
 blackKeyShift :: Number
 blackKeyShift = 0.32
 
+-- | 黒鍵の幅
 blackKeyWidth :: Number
 blackKeyWidth = 0.64

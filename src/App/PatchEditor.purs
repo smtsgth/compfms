@@ -47,6 +47,7 @@ paramRow env def get set = do
   D.setAttr range "step" (fmtNum def.step)
   val <- D.createElement "span"
   D.setClassName val "pval mono"
+  -- 動かしている間ずっと反映するので、鳴らしながら音の変化を聞ける
   D.on range "input" \_ -> do
     v <- fromMaybe 0.0 <<< N.fromString <$> D.getValue range
     modifyCur env (set v)
@@ -58,6 +59,7 @@ paramRow env def get set = do
     cur <- D.getValue range
     ans <- D.prompt (Txt.patchEditor.paramPrompt { label: def.label, min: fmtNum def.min, max: fmtNum def.max }) cur
     case N.fromString =<< toMaybe ans of
+      -- スライダーを動かしたことにして、上の input の処理に任せる
       Just v | N.isFinite v -> do
         D.setValue range (fmtNum (clampN def.min def.max v))
         D.dispatch range "input"
@@ -74,6 +76,7 @@ paramRow env def get set = do
     i <- Ref.read env.curPatch
     p <- curPatchOf env
     let v = get i p
+    -- ドラムだけの項目は、ドラム以外の音色では行ごと隠す
     when def.drum $ D.setHidden row (isNothing v)
     for_ v \x -> do
       D.setValue range (fmtNum x)
@@ -108,6 +111,7 @@ buildEditor env = do
       <> "<label class=\"prow wave\" title=\"" <> Txt.patchEditor.waveTip <> "\"><span class=\"plabel\">" <> Txt.patchEditor.wave <> "</span><select></select></label>")
     waveSel <- fromMaybe col <<< toMaybe <$> D.qsIn col ".wave select"
     forWithIndex_ Txt.names.waves \k w -> D.addOption waveSel w (show k)
+    -- modOp この列のオペレータを書き換える、opOf 音色からこの列のオペレータを取り出す
     let modOp f = modifyCur env \p -> p { ops = fromMaybe p.ops (A.modifyAt i f p.ops) }
     let opOf p = fromMaybe offOp (A.index p.ops i)
     D.on waveSel "change" \_ -> do
@@ -240,18 +244,23 @@ drawPatchVisuals env = do
 algBoxW :: Number
 algBoxW = 34.0
 
+-- | オペレータの箱の高さ
 algBoxH :: Number
 algBoxH = 22.0
 
+-- | 箱の列の間隔 (左端から次の左端まで)
 algStepX :: Number
 algStepX = 58.0
 
+-- | 箱の行の間隔 (上端から次の上端まで)
 algStepY :: Number
 algStepY = 30.0
 
+-- | 図の左の余白
 algPadX :: Number
 algPadX = 12.0
 
+-- | 図の上の余白。OP1 のフィードバックの矢印が箱の上を回るので、広めに取る
 algPadY :: Number
 algPadY = 20.0
 
@@ -341,9 +350,11 @@ drawAlg svg patch = do
 envRate :: Number
 envRate = 2000.0
 
+-- | 計算するサンプル数。envRate の 2 秒分
 envSamples :: Int
 envSamples = 4000
 
+-- | 鍵を離すサンプルの番号。envRate の 1.2 秒目で、ここから先がリリース
 envKeyOff :: Int
 envKeyOff = 2400
 
@@ -351,6 +362,7 @@ envKeyOff = 2400
 envCurve :: Op -> { out :: Array Number, onN :: Int }
 envCurve o =
   let
+    -- ksb 高い音ほどレートを上げる分。以下は 1 サンプルごとの係数と減衰量 (dB)
     ksb = keyScaleBoost (toN middleC) o.ks
     rate x = if x > 0 then toN x + ksb else 0.0
     arK = attackCoef envRate (rate o.ar)
@@ -371,6 +383,7 @@ envCurve o =
         else if now == stSustain then fall srD envMax stOff
         else if now == stRelease then fall rrD envMax stOff
         else { env, stage: now }
+    -- サンプルごとに step を進め、TL を足した減衰量を並べる。初めは無音 (envMax) から
     out = STA.run do
       arr <- STA.new
       st <- STRef.new { env: envMax, stage: stAttack }
@@ -407,6 +420,7 @@ drawEnv cv op isCar = do
     { out, onN } = envCurve op
     len = toN (A.length out)
     kx = (toN onN / len) * w
+  -- 鍵を離す時刻の縦線
   D.setStroke g (cssVar "--env-keyoff")
   D.setLineWidth g 1.0
   D.beginPath g
@@ -416,9 +430,11 @@ drawEnv cv op isCar = do
   D.beginPath g
   forE 0 (truncI w) \x -> do
     let
+      -- 画面の 1 列ごとに、その時刻の減衰量を読む。0 dB が上端、envMax が下端 (線が切れないように 2 px 空ける)
       v = at envMax (Int.floor ((toN x / w) * len)) out
       y = h - 2.0 - (1.0 - v / envMax) * (h - 4.0)
     if x == 0 then D.moveTo g (toN x) y else D.lineTo g (toN x) y
+  -- 右下と左下を通って閉じ、曲線の下を塗る。その後、同じ道筋に線を引く
   D.lineTo g w h
   D.lineTo g 0.0 h
   D.closePath g

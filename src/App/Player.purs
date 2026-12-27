@@ -33,6 +33,7 @@ import UiText as Txt
 defaultMasterVol :: Number
 defaultMasterVol = 70.0
 
+-- | スライダーが最大 (100) のときの音量 (倍)
 maxMasterGain :: Number
 maxMasterGain = 1.4
 
@@ -41,15 +42,19 @@ maxMasterGain = 1.4
 startDelay :: Number
 startDelay = 0.12
 
+-- | 先読みする間隔 (ミリ秒)。lookAhead より十分短くして、1 回遅れても音が途切れないようにする
 scheduleIntervalMs :: Int
 scheduleIntervalMs = 25
 
+-- | いまの時刻から何秒先までの音を、音源へ送っておくか
 lookAhead :: Number
 lookAhead = 0.3
 
+-- | タブが隠れているときの先読み (秒)。タイマーが 1 秒に 1 回ほどに間引かれるので、それより長くする
 hiddenLookAhead :: Number
 hiddenLookAhead = 1.5
 
+-- | 曲の最後から、再生を終える (または次の曲へ進む) までの余韻 (秒)
 endTailSeconds :: Number
 endTailSeconds = 0.3
 
@@ -57,9 +62,11 @@ endTailSeconds = 0.3
 drumMeterDecay :: Number
 drumMeterDecay = 0.85
 
+-- | メロディのパートの、音を離した後の下がり方 (1 フレームごとの比)
 meterDecay :: Number
 meterDecay = 0.9
 
+-- | メーターがこれより小さくなったら、ドラムの名前を消す
 meterSilence :: Number
 meterSilence = 0.05
 

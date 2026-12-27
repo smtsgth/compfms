@@ -42,13 +42,23 @@ import Data.Array as A
 import Data.Tuple (Tuple)
 import Data.Tuple.Nested ((/\))
 
+-- | オペレータ 1 つの設定。
+-- | ar・dr・sr・rr 立ち上がり・最初の減衰・その後の減衰・離した後の減衰の速さ (大きいほど速い)、
+-- | sl DR から SR に移る音量、tl 全体の音量 (どちらも大きいほど小さい音)、ks 高い音ほどエンベロープを速くする度合い、
+-- | mul 音程に対する周波数の倍率、dt わずかな音程のずれ、am LFO で音量を揺らすか、wave 波形の番号
 type Op =
   { ar :: Int, dr :: Int, sr :: Int, rr :: Int, sl :: Int, tl :: Int, ks :: Int, mul :: Int, dt :: Int, am :: Boolean, wave :: Int }
 
+-- | 音の揺れ。freq 速さ (Hz)、pmd 音程を揺らす深さ (セント)、amd 音量を揺らす深さ (dB)
 type Lfo = { freq :: Number, pmd :: Number, amd :: Number }
 
+-- | ピッチエンベロープ。start 鳴り始めのずれ (半音)、time 元の音程に戻る速さ (時定数、秒)
 type Pitch = { start :: Number, time :: Number }
 
+-- | 音色 1 つ。
+-- | name 名前、alg オペレータのつなぎ方の番号、fb OP1 が自分を変調する強さ (0〜7)、lfo・pitch 音の揺れと鳴り始めの音程、
+-- | ops オペレータ 4 つ、gm 拡張音色を MIDI に書き出すときの代わりの GM 番号 (なければ負の数)、
+-- | note・pan ドラムを鳴らす音程と定位 (ドラムだけで使う)
 type Patch =
   { name :: String
   , alg :: Int

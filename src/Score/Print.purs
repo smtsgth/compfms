@@ -97,6 +97,7 @@ tempoMarks score = (foldl step { last: Nothing, out: [] } (A.sortWith _.tick sco
     Just l | N.floor (l.tick / bar) == N.floor (t.tick / bar) || N.abs (t.bpm - l.bpm) < l.bpm * tempoStep -> acc
     _ -> { last: Just t, out: A.snoc acc.out t }
 
+-- | 前に書いたテンポからの変化がこの割合より小さければ、テンポを書かない (rit. などの細かい変化で、楽譜が埋まらないように)
 tempoStep :: Number
 tempoStep = 0.03
 
@@ -115,9 +116,11 @@ partName sheet p = if p.rhythm then Txt.score.drumPartLabel else sheet.patchName
 pageW :: Number
 pageW = 595.28
 
+-- | A4 の高さ
 pageH :: Number
 pageH = 841.89
 
+-- | 四辺の余白
 margin :: Number
 margin = 40.0
 
