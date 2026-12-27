@@ -374,7 +374,7 @@ onTouchDown env ev = do
     dr <- Ref.read env.drag
     when (isJust dr) $ finishDrag env
     z <- D.qs "#scZoom"
-    z0 <- fromMaybe 1.0 <<< N.fromString <$> D.getValue z
+    z0 <- D.getNumber 1.0 z
     let
       ps = A.fromFoldable (Map.values ts)
       d = case ps of

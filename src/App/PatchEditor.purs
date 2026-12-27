@@ -34,22 +34,18 @@ import UiText as Txt
 -- | どこかで音色が変わったら表示を合わせられるように、更新関数を addUpdater で登録する
 paramRow :: Env -> ParamDef -> (Int -> Patch -> Maybe Number) -> (Number -> Patch -> Patch) -> Effect D.Element
 paramRow env def get set = do
-  row <- D.createElement "label"
-  D.setClassName row "prow"
+  row <- D.element "label" "prow"
   D.setTitle row def.tip
-  name <- D.createElement "span"
-  D.setClassName name "plabel"
-  D.setText name def.label
+  name <- D.textElement "span" "plabel" def.label
   range <- D.createElement "input"
   D.setAttr range "type" "range"
   D.setAttr range "min" (fmtNum def.min)
   D.setAttr range "max" (fmtNum def.max)
   D.setAttr range "step" (fmtNum def.step)
-  val <- D.createElement "span"
-  D.setClassName val "pval mono"
+  val <- D.element "span" "pval mono"
   -- 動かしている間ずっと反映するので、鳴らしながら音の変化を聞ける
   D.on range "input" \_ -> do
-    v <- fromMaybe 0.0 <<< N.fromString <$> D.getValue range
+    v <- D.getNumber 0.0 range
     modifyCur env (set v)
     D.setText val (def.fmt v)
     onPatchEdited env
@@ -68,9 +64,7 @@ paramRow env def get set = do
   D.appendChild row range
   D.appendChild row val
   for_ def.unit \u -> do
-    us <- D.createElement "span"
-    D.setClassName us "punit"
-    D.setText us u
+    us <- D.textElement "span" "punit" u
     D.appendChild row us
   addUpdater env do
     i <- Ref.read env.curPatch
@@ -93,8 +87,8 @@ buildEditor env = do
   algSel <- D.qs "#alg"
   forE 0 algCount \a -> D.addOption algSel (show a) (show a)
   D.on algSel "change" \_ -> do
-    v <- D.getValue algSel
-    modifyCur env (_ { alg = fromMaybe 0 (Int.fromString v) })
+    alg <- D.getInt 0 algSel
+    modifyCur env (_ { alg = alg })
     onPatchEdited env
   addUpdater env do
     p <- curPatchOf env
@@ -112,8 +106,7 @@ buildEditor env = do
 -- | 中身は ALG や値によって変わるので、refreshEditor が描く
 operatorColumn :: Env -> Int -> Effect D.Element
 operatorColumn env i = do
-  col <- D.createElement "div"
-  D.setClassName col "op"
+  col <- D.element "div" "op"
   D.setHTML col ("<div class=\"ophead\"><span class=\"opname\">OP" <> show (i + 1) <> "</span><span class=\"oprole\"></span>"
     <> "<label class=\"togglebtn am\" title=\"" <> Txt.patchEditor.amTip <> "\"><input type=\"checkbox\">" <> Icons.uiIcon "tremolo" <> "AM</label></div>"
     <> "<canvas class=\"env\"></canvas>"
@@ -124,8 +117,8 @@ operatorColumn env i = do
   let modOp f = modifyCur env \p -> p { ops = fromMaybe p.ops (A.modifyAt i f p.ops) }
   let opOf p = fromMaybe offOp (A.index p.ops i)
   D.on waveSel "change" \_ -> do
-    v <- D.getValue waveSel
-    modOp (_ { wave = fromMaybe 0 (Int.fromString v) })
+    wave <- D.getInt 0 waveSel
+    modOp (_ { wave = wave })
     onPatchEdited env
   addUpdater env do
     p <- curPatchOf env
@@ -465,39 +458,31 @@ initPatchPicker selector = do
   list <- D.qs "#patchList"
   sel <- D.qs selector
   active <- Ref.new 0 -- 開いている系統のタブの番号
-  isOpen <- Ref.new false
   let
-    close :: Effect Unit
-    close = do
-      Ref.write false isOpen
-      D.setHidden dlg true
-
     -- 系統のタブ (選択欄にある系統だけ) と、開いている系統の音色の一覧を作り直す
     render :: Effect Unit
     render = do
       af <- Ref.read active
-      cur <- (\v -> fromMaybe (-1) (Int.fromString v)) <$> D.getValue sel
+      cur <- D.getInt (-1) sel
       D.setHTML fams ""
       D.setHTML list ""
       opts <- D.options sel
-      vals <- traverse D.getValue opts
+      nums <- traverse (D.getInt (-1)) opts
       let
         -- 選択欄にある音色の系統 (メロディ用の欄に、ドラムの系統のタブを出さないため)
-        groups = A.nub (map (groupOf <<< fromMaybe (-1) <<< Int.fromString) vals)
+        groups = A.nub (map groupOf nums)
       forWithIndex_ allFams \f fam -> when (A.elem f groups) do
         b <- familyTab fam (f == af) (Ref.write f active *> render)
         D.appendChild fams b
       -- 開いている系統の音色のボタン。選ぶと選択欄の値を変えて、標準の選択と同じイベントを起こす
-      for_ opts \o -> do
-        v <- D.getValue o
-        let i = fromMaybe (-1) (Int.fromString v)
+      for_ (A.zip opts nums) \(Tuple o i) ->
         when (groupOf i == af && i >= 0) do
           t <- D.textOf o
           b <- patchButton i t (i == cur) do
-            D.setValue sel v
+            D.setValue sel (show i)
             D.dispatch sel "input"
             D.dispatch sel "change"
-            close
+            D.setHidden dlg true
           D.appendChild list b
 
     -- いま選んでいる音色の系統を開く (選択欄が使えないとき = リズムパートは何もしない)
@@ -505,9 +490,8 @@ initPatchPicker selector = do
     open = do
       off <- D.isDisabled sel
       unless off do
-        cur <- (\v -> fromMaybe 0 (Int.fromString v)) <$> D.getValue sel
+        cur <- D.getInt 0 sel
         Ref.write (groupOf cur) active
-        Ref.write true isOpen
         render
         D.setHidden dlg false
   -- 標準のドロップダウンは出さずに (preventDefault)、このダイアログを開く
@@ -517,32 +501,22 @@ initPatchPicker selector = do
       D.preventDefault e
       open
   -- 閉じる操作: × のボタン、背景、Esc
-  D.on' "#patchDlgClose" "click" close
-  D.on dlg "click" \e -> when (D.isSameEl (D.evTarget e) dlg) close
-  D.onWindow "keydown" \e -> do
-    o <- Ref.read isOpen
-    when (o && D.evKey e == "Escape") close
+  D.dismissible dlg "#patchDlgClose"
 
 -- | 音色ダイアログの系統のタブ (on は開いている系統)
 familyTab :: String -> Boolean -> Effect Unit -> Effect D.Element
 familyTab name on choose = do
-  b <- D.createElement "button"
-  D.setClassName b ("tab" <> (if on then " on" else ""))
-  D.setText b name
+  b <- D.textElement "button" ("tab" <> (if on then " on" else "")) name
   D.on b "click" \_ -> choose
   pure b
 
 -- | 音色ダイアログの一覧のボタン (アイコンと名前)。i は音色番号、cur はいま選んでいる音色
 patchButton :: Int -> String -> Boolean -> Effect Unit -> Effect D.Element
 patchButton i label cur choose = do
-  b <- D.createElement "button"
-  D.setClassName b ("song patchbtn" <> (if cur then " cur" else ""))
-  ic <- D.createElement "span"
-  D.setClassName ic "patch-icon"
+  b <- D.element "button" ("song patchbtn" <> (if cur then " cur" else ""))
+  ic <- D.element "span" "patch-icon"
   D.setHTML ic (Icons.svg (Icons.keyOfPatch i) 26)
-  nm <- D.createElement "span"
-  D.setClassName nm "pname"
-  D.setText nm label
+  nm <- D.textElement "span" "pname" label
   D.appendChild b ic
   D.appendChild b nm
   D.on b "click" \_ -> choose
@@ -567,9 +541,7 @@ setupPatchEditor env = do
   refreshPatchSelect env
   refreshEditor env
   patchSel <- D.qs "#patchSelect"
-  D.on patchSel "change" \_ -> do
-    v <- D.getValue patchSel
-    selectPatch env (fromMaybe 0 (Int.fromString v))
+  D.on patchSel "change" \_ -> selectPatch env =<< D.getInt 0 patchSel
   D.on' "#patchPrev" "click" (selectPatch env <<< (_ - 1) =<< Ref.read env.curPatch)
   D.on' "#patchNext" "click" (selectPatch env <<< (_ + 1) =<< Ref.read env.curPatch)
   bindPatchName env

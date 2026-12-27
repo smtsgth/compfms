@@ -5,7 +5,7 @@ module Score.Editor.Edit where
 import Prelude
 
 import Data.Array as A
-import Data.Foldable (foldl, for_, maximum, minimum)
+import Data.Foldable (foldl, for_, maximum, minimum, traverse_)
 import Data.FoldableWithIndex (forWithIndex_)
 import Data.Int as Int
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
@@ -344,8 +344,7 @@ refreshParts env = do
     row <- case A.index rows i of
       Just r -> pure r
       Nothing -> do
-        r <- D.createElement "div"
-        D.setClassName r "prt"
+        r <- D.element "div" "prt"
         D.setHTML r "<span class=\"pchip\"></span><span class=\"picon\"></span><span class=\"pinst\"></span><span class=\"pcount\"></span>"
         D.on r "click" \_ -> do
           di <- D.getData r "i"
@@ -413,11 +412,8 @@ refreshInspector env = do
     field "#scClef" p.clef
     dis "#scClef" p.rhythm
     -- 音部記号の釦
-    clefBtns <- D.qsa "#scClefBtns button"
-    for_ clefBtns \b -> do
-      v <- D.getData b "clef"
-      D.setClass b "on" (v == p.clef && not p.rhythm)
-      D.setDisabled b p.rhythm
+    D.markChosen "#scClefBtns button" "clef" \v -> v == p.clef && not p.rhythm
+    D.qsa "#scClefBtns button" >>= traverse_ \b -> D.setDisabled b p.rhythm
     -- パートの並べ替えと削除の釦 (端のパートや、最後の 1 つでは押せない)
     dis "#scPartUp" (st.cur == 0)
     dis "#scPartDown" (st.cur >= A.length st.score.parts - 1)
@@ -432,14 +428,8 @@ refreshToolbar env = do
     noSel = Set.isEmpty st.sel
     s = st.score
   -- 音長のボタンは、data-len (ティック) がいまの音長と同じものを光らせる
-  lens <- D.qsa "#scLens button"
-  for_ lens \b -> do
-    l <- D.getData b "len"
-    D.setClass b "on" (N.fromString l == Just st.baseLen)
-  modes <- D.qsa "#scMode button"
-  for_ modes \b -> do
-    m <- D.getData b "mode"
-    D.setClass b "on" (m == st.mode)
+  D.markChosen "#scLens button" "len" \l -> N.fromString l == Just st.baseLen
+  D.markChosen "#scMode button" "mode" (_ == st.mode)
   let
     -- tog 釦を光らせる・戻す、dis 押せなくする・戻す
     tog id on = do

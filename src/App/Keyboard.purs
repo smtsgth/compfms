@@ -121,7 +121,7 @@ voiceOn env key patch note pan = do
       h2 <- Ref.read env.held
       -- 初期化を待つ間に離されていなければ鳴らす
       when (Map.lookup key h2 == Just v) do
-        vel <- fromMaybe defaultVelocity <<< N.fromString <$> (D.getValue =<< D.qs "#velocity")
+        vel <- D.getNumber defaultVelocity =<< D.qs "#velocity"
         Au.postEvents [ { t: 0.0, on: true, v, note, gain: N.pow (vel / maxVelocity) velocityCurve, pan, patch, modDepth: 0 } ]
 
 -- | 押さえているキーを離して、そのボイスを消音する
@@ -210,8 +210,7 @@ buildDrumPads env = do
   box <- D.qs "#drumPads"
   forE 0 (SCU.length drumKeys) \i -> do
     let k = SCU.slice i (i + 1) drumKeys
-    b <- D.createElement "button"
-    D.setClassName b "pad"
+    b <- D.element "button" "pad"
     D.setHTML b ("<b class=\"mono\">" <> k <> "</b><i class=\"padico\">" <> Icons.svg (Icons.keyOfPatch (drumFirst + i)) 24 <> "</i><span>" <> at "" i Txt.names.drums <> "</span>")
     D.setTitle b (Txt.keyboard.drumPadTip { key: k })
     let id = drumFirst + i
@@ -348,11 +347,8 @@ updateKeyHints oct = do
   box <- D.qs "#kbdHintsTop"
   upOn <- hintOn "upper"
   loOn <- hintOn "lower"
-  btns <- D.qsa "#kbdHintBtns button"
   -- 切り替えボタンの見た目を合わせてから、キー名を鍵盤の上に並べ直す
-  for_ btns \b -> do
-    m <- D.getData b "row"
-    D.setClass b "on" (if m == "upper" then upOn else loOn)
+  D.markChosen "#kbdHintBtns button" "row" \row -> if row == "upper" then upOn else loOn
   D.setHTML box ""
   let
     put raised row = for_ row \(Tuple code semi) -> do
@@ -363,9 +359,7 @@ updateKeyHints oct = do
           -- 鍵盤に重ねる: 白鍵は下 (音名の上)、黒鍵は黒鍵の下端。上段のキーは 1 つ上にずらして重ならないようにする
           up = if raised then 24 else 0
           bottom = if isBlack n then "calc(40% + " <> show (4 + up) <> "px)" else show (26 + up) <> "px"
-        h <- D.createElement "kbd"
-        D.setClassName h (if raised then "kc kh up" else "kc kh")
-        D.setText h (codeLabel code)
+        h <- D.textElement "kbd" (if raised then "kc kh up" else "kc kh") (codeLabel code)
         D.setStyle h "left" (numStr (g.left + g.width / 2.0) <> "%")
         D.setStyle h "bottom" bottom
         D.appendChild box h
@@ -388,9 +382,7 @@ hintOn row = do
 -- | キー表示の入切 (上段 Q〜P と下段 Z〜/ を別々に)。選択は localStorage に覚える
 setupKeyHintMode :: Env -> Effect Unit
 setupKeyHintMode env = do
-  btns <- D.qsa "#kbdHintBtns button"
-  for_ btns \b -> D.on b "click" \_ -> do
-    row <- D.getData b "row"
+  D.onChoose "#kbdHintBtns button" "row" \row -> do
     cur <- hintOn row
     void (D.lsSet (hintKey row) (if cur then "0" else "1"))
     updateKeyHints =<< Ref.read env.kbdOctave

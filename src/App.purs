@@ -160,16 +160,12 @@ init = do
   D.requestAnimationFrame \_ -> frame env sc
   pure (appApi env mml)
 
--- | 「曲の出典」のダイアログ (中身は index.html に書いてある)。閉じるボタン・背景・Esc で閉じる
+-- | 「曲の出典」のダイアログ (中身は index.html に書いてある)
 setupCredits :: Effect Unit
 setupCredits = do
   dlg <- D.qs "#creditsDlg"
   D.on' "#btnCredits" "click" (D.setHidden dlg false)
-  D.on' "#creditsClose" "click" (D.setHidden dlg true)
-  -- 背景は dlg そのもの、中の文章は dlg の子。押した所が dlg 自身のときだけ閉じる
-  D.on dlg "click" \e -> when (D.isSameEl (D.evTarget e) dlg) (D.setHidden dlg true)
-  -- 閉じているときに Esc を押しても、隠したままなので何も起きない
-  D.onWindow "keydown" \e -> when (D.evKey e == "Escape") (D.setHidden dlg true)
+  D.dismissible dlg "#creditsClose"
 
 -- | 選択欄と曲選択画面に曲の一覧を入れる。内蔵の曲に続けて、songs/index.json の曲 (全曲版) を足す。
 -- | 返すのは全曲版の一覧 (読み込めるまで空)。
@@ -236,8 +232,7 @@ restoreSong env lib songSel = do
 setupSongSelect :: Env -> Ref.Ref (Array SP.LibSong) -> D.Element -> D.Element -> Effect Unit
 setupSongSelect env lib songSel mml = do
   D.on songSel "change" \_ -> do
-    v <- D.getValue songSel
-    let i = fromMaybe (-1) (Int.fromString v)
+    i <- D.getInt (-1) songSel
     last <- Ref.read env.lastSel
     if i < 0 then D.setValue songSel last
     else do
@@ -245,7 +240,7 @@ setupSongSelect env lib songSel mml = do
       ok <- if dirty then D.confirm Txt.app.confirmDiscardForSample else pure true
       if not ok then D.setValue songSel last
       else do
-        Ref.write v env.lastSel
+        Ref.write (show i) env.lastSel
         loadSong env lib i
   D.on mml "input" \_ -> do
     Ref.write editingValue env.lastSel
@@ -446,9 +441,9 @@ setupSaveButtons env pk songSel mml = do
   -- 選択欄の値は曲の番号で、曲を選んでいなければ負の数。safeName はファイル名に使えない文字を除くので、
   -- 何も残らなければ、やはり song にする
   baseName = do
-    v <- D.getValue songSel
+    i <- D.getInt (-1) songSel
     t <- D.selectedText songSel
-    let s = safeName (if fromMaybe (-1) (Int.fromString v) >= 0 then t else "song")
+    let s = safeName (if i >= 0 then t else "song")
     pure (if s == "" then "song" else s)
   -- 楽譜に書く題名と作曲者 (編集中の曲では、作曲者は分からないので空)
   about name = do

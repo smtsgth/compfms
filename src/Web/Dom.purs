@@ -1,10 +1,14 @@
--- | DOM と Canvas 2D の薄い接続部分 (FFI。1 つの API を呼ぶだけで、判断や計算は呼ぶ側で行う)
+-- | DOM と Canvas 2D の薄い接続部分 (FFI。1 つの API を呼ぶだけで、判断や計算は呼ぶ側で行う) と、それを組み合わせた画面の部品
 module Web.Dom where
 
 import Prelude
 
-import Data.Nullable (Nullable)
 import Data.ArrayBuffer.Types (ArrayBuffer)
+import Data.Foldable (traverse_)
+import Data.Int as Int
+import Data.Maybe (fromMaybe)
+import Data.Nullable (Nullable)
+import Data.Number as N
 import Effect (Effect)
 
 -- | HTML の要素
@@ -250,6 +254,44 @@ on' :: String -> String -> Effect Unit -> Effect Unit
 on' sel typ f = do
   el <- qs sel
   on el typ (\_ -> f)
+
+-- | クラス名 (空白で区切ればいくつでも) を付けた要素を作る
+element :: String -> String -> Effect Element
+element tag cls = do
+  el <- createElement tag
+  setClassName el cls
+  pure el
+
+-- | 文字の入った要素を作る
+textElement :: String -> String -> String -> Effect Element
+textElement tag cls text = do
+  el <- element tag cls
+  setText el text
+  pure el
+
+-- | 入力欄や選択欄の値を数として読む (数でなければ 1 つ目の引数の値)
+getNumber :: Number -> Element -> Effect Number
+getNumber other el = fromMaybe other <<< N.fromString <$> getValue el
+
+-- | 同じく、整数として読む
+getInt :: Int -> Element -> Effect Int
+getInt other el = fromMaybe other <<< Int.fromString <$> getValue el
+
+-- | どれか 1 つを選ぶボタンの組 (sel はボタンのセレクタ)。押すと、そのボタンの data-〜 属性 key の値を pick に渡す
+onChoose :: String -> String -> (String -> Effect Unit) -> Effect Unit
+onChoose sel key pick = qsa sel >>= traverse_ \b -> on b "click" \_ -> pick =<< getData b key
+
+-- | ボタンの組のうち、data-〜 属性 key の値が isOn に合うものを光らせ、ほかは戻す
+markChosen :: String -> String -> (String -> Boolean) -> Effect Unit
+markChosen sel key isOn = qsa sel >>= traverse_ \b -> setClass b "on" <<< isOn =<< getData b key
+
+-- | ダイアログを閉じる操作を付ける: 閉じるボタン (セレクタ)、背景、Esc。
+-- | 背景は dlg そのもの、中身は dlg の子なので、押した所が dlg 自身のときだけ閉じる
+dismissible :: Element -> String -> Effect Unit
+dismissible dlg button = do
+  on' button "click" (setHidden dlg true)
+  on dlg "click" \e -> when (isSameEl (evTarget e) dlg) (setHidden dlg true)
+  onWindow "keydown" \e -> when (evKey e == "Escape") (setHidden dlg true)
 
 -- | テスト用: window.FMScore.score で今の値 (楽譜) を見られるようにする
 foreign import setScoreGlobal :: forall a. Effect a -> Effect Unit

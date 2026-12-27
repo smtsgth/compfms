@@ -262,7 +262,7 @@ schedule env = do
       Ref.write out.cursor env.cursor
       Ref.write out.loopOffset env.loopOffset
       -- 同時発音数の上限: 上限を超えるボイスの発音だけを送らない (止める命令は常に送る)
-      lim <- fromMaybe melodicVoices <<< Int.fromString <$> (D.getValue =<< D.qs "#polyLimit")
+      lim <- D.getInt melodicVoices =<< D.qs "#polyLimit"
       ps <- Ref.read env.polyState
       let limited = limitVoices lim ps out.batch
       Ref.write limited.state env.polyState
@@ -282,8 +282,7 @@ buildTrackMonitor env song = do
   D.setHTML box ""
   -- トラックごとに 1 行 (名前の札・アイコン・音色名・鳴っている音・音量の棒)。変わる部分の要素は、毎回探さなくて済むように覚えておく
   views <- for' song.tracks \t -> do
-    row <- D.createElement "div"
-    D.setClassName row "trow"
+    row <- D.element "div" "trow"
     let color = trackColor t.name
     D.setHTML row ("<span class=\"tname\" style=\"background:" <> color <> "\">" <> t.name <> "</span>"
       <> "<span class=\"ticon\"></span><span class=\"tpatch\"></span><span class=\"tnote mono\">-</span><span class=\"tmeter\"><i></i></span>")

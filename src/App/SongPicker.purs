@@ -288,13 +288,13 @@ renderLists pk = do
 -- | 曲の一覧は開いたときに作る (曲の多いリストでも、閉じていれば軽い)
 listBlock :: Picker -> { byKey :: Map.Map String Entry, act :: String, cur :: String } -> String -> String -> Array String -> Effect D.Element
 listBlock pk { byKey, act, cur } name title keys = do
-  box <- element "div" "plist"
+  box <- D.element "div" "plist"
   D.setClass box "on" (name == act)
-  head <- element "div" "plhead"
-  toggle <- element "button" "pltoggle"
+  head <- D.element "div" "plhead"
+  toggle <- D.element "button" "pltoggle"
   D.setText toggle title
   D.setTitle toggle Txt.songPicker.listToggleTip
-  songs <- element "div" "plsongs"
+  songs <- D.element "div" "plsongs"
   D.setData songs "list" name -- 描き直しても、リストごとのスクロール位置を戻せるようにする印
   let
     show' opened = do
@@ -312,7 +312,7 @@ listBlock pk { byKey, act, cur } name title keys = do
     show' opened
   D.appendChild head toggle
   when (name == act) do
-    mark <- element "span" "pltarget"
+    mark <- D.element "span" "pltarget"
     D.setText mark Txt.songPicker.listTarget
     D.setTitle mark Txt.songPicker.listTargetTip
     D.appendChild head mark
@@ -333,7 +333,7 @@ listBlock pk { byKey, act, cur } name title keys = do
 -- | i は何曲目か (0 から)、k は曲の識別子、entry は曲 (このアプリに無ければ Nothing で、押せないボタンにする)
 songButton :: Picker -> String -> String -> Int -> String -> Maybe Entry -> Effect D.Element
 songButton pk list cur i k entry = do
-  b <- element "button" "plsong"
+  b <- D.element "button" "plsong"
   let number = show (i + 1) <> ". "
   case entry of
     Just e -> do
@@ -349,7 +349,7 @@ songButton pk list cur i k entry = do
 -- | (選択欄は見出しに戻しておき、同じ形式も続けて選べるようにする)
 exportSelect :: Picker -> String -> Array Entry -> Effect D.Element
 exportSelect pk listName entries = do
-  out <- element "select" "mini"
+  out <- D.element "select" "mini"
   D.setTitle out Txt.songPicker.listExportTip
   D.setAttr out "aria-label" Txt.songPicker.listExportTip
   D.addOption out Txt.songPicker.listExport ""
@@ -438,7 +438,6 @@ type Dialog =
   , composer :: Ref.Ref String -- 上段のタブ (作曲者名か listTab)
   , group :: Ref.Ref String -- 下段のタブ (グループ名)
   , filter :: Ref.Ref String -- 絞り込みの文字 (空でなければ全曲から探す)
-  , isOpen :: Ref.Ref Boolean -- 開いているか (Esc キーで閉じるために使う)
   , dlg :: D.Element -- ダイアログ全体 (背景をクリックすると閉じる)
   , cats :: D.Element -- 上段のタブを入れる場所
   , tabs :: D.Element -- 下段のタブを入れる場所
@@ -468,26 +467,21 @@ newPicker sel = do
   composer <- Ref.new ""
   group <- Ref.new ""
   filter <- Ref.new ""
-  isOpen <- Ref.new false
   dlg <- D.qs "#songDlg"
   cats <- D.qs "#songCats"
   tabs <- D.qs "#songTabs"
   list <- D.qs "#songList"
   filterBox <- D.qs "#songFilter"
-  let ui = { picker, selSaved, composer, group, filter, isOpen, dlg, cats, tabs, list, filterBox }
+  let ui = { picker, selSaved, composer, group, filter, dlg, cats, tabs, list, filterBox }
   -- ダイアログの操作: 開く・閉じる (×・背景・Esc)・絞り込み
   setupReadingToggle dlg
   D.on' "#btnPickSong" "click" (open ui)
-  D.on' "#songDlgClose" "click" (close ui)
-  D.on dlg "click" \e -> when (D.isSameEl (D.evTarget e) dlg) (close ui)
+  D.dismissible dlg "#songDlgClose"
   D.on filterBox "input" \_ -> do
     v <- D.getValue filterBox
     Ref.write v filter
     render ui
   D.on sel "edited" \_ -> renderLists picker
-  D.onWindow "keydown" \e -> do
-    o <- Ref.read isOpen
-    when (o && D.evKey e == "Escape") (close ui)
   pure picker
 
 -- | 読みの表示の入切を保存する localStorage のキー
@@ -525,15 +519,8 @@ open ui = do
   Ref.write "" ui.filter
   D.setValue ui.filterBox ""
   render ui
-  Ref.write true ui.isOpen
   D.setHidden ui.dlg false
   D.focus ui.filterBox
-
--- | ダイアログを閉じる
-close :: Dialog -> Effect Unit
-close ui = do
-  Ref.write false ui.isOpen
-  D.setHidden ui.dlg true
 
 -- | 曲リストを f で変え、保存して描き直す。曲リストを変える操作はすべてここを通る
 changeKeys :: Dialog -> (Array String -> Array String) -> Effect Unit
@@ -582,9 +569,7 @@ renderTabs ui es { ac, ag, q, listLength } = do
     sub = if ac == listTab then [] else groupsOf ac
     -- 上段のタブ。押すと絞り込みを空にする
     catButton label on act = do
-      b <- D.createElement "button"
-      D.setText b label
-      D.setClass b "cat" true
+      b <- D.textElement "button" "cat" label
       D.setClass b "on" on
       D.on b "click" \_ -> do
         act
@@ -602,9 +587,7 @@ renderTabs ui es { ac, ag, q, listLength } = do
       for_ (A.head (groupsOf c)) \g -> Ref.write g ui.group
   -- 下段のタブ (選んだ作曲者のグループ)。グループが 1 つだけのときと、絞り込み中は出さない
   when (q == "" && A.length sub > 1) $ for_ sub \g -> do
-    b <- D.createElement "button"
-    D.setText b (subLabel ac g <> " (" <> show (count (\e -> e.composer == ac && e.group == g)) <> ")")
-    D.setClass b "tab" true
+    b <- D.textElement "button" "tab" (subLabel ac g <> " (" <> show (count (\e -> e.composer == ac && e.group == g)) <> ")")
     D.setClass b "on" (g == ag)
     D.on b "click" \_ -> do
       Ref.write g ui.group
@@ -629,7 +612,7 @@ renderSongs ui { ks, cur, q } shown = do
   -- いま見えている曲 (タブの曲、または検索結果) を、まだ入っていないものだけ一括で曲リストに加える
   let fresh = A.filter (\e -> not (A.elem (keyOf e) ks)) shown
   unless (A.null shown) do
-    tools <- element "div" "pltools"
+    tools <- D.element "div" "pltools"
     addAll <- miniButton
       (if A.null fresh then Txt.songPicker.allInPlaylist else Txt.songPicker.addAll { target: if q == "" then Txt.songPicker.addAllTargetTab else Txt.songPicker.addAllTargetSearch, count: show (A.length fresh) })
       Txt.songPicker.addAllTip
@@ -648,14 +631,14 @@ renderSongs ui { ks, cur, q } shown = do
 -- | 曲の一覧の 1 行: 曲名 (押すと読み込んで閉じる。再生はしない) と ＋ / ✓ (曲リストに加える / 外す)
 songRow :: Dialog -> Array String -> String -> Entry -> String -> Effect Unit
 songRow ui ks cur e label = do
-  row <- element "div" "songrow"
-  b <- element "button" "song"
+  row <- D.element "div" "songrow"
+  b <- D.element "button" "song"
   D.setClass b "cur" (e.value == cur)
   songLabel b e label
   D.on b "click" \_ -> do
     D.setValue ui.picker.sel e.value
     D.dispatch ui.picker.sel "change"
-    close ui
+    D.setHidden ui.dlg true
   D.appendChild row b
   let inList = A.elem (keyOf e) ks
   ab <- miniButton (if inList then "✓" else "＋") (if inList then Txt.songPicker.removeFromPlaylist else Txt.songPicker.addToPlaylist)
@@ -672,7 +655,7 @@ renderPlaylist ui view@{ ks } = do
   playlistTools ui view
   if A.null ks then emptyNote ui.list Txt.songPicker.playlistEmpty
   else do
-    tools <- element "div" "pltools"
+    tools <- D.element "div" "pltools"
     -- 並べ替え (シャッフル) と、空にする釦。その下に曲を並べる
     shuf <- miniButton Txt.songPicker.shuffle Txt.songPicker.shuffleTip do
       ks' <- Ref.read ui.picker.keys
@@ -696,7 +679,7 @@ playlistTools ui { es, ks } = do
   let
     selN = if A.any (\s -> s.name == selN0) sv then selN0 else ""
     chosen = A.find (\s -> s.name == selN) sv
-  bar <- element "div" "pltools"
+  bar <- D.element "div" "pltools"
   -- 保存済みの曲リストの選択欄
   pick <- D.createElement "select"
   D.setTitle pick Txt.songPicker.savedListsTip
@@ -768,11 +751,8 @@ saveAs ui sv selN = do
 importButton :: Dialog -> String -> String -> Boolean -> Effect D.Element
 importButton ui label title append = do
   -- ファイルの選択欄は見た目を変えられないので、隠して、ボタンの形の label の中に入れる
-  button <- D.createElement "label"
-  D.setClass button "filebtn" true
-  D.setClass button "mini" true
+  button <- D.textElement "label" "filebtn mini" label
   D.setTitle button title
-  D.setText button label
   input <- D.createElement "input"
   D.setAttr input "type" "file"
   D.setAttr input "accept" ".json,application/json"
@@ -816,21 +796,21 @@ importSongs ui append songs = do
 -- | 曲リストの 1 行: 番号、並べ替えのつまみ、曲名、▲▼✕
 playlistRow :: Dialog -> View -> Int -> String -> Effect Unit
 playlistRow ui { es, ks, cur } i k = do
-  row <- element "div" "songrow"
+  row <- D.element "div" "songrow"
   D.setClass row "plrow" true
-  num <- element "span" "num"
+  num <- D.element "span" "num"
   D.setText num (show (i + 1))
   D.appendChild row num
   grip <- dragGrip ui row i
   D.appendChild row grip
-  b <- element "button" "song"
+  b <- D.element "button" "song"
   case A.find (\e -> keyOf e == k) es of
     Just e -> do
       D.setClass b "cur" (e.value == cur)
       songLabel b e e.name
       D.on b "click" \_ -> do
         playFrom ui.picker "" e.value
-        close ui
+        D.setHidden ui.dlg true
     -- このアプリにない曲は、名前だけを出して押せなくする (リストからは消さない)
     Nothing -> do
       D.setText b (unavailable k)
@@ -848,7 +828,7 @@ playlistRow ui { es, ks, cur } i k = do
 -- | つかんで上下にドラッグすると行を並べ替えるつまみ (マウス・タッチ両方)
 dragGrip :: Dialog -> D.Element -> Int -> Effect D.Element
 dragGrip ui row i = do
-  grip <- element "span" "grip"
+  grip <- D.element "span" "grip"
   D.setText grip "⠿"
   D.setTitle grip Txt.songPicker.dragTip
   dragTo <- Ref.new i
@@ -887,18 +867,10 @@ dragGrip ui row i = do
 
 -- ---------------------------------------------------------------- 要素を作る小さな関数
 
--- | クラス名を付けた要素
-element :: String -> String -> Effect D.Element
-element tag cls = do
-  el <- D.createElement tag
-  D.setClass el cls true
-  pure el
-
 -- | 小さなボタン (title は説明)
 miniButton :: String -> String -> Effect Unit -> Effect D.Element
 miniButton text title act = do
-  b <- element "button" "mini"
-  D.setText b text
+  b <- D.textElement "button" "mini" text
   D.setTitle b title
   D.on b "click" \_ -> act
   pure b
@@ -908,15 +880,8 @@ songLabel :: D.Element -> Entry -> String -> Effect Unit
 songLabel b e label = do
   D.setText b label
   when (e.reading /= "") do
-    y <- D.createElement "span"
-    D.setText y e.reading
-    D.setClass y "yomi" true
-    D.appendChild b y
+    D.appendChild b =<< D.textElement "span" "yomi" e.reading
 
 -- | 何も無いときの説明
 emptyNote :: D.Element -> String -> Effect Unit
-emptyNote parent text = do
-  p <- D.createElement "p"
-  D.setText p text
-  D.setClass p "empty" true
-  D.appendChild parent p
+emptyNote parent text = D.appendChild parent =<< D.textElement "p" "empty" text

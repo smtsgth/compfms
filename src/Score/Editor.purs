@@ -190,7 +190,7 @@ bindCanvas env = do
     z <- D.qs "#scZoom"
     lo <- D.getMin z
     hi <- D.getMax z
-    v <- fromMaybe 1.0 <<< N.fromString <$> D.getValue z
+    v <- D.getNumber 1.0 z
     D.setValue z (fmtNum (clampN lo hi (v * (if D.evDeltaY e < 0.0 then wheelZoomStep else 1.0 / wheelZoomStep))))
     D.dispatch z "input"
   D.observeResize scroller (fitCanvas env)
@@ -269,9 +269,7 @@ showKeyCaps = do
     -- キーの書かれていないボタンでは一致しないので、何もしない
     title <- D.closestAttr b "button" "title"
     for_ (join (Re.match keyInTitle title >>= (_ `NEA.index` 1))) \key -> do
-      cap <- D.createElement "kbd"
-      D.setClassName cap "kc"
-      D.setText cap (if key == "Delete" then "Del" else key)
+      cap <- D.textElement "kbd" "kc" (if key == "Delete" then "Del" else key)
       -- 読み上げでは、説明 (title) と二重になるので読ませない
       D.setAttr cap "aria-hidden" "true"
       D.appendChild b cap
@@ -348,14 +346,10 @@ setupEditButtons env = do
   -- 釦を押した後も、続けてキーボードで入力できるように、楽譜へ操作を戻す
   let refocus = D.focus env.scroller
   -- 音長と入力モードのボタンは、data-len・data-mode の値を使う
-  lens <- D.qsa "#scLens button"
-  for_ lens \b -> D.on b "click" \_ -> do
-    l <- D.getData b "len"
+  D.onChoose "#scLens button" "len" \l -> do
     setBaseLen env (fromMaybe eighth (N.fromString l))
     refocus
-  modes <- D.qsa "#scMode button"
-  for_ modes \b -> D.on b "click" \_ -> do
-    m <- D.getData b "mode"
+  D.onChoose "#scMode button" "mode" \m -> do
     setMode env m
     refocus
   -- 付点と 3 連符
@@ -395,8 +389,8 @@ setupKeySelect env = do
     void (D.lsSet keyLangKey lang)
     fillKeys
   D.on ks "change" \_ -> do
-    v <- D.getValue ks
-    edit env \st -> st { score = st.score { key = Just (fromMaybe 0 (Int.fromString v)) } }
+    key <- D.getInt 0 ks
+    edit env \st -> st { score = st.score { key = Just key } }
 
 -- | 元に戻す・やり直し・再生 (カーソル位置から)・最初から再生・停止
 setupPlayButtons :: Env -> Effect Unit
@@ -475,7 +469,7 @@ setupZoom env = do
   zoom <- D.qs "#scZoom"
   D.on zoom "input" \_ -> do
     v <- getView env
-    z <- fromMaybe 1.0 <<< N.fromString <$> D.getValue zoom
+    z <- D.getNumber 1.0 zoom
     -- いま画面の中央にある時刻 (ティック)。拡大した後も、これが中央に来るようにスクロールする
     let center = (v.sl + v.w / 2.0 - v.gutter) / v.ppt
     Ref.write z env.ppt
@@ -541,9 +535,7 @@ setupPartFields env = do
   partField env "#scClef" "clef" ""
   -- 音部記号のボタンは、隠した選択欄の値を変えて、同じ処理を通す
   clefSel <- D.qs "#scClef"
-  clefBtns <- D.qsa "#scClefBtns button"
-  for_ clefBtns \b -> D.on b "click" \_ -> do
-    v <- D.getData b "clef"
+  D.onChoose "#scClefBtns button" "clef" \v -> do
     D.setValue clefSel v
     D.dispatch clefSel "input"
     D.dispatch clefSel "change"
@@ -595,10 +587,7 @@ setupTranspose env refocus = do
     -- 範囲のボタンのうち、選んでいるものを目立たせる
     showScope = do
       sc <- Ref.read scope
-      btns <- D.qsa "#trScope button"
-      for_ btns \b -> do
-        v <- D.getData b "scope"
-        D.setClass b "on" (v == sc)
+      D.markChosen "#trScope button" "scope" (_ == sc)
     -- 入力欄の半音数。数字でなければ 0、範囲の外なら端の値
     semiNow = do
       v <- D.getValue semiEl
@@ -626,9 +615,7 @@ setupTranspose env refocus = do
       D.setText msg ""
     setOpen o
     unless o refocus
-  btns <- D.qsa "#trScope button"
-  for_ btns \b -> D.on b "click" \_ -> do
-    v <- D.getData b "scope"
+  D.onChoose "#trScope button" "scope" \v -> do
     Ref.write v scope
     showScope
     D.setText msg ""
