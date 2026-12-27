@@ -752,39 +752,51 @@ type Ramp = { t0 :: Number, t1 :: Number, v0 :: Number, v1 :: Number }
 applyDynamics :: Array Measure -> Array Measure
 applyDynamics ms = A.zipWith (\t m -> m { notes = map (withVel t) m.notes }) starts ms
   where
+  -- 小節の始まりの、書かれた順の通しの時刻
   starts = A.cons 0.0 (A.scanl (\t m -> t + m.len) 0.0 ms)
-  collect f = A.concat (A.zipWith (\t m -> map (\d -> d { at = t + d.at }) (f m)) starts ms)
-  collectWedges = A.concat (A.zipWith (\t m -> map (\w -> w { at = t + w.at }) m.wedges) starts ms)
-  dyns = sortWithImpl (\a b -> a.at - b.at) (collect _.dynamics)
-  -- 同じ時刻なら、前の記号の終わりを先に見る
-  wedges = sortWithImpl (\a b -> if a.at /= b.at then a.at - b.at else order a - order b) collectWedges
-  order w = if isJust w.up then 1.0 else 0.0
+  dyns = sortWithImpl (\a b -> a.at - b.at) (A.concat (A.zipWith (\t m -> map (\d -> d { at = t + d.at }) m.dynamics) starts ms))
+  ramps = rampsOf dyns (wedgeSpans dyns (A.concat (A.zipWith (\t m -> map (\w -> w { at = t + w.at }) m.wedges) starts ms)))
+  withVel t n
+    | n.vel >= 0.0 = n { velEnd = n.vel }
+    -- 終わりの強さは、次の音と同時に始まる強弱記号を拾わないように、終わりの直前で見る
+    | otherwise = n { vel = levelAt ramps (max t (t + n.at)), velEnd = levelAt ramps (max t (t + n.at + n.len - 1.0)) }
 
-  -- 記号の始まりと終わりを組にする (同じ番号のうち、先に始まったものから閉じる)
-  spans = closed.done <> map (\w -> { t0: w.at, t1: w.at + wordsLen, up: w.up == Just true }) closed.open
-  closed = foldl close { open: [], done: [] } (A.mapWithIndex Tuple wedges)
-  close acc (Tuple i w)
-    | w.words = acc { done = A.snoc acc.done (wordSpan i w) }
+-- | クレッシェンド・ディミヌエンド 1 つの範囲 (up はクレッシェンドか)
+type Span = { t0 :: Number, t1 :: Number, up :: Boolean }
+
+-- | くさび形の記号の始まりと終わりを組にする (同じ番号のうち、先に始まったものから閉じる)。閉じられていないものは wordsLen の長さとみなす。
+-- | 文字 (cresc. など) の終わりは、次の強弱記号か、次の別の記号の始まり。それが遠ければ、やはり wordsLen にする
+wedgeSpans :: Array { at :: Number, vel :: Number } -> Array Wedge -> Array Span
+wedgeSpans dyns marks = r.done <> map (\w -> span w (w.at + wordsLen)) r.open
+  where
+  -- 同じ時刻なら、前の記号の終わりを先に見る
+  wedges = sortWithImpl (\a b -> if a.at /= b.at then a.at - b.at else order a - order b) marks
+  order w = if isJust w.up then 1.0 else 0.0
+  span w t1 = { t0: w.at, t1, up: w.up == Just true }
+  r = foldl step { open: [], done: [] } (A.mapWithIndex Tuple wedges)
+  step acc (Tuple i w)
+    | w.words = acc { done = A.snoc acc.done (span w (wordsEnd i w)) }
     | isJust w.up = acc { open = A.snoc acc.open w }
     | otherwise = case A.findIndex (\o -> o.number == w.number) acc.open of
         Just k -> acc
           { open = fromMaybe acc.open (A.deleteAt k acc.open)
-          , done = acc.done <> maybe [] (\o -> [ { t0: o.at, t1: w.at, up: o.up == Just true } ]) (A.index acc.open k)
+          , done = acc.done <> maybe [] (\o -> [ span o w.at ]) (A.index acc.open k)
           }
         Nothing -> acc
-  -- 文字の終わりは、次の強弱記号か、次の別の記号の始まり
-  wordSpan i w =
+  wordsEnd i w =
     let
-      nexts = A.mapMaybe identity
+      next = foldl min N.infinity $ A.catMaybes
         [ _.at <$> A.find (\d -> d.at > w.at) dyns
         , _.at <$> A.find (\o -> isJust o.up && o.at > w.at) (A.drop (i + 1) wedges)
         ]
-      next = foldl min N.infinity nexts
-    in { t0: w.at, t1: if next - w.at <= wordsReach then next else w.at + wordsLen, up: w.up == Just true }
+    in if next - w.at <= wordsReach then next else w.at + wordsLen
 
-  -- 新しい順に並べた区間。同じ時刻なら、強弱記号を先に入れる (p と < が同時なら、p から始まる)
-  ramps = foldl addRamp Nil (sortWithImpl (\a b -> a.t0 - b.t0) (map (\d -> { t0: d.at, t1: d.at, to: Just d.vel, up: true }) dyns <> map (\w -> { t0: w.t0, t1: w.t1, to: Nothing, up: w.up }) spans))
-  addRamp rs x = case x.to of
+-- | 強弱記号と、クレッシェンドなどの範囲を、強さの変わる区間にして、新しい順に並べる。
+-- | 同じ時刻なら、強弱記号を先に入れる (p と < が同時なら、p から始まる)
+rampsOf :: Array { at :: Number, vel :: Number } -> Array Span -> List Ramp
+rampsOf dyns spans = foldl add Nil (sortWithImpl (\a b -> a.t0 - b.t0) (map (\d -> { t0: d.at, t1: d.at, to: Just d.vel, up: true }) dyns <> map (\w -> { t0: w.t0, t1: w.t1, to: Nothing, up: w.up }) spans))
+  where
+  add rs x = case x.to of
     Just v -> { t0: x.t0, t1: x.t0, v0: v, v1: v } : rs
     Nothing ->
       let
@@ -797,18 +809,14 @@ applyDynamics ms = A.zipWith (\t m -> m { notes = map (withVel t) m.notes }) sta
       in
         { t0: x.t0, t1: max x.t0 (min x.t1 (maybe x.t1 _.at goal)), v0, v1 } : rs
 
-  -- 時刻 t の強さ (最後に始まった区間の値)
-  levelAt :: List Ramp -> Number -> Number
-  levelAt rs t = case rs of
-    Nil -> baseVelocity
-    r : rest
-      | r.t0 > t -> levelAt rest t
-      | t >= r.t1 -> r.v1
-      | otherwise -> r.v0 + (r.v1 - r.v0) * (t - r.t0) / (r.t1 - r.t0)
-  withVel t n
-    | n.vel >= 0.0 = n { velEnd = n.vel }
-    -- 終わりの強さは、次の音と同時に始まる強弱記号を拾わないように、終わりの直前で見る
-    | otherwise = n { vel = levelAt ramps (max t (t + n.at)), velEnd = levelAt ramps (max t (t + n.at + n.len - 1.0)) }
+-- | 時刻 t の強さ (最後に始まった区間の値。何も書かれていない間は baseVelocity)
+levelAt :: List Ramp -> Number -> Number
+levelAt rs t = case rs of
+  Nil -> baseVelocity
+  r : rest
+    | r.t0 > t -> levelAt rest t
+    | t >= r.t1 -> r.v1
+    | otherwise -> r.v0 + (r.v1 - r.v0) * (t - r.t0) / (r.t1 - r.t0)
 
 -- ---------------------------------------------------------------- 装飾記号
 -- | 音符に付いた装飾記号を読む。隣の音は調号どおりの音 (同じ小節に臨時記号の付いた音があれば、その高さ)。
@@ -1152,19 +1160,8 @@ buildScore opts title parts =
     melParts = A.zipWith melodyPart (partNames (A.length kept.lanes)) kept.lanes
     hits = A.concatMap (\x -> map (toQNote loudest x.p 1) x.drums) performed
     allParts = melParts <> (if A.null hits then [] else [ rhythmPart hits ])
-    -- テンポは、どのパートに書かれていてもよい。繰り返しで戻ったときは、その小節のテンポに戻す
-    tempoColumns = map (A.concatMap _.tempos) columns
-    -- 小節を書かれた順に見たときの、各小節の終わりのテンポ
-    startBpms = A.scanl (\b ts -> maybe b _.bpm (A.last (sortWithImpl (\x y -> x.at - y.at) ts))) firstBpm tempoColumns
-    firstBpm = Mml.defaultBpm
-    tempos = A.concatMap (\pl ->
-      let before = if pl.index == 0 then firstBpm else at firstBpm (pl.index - 1) startBpms
-      in A.cons { tick: N.round pl.start, bpm: before }
-          (map (\t -> { tick: N.round (pl.start + t.at), bpm: t.bpm }) (at [] pl.index tempoColumns))) played
-    -- 弱起で前に入れた休符の間も、曲の最初のテンポにする
-    lead = map (\t -> if t.tick <= pickup then t { tick = 0.0 } else t) tempos
-    clean = squash (shiftTempos 0.0 endTick (map (\t -> t { bpm = Mml.clampBpm (N.round (t.bpm * 100.0) / 100.0) }) lead))
-    bpmAt t = foldl (\b x -> if x.tick <= t then x.bpm else b) firstBpm clean
+    clean = squash (shiftTempos 0.0 endTick (map (\t -> t { bpm = Mml.clampBpm (N.round (t.bpm * 100.0) / 100.0) }) (playedTempos columns played pickup)))
+    bpmAt t = foldl (\b x -> if x.tick <= t then x.bpm else b) Mml.defaultBpm clean
     sumOf f = foldl (\m p -> foldl (\n x -> n + f x.dropped) m p.measures) 0 parts
     warn n message = if n > 0 then [ message { count: show n } ] else []
     warnings =
@@ -1179,6 +1176,18 @@ buildScore opts title parts =
       , title
       , warnings
       }
+
+-- | 演奏の順に並べたテンポ。columns は小節ごとの全パートの小節 (テンポは、どのパートに書かれていてもよい)、
+-- | played は弾く小節の番号と始まりの時刻。繰り返しで戻ったときは、書かれた順でその小節に入るときのテンポに戻す。
+-- | 弱起で前に入れた休符 (pickup) の間も、曲の最初のテンポにする
+playedTempos :: Array (Array Measure) -> Array Played -> Number -> Array Mml.Tempo
+playedTempos columns played pickup = map (\t -> if t.tick <= pickup then t { tick = 0.0 } else t) (A.concatMap one played)
+  where
+  written = map (A.concatMap _.tempos) columns
+  -- 小節を書かれた順に見たときの、各小節の終わりのテンポ
+  after = A.scanl (\b ts -> maybe b _.bpm (A.last (sortWithImpl (\x y -> x.at - y.at) ts))) Mml.defaultBpm written
+  one p = A.cons { tick: N.round p.start, bpm: if p.index == 0 then Mml.defaultBpm else at Mml.defaultBpm (p.index - 1) after }
+    (map (\t -> { tick: N.round (p.start + t.at), bpm: t.bpm }) (at [] p.index written))
 
 -- | 直前と同じテンポの指定を除く
 squash :: Array Mml.Tempo -> Array Mml.Tempo
@@ -1219,8 +1228,6 @@ melodyPart name ns =
     patch = mostCommon (map _.patch ns) 0
     pan = mostCommon (map _.pan ns) centerPan
     q = toN (mostCommon (map (truncI <<< _.q) ns) (truncI Mml.defaultQ))
-    -- パートの設定と同じなら -1 (= パートに従う)
-    own v base = if v /= base then v else -1
   in
     (SM.newPart name false patch)
       { vol = vol
@@ -1229,7 +1236,7 @@ melodyPart name ns =
       , clef = maybe "auto" _.clef (A.head ns)
       , notes = A.nubByEq (\a b -> a.tick == b.tick && a.note == b.note) `onChords` map (\n ->
           (SM.mkNote n.tick n.len n.note (-1))
-            { vol = own n.vol vol, patch = own n.patch patch, pan = own n.pan pan, q = if n.q /= q then n.q else -1.0 }) ns
+            { vol = SM.override vol n.vol, patch = SM.override patch n.patch, pan = SM.override pan n.pan, q = if n.q /= q then n.q else -1.0 }) ns
       }
 
 -- | 同じ時刻の音 (和音) ごとに f を使う (全体に使うと、長い曲で遅いため)
@@ -1246,7 +1253,7 @@ rhythmPart hits =
     (SM.newPart "R" true 0)
       { vol = vol
       , notes = A.nubByEq (\a b -> a.drum == b.drum) `onChords`
-          map (\h -> (SM.mkNote h.tick (min h.len tpq) (-1) h.drum) { vol = if h.vol /= vol then h.vol else -1 }) sorted
+          map (\h -> (SM.mkNote h.tick (min h.len tpq) (-1) h.drum) { vol = SM.override vol h.vol }) sorted
       }
 
 -- ================================================================== 書き出し

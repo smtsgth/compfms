@@ -25,7 +25,6 @@ module Score.Model
   , spell
   , naturalPC
   , keyName
-  , detectKey
   , meterOf
   , keyOf
   , importMML
@@ -40,8 +39,7 @@ module Score.Model
   , tickToSec
   , secToTick
   , mkNote
-  , lenTokens
-  , fmtQ
+  , override
   ) where
 
 import Prelude
@@ -155,6 +153,11 @@ whole = Mml.whole
 -- | vol・patch・pan・modDepth・q が -1 なのは「パートの設定に従う」の意味。id は後で renumber / newId が振る
 mkNote :: Number -> Number -> Int -> Int -> SNote
 mkNote tick len note drum = { id: 0, tick, len, note, drum, vol: -1, patch: -1, pan: -1, modDepth: -1, q: -1.0, slur: false }
+
+-- | 音符ごとの指定の値。パートの設定 base と違えばその値、同じなら -1 (指定なし = パートの設定に従う)。
+-- | 違う音にだけ値を持たせるので、書き出した MML が短くなり、パートの設定を変えたときに一緒に変わる
+override :: Int -> Int -> Int
+override base v = if v == base then -1 else v
 
 -- | パートを作る (名前・リズムか・音色)。音量・定位・ゲートは既定値、音部記号は自動 (clef = "auto")
 newPart :: String -> Boolean -> Int -> Part
@@ -324,18 +327,18 @@ partOf t =
           , modDepth = f.modDepth
           , q = maybe p0.q gateToQ (A.find (not <<< _.legato) t.notes)
           }
-    -- 音符ごとの値は、パートの設定と違うときだけ持たせる (同じなら -1 = 指定なし)
+    -- q は、スラーの音では書かれた長さの全部を鳴らしているので、指定なしにする
     conv n =
-      if t.rhythm then (mkNote n.tick n.len (-1) n.drum) { vol = if n.vol /= p.vol then n.vol else -1 }
+      if t.rhythm then (mkNote n.tick n.len (-1) n.drum) { vol = override p.vol n.vol }
       else
         let
           q = gateToQ n
         in
           (mkNote n.tick n.len n.note (-1))
-            { vol = if n.vol /= p.vol then n.vol else -1
-            , patch = if n.patch /= p.patch then n.patch else -1
-            , pan = if n.pan /= p.pan then n.pan else -1
-            , modDepth = if n.modDepth /= p.modDepth then n.modDepth else -1
+            { vol = override p.vol n.vol
+            , patch = override p.patch n.patch
+            , pan = override p.pan n.pan
+            , modDepth = override p.modDepth n.modDepth
             , slur = n.legato
             , q = if not n.legato && q /= p.q then q else -1.0
             }
@@ -446,50 +449,44 @@ lettersS = "cdefgab"
 -- | 調号が未設定なら音から推定する。テンポ変更は音の途中に書けないので、その時刻に音が鳴っていないパートの切れ目に置く。
 -- | 本文は barsPerLine 小節ごとに改行し、先頭のパートには曲の終わりの位置を渡す (emitPart が使う)。
 -- |
--- | パートごとに emitPart で語 (@0、c4、r8、| など) の列を作り、下の partLines で行に組み立てる
+-- | パートごとに emitPart で語 (@0、c4、r8、| など) の列を作り、wrapLines で行に組み立てる
 exportMML :: Score -> String -> String
-exportMML s title =
-  let
-    bar = barTicksOf s.meter
-    key = fromMaybe (detectKey s.parts) s.key
-    header =
-      [ "#meter " <> show s.meter.num <> "/" <> show s.meter.den
-      , "#key " <> show key <> "   ; " <> keyName key
-      ] <> A.mapMaybe (\p -> if p.clef == "treble" || p.clef == "bass" then Just ("#clef " <> p.name <> " " <> p.clef) else Nothing) (A.filter (not <<< _.rhythm) s.parts)
-      <>
-      [ "; " <> (if title == "" then Txt.score.mmlTitle else title)
-      ]
-    -- 曲の終わり (楽譜の長さと、はみ出した音の終わりの遅い方)
-    end = foldl max s.endTick (map (\p -> foldl (\m n -> max m (n.tick + n.len)) 0.0 p.notes) s.parts)
-    -- テンポ変更はどこかのパートの「音の切れ目」に書く必要があるので、置けるパートを選ぶ
-    -- (その時刻に音が鳴っていない最初のパート。リズムは休符に分けて書けるのでいつでも置ける。
-    --  どこにも置けなければ先頭のパートに書き、その音はそこで切る)
-    sortedTempos = sortWithImpl (\a b -> a.tick - b.tick) s.tempos
-    placeOf tp =
-      if tp.tick > 0.0 then fromMaybe 0 (A.findIndex (\p -> p.rhythm || not (A.any (\n -> n.tick < tp.tick && n.tick + n.len > tp.tick) p.notes)) s.parts)
-      else 0
-    tempoAt pi = A.filter (\tp -> placeOf tp == pi) sortedTempos
-    -- パート 1 つ分の行。行の頭はパート名 (3 文字幅にそろえる)
-    partLines pi p =
-      let
-        tempos = tempoAt pi
-        out = emitPart p bar (map _.tick tempos) tempos (if pi == 0 then end else 0.0) key
-        prefix = padEnd 3 p.name
-        -- barsPerLine 小節ごとに改行
-        step st tok =
-          if tok == "|" then
-            let bars = st.bars + 1
-            in
-              if bars `mod` barsPerLine == 0 then st { bars = bars, lines = A.snoc st.lines (prefix <> S.trim st.line), line = "" }
-              else st { bars = bars, line = st.line <> " | " }
-          else st { line = st.line <> (if st.line /= "" && not (endsWithSpace st.line) then " " else "") <> tok }
-        r = foldl step { bars: 0, lines: [], line: "" } out
-      in
-        r.lines <> (if S.trim r.line /= "" || A.null p.notes then [ prefix <> S.trim r.line ] else [])
-  in
-    S.joinWith "\n" (header <> A.concat (A.mapWithIndex partLines s.parts)) <> "\n"
+exportMML s title = S.joinWith "\n" (header <> A.concat (A.mapWithIndex partLines s.parts)) <> "\n"
   where
-  endsWithSpace l = SCU.takeRight 1 l == " "
+  key = fromMaybe (detectKey s.parts) s.key
+  header =
+    [ "#meter " <> show s.meter.num <> "/" <> show s.meter.den
+    , "#key " <> show key <> "   ; " <> keyName key
+    ]
+      <> A.mapMaybe (\p -> if not p.rhythm && (p.clef == "treble" || p.clef == "bass") then Just ("#clef " <> p.name <> " " <> p.clef) else Nothing) s.parts
+      <> [ "; " <> (if title == "" then Txt.score.mmlTitle else title) ]
+  -- 曲の終わり (楽譜の長さと、はみ出した音の終わりの遅い方)
+  end = foldl max s.endTick (map (\p -> foldl (\m n -> max m (n.tick + n.len)) 0.0 p.notes) s.parts)
+  placed = placeTempos s
+  partLines i p =
+    let tempos = map _.tempo (A.filter (\t -> t.part == i) placed)
+    in wrapLines p (emitPart p (barTicksOf s.meter) (map _.tick tempos) tempos (if i == 0 then end else 0.0) key)
+
+-- | テンポ変更を、どのパートに書くか決める。テンポは「音の切れ目」にしか書けないので、その時刻に音が鳴っていない
+-- | 最初のパートにする (リズムは休符に分けて書けるので、いつでも置ける)。
+-- | どこにも置けなければ先頭のパートに書き、その音はそこで切る
+placeTempos :: Score -> Array { part :: Int, tempo :: Mml.Tempo }
+placeTempos s = sortWithImpl (\a b -> a.tick - b.tick) s.tempos <#> \tempo ->
+  { part: if tempo.tick > 0.0 then fromMaybe 0 (A.findIndex (free tempo.tick) s.parts) else 0, tempo }
+  where
+  free t p = p.rhythm || not (A.any (\n -> n.tick < t && n.tick + n.len > t) p.notes)
+
+-- | パート 1 つ分の語 (@0、c4、| など) を行に組み立てる。barsPerLine 小節ごとに改行し、
+-- | どの行もパート名 (3 文字幅にそろえる) で始める。音符のないパートも、名前と設定の行は残す
+wrapLines :: Part -> Array String -> Array String
+wrapLines p tokens = r.lines <> (if S.trim r.line /= "" || A.null p.notes then [ prefix <> S.trim r.line ] else [])
+  where
+  prefix = padEnd 3 p.name
+  r = foldl step { bars: 0, lines: [], line: "" } tokens
+  step st tok
+    | tok /= "|" = st { line = st.line <> (if st.line /= "" && SCU.takeRight 1 st.line /= " " then " " else "") <> tok }
+    | (st.bars + 1) `mod` barsPerLine == 0 = { bars: st.bars + 1, lines: A.snoc st.lines (prefix <> S.trim st.line), line: "" }
+    | otherwise = st { bars = st.bars + 1, line = st.line <> " | " }
   padEnd n str = if S.length str >= n then str else padEnd n (str <> " ")
 
 -- | パート 1 つを書き出すときの、途中で変わらない値

@@ -30,7 +30,6 @@ module Mml
   , maxVol
   , volStepDb
   , defaultQ
-  , maxModDepth
   , minQ
   , qDivisions
   , defaultOctave
@@ -41,11 +40,8 @@ module Mml
   , secPerTick
   , drums
   , drumChar
-  , drumVoice
-  , drumVoiceBase
   , maxTracks
   , melodicVoices
-  , volToGain
   , toSecWith
   , drumIndex
   ) where
@@ -69,6 +65,7 @@ import Data.String.Regex.Unsafe (unsafeRegex) as Re
 import Control.Monad.ST.Ref (STRef)
 import Control.Monad.ST.Ref as Ref
 import Data.Array.NonEmpty as NEA
+import Data.Tuple (Tuple(..))
 import Data.Tuple.Nested ((/\))
 import Presets (centerPan, drumKeys, maxNote, maxPan)
 import Synth.Types as Types
@@ -869,43 +866,49 @@ tieMark rd = do
 readNote :: forall r. Reader r -> Number -> Int -> ST r Unit
 readNote rd len letter = do
   midi <- readPitch rd letter
-  d0 <- readLength rd len
-  durR <- Ref.new d0 -- タイで足した後の長さ
   legR <- Ref.new false -- 次の音へスラーでつながるか
-  -- タイ / スラー: '&' の後が音長ならタイ、同じ音ならタイ、違う音ならスラー (レガート)
-  goR <- Ref.new true -- & が続くあいだ読む
-  while (Ref.read goR) do
-    ok <- tieMark rd
-    if not ok then void $ Ref.write false goR
+  dur <- readTied rd len \c ->
+    if noteOff (lower c) < 0 then pure false
     else do
-      nc <- lower <$> peek rd
-      if isLenStart nc then do
-        d <- readLength rd len
-        void $ Ref.modify (_ + d) durR
-      else if noteOff nc >= 0 then do
-        back <- Ref.read rd.pos -- 違う高さだったらここへ戻す
-        advance rd 1
-        m2 <- readPitch rd nc
-        if m2 == midi then do
-          d <- readLength rd len
-          void $ Ref.modify (_ + d) durR
-        else do
-          _ <- Ref.write back rd.pos
-          _ <- Ref.write true legR
-          void $ Ref.write false goR
-      else void $ Ref.write false goR
-  dur <- Ref.read durR
+      back <- Ref.read rd.pos -- 違う高さだったらここへ戻す
+      advance rd 1
+      next <- readPitch rd (lower c)
+      when (next /= midi) do
+        _ <- Ref.write back rd.pos
+        void $ Ref.write true legR
+      pure (next == midi)
   legato <- Ref.read legR
+  pushPitches rd dur legato [ midi ]
+
+-- | 音長と、その後ろに続くタイ (& か ^) を読み、合わせた長さを返す。len は音長を省略したときの長さ。
+-- | again は、& の後ろが音長でないときに、その文字を渡して呼ぶ。同じ音がもう一度書かれていれば、
+-- | それを読んで true を返す (続けてその音長を読む)。そうでなければ何も読まずに false を返す (ここで終わる)
+readTied :: forall r. Reader r -> Number -> (Int -> ST r Boolean) -> ST r Number
+readTied rd len again = readLength rd len >>= go
+  where
+  go total = do
+    ok <- tieMark rd
+    if not ok then pure total
+    else do
+      c <- peek rd
+      more <- if isLenStart c then pure true else again c
+      if more then readLength rd len >>= \d -> go (total + d) else pure total
+
+-- | いまの設定 (音量・音色・定位など) で、同じ時刻に始まる音を並べ、時刻を長さ dur だけ進める。
+-- | pitches は低い順で、その番号が lane (トラックの何番目のボイスを使うか) になる。
+-- | 出せる高さを外れた音はエラーにして除く。音量 0 なら、音は出さずに時刻だけ進める
+pushPitches :: forall r. Reader r -> Number -> Boolean -> Array Int -> ST r Unit
+pushPitches rd dur legato pitches = do
   vol <- Ref.read rd.vol
   tick <- Ref.read rd.tick
   q <- Ref.read rd.q
   patch <- Ref.read rd.patch
   pan <- Ref.read rd.pan
   modDepth <- Ref.read rd.modDepth
-  if vol > 0 && midi >= 0 && midi <= maxNote then do
-    let gate = if legato then dur else gateOf dur q
-    pushNote rd { tick, gate, len: dur, note: midi, drum: -1, gain: volToGain vol, vol, patch, pan, modDepth, legato, lane: 0 }
-  else when (midi < 0 || midi > maxNote) $ report rd (Txt.mml.outOfRange { note: show midi })
+  for_ (A.mapWithIndex Tuple pitches) \(Tuple lane note) ->
+    if note < 0 || note > maxNote then report rd (Txt.mml.outOfRange { note: show note })
+    else when (vol > 0) $
+      pushNote rd { tick, gate: if legato then dur else gateOf dur q, len: dur, note, drum: -1, gain: volToGain vol, vol, patch, pan, modDepth, legato, lane }
   void $ Ref.write (tick + dur) rd.tick
 
 -- | ゲート q で鳴らす長さ (音長の q / qDivisions。少なくとも 1 ティック)
@@ -917,46 +920,18 @@ gateOf dur q = max 1.0 ((dur * q) / qDivisions)
 -- | 音には低い順に lane = 0, 1, 2 … を付ける (トラックは lane の数だけボイスを使う)
 readChordNotes :: forall r. Reader r -> Number -> ST r Unit
 readChordNotes rd len = do
-  mp <- readChord rd
-  for_ mp \pitches -> do
-    -- 最初の長さに、タイ (& か ^) でつないだ長さを足していく
-    d0 <- readLength rd len
-    durR <- Ref.new d0
-    goR <- Ref.new true
-    while (Ref.read goR) do
-      ok <- tieMark rd
-      if not ok then void $ Ref.write false goR
+  chord <- readChord rd
+  for_ chord \pitches -> do
+    dur <- readTied rd len \c ->
+      if c /= cQuote then pure false
       else do
-        nc <- peek rd
-        -- "ceg"4&8 のように、長さだけを続けた書き方
-        if isLenStart nc then do
-          d <- readLength rd len
-          void $ Ref.modify (_ + d) durR
-        -- "ceg"4&"ceg"8 のように、同じ和音を書き直した書き方
-        else if nc == cQuote then do
-          back <- Ref.read rd.pos -- 違う和音だったらここへ戻す
-          advance rd 1
-          p2 <- readChord rd
-          if p2 == Just pitches then do
-            d <- readLength rd len
-            void $ Ref.modify (_ + d) durR
-          else do
-            _ <- Ref.write back rd.pos
-            void $ Ref.write false goR
-        else void $ Ref.write false goR
-    -- いまの設定 (音量・音色・定位など) で、和音の音を同じ時刻に並べる。lane は和音の中の何番目か
-    dur <- Ref.read durR
-    vol <- Ref.read rd.vol
-    tick <- Ref.read rd.tick
-    q <- Ref.read rd.q
-    patch <- Ref.read rd.patch
-    pan <- Ref.read rd.pan
-    modDepth <- Ref.read rd.modDepth
-    -- 音量 0 の和音は、音は出さずに時刻だけ進める
-    when (vol > 0) $ for_ (A.mapWithIndex (\lane m -> { lane, m }) pitches) \{ lane, m: midi } ->
-      if midi < 0 || midi > maxNote then report rd (Txt.mml.outOfRange { note: show midi })
-      else pushNote rd { tick, gate: gateOf dur q, len: dur, note: midi, drum: -1, gain: volToGain vol, vol, patch, pan, modDepth, legato: false, lane }
-    void $ Ref.write (tick + dur) rd.tick
+        back <- Ref.read rd.pos -- 違う和音だったらここへ戻す
+        advance rd 1
+        next <- readChord rd
+        let same = next == Just pitches
+        unless same $ void $ Ref.write back rd.pos
+        pure same
+    pushPitches rd dur false pitches
 
 -- | 休符を読む (r は読み済み)。&長さ (^長さ) で伸ばせる。音符のタイと同じく、& の前後の空白と小節線は飛ばす。
 -- | & の後ろが長さでないときは & を残す (次の周で、知らない文字としてエラーになる)

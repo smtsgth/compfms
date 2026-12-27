@@ -660,37 +660,38 @@ absI x = if x < 0 then -x else x
 mkPart :: String -> Array QNote -> SM.Part
 mkPart name ns =
   let
-    -- パートの設定は、音符の中でいちばん多い値にする。違う音にだけ個別の値を付けるので、MML が短くなる
-    vol = mostCommon (map _.vol ns) Mml.defaultVol
+    -- パートの設定は、音符の中でいちばん多い値にする
+    level = steadyVol (map _.vol ns)
     patch = mostCommon (map _.patch ns) 0
     pan = mostCommon (map _.pan ns) centerPan
     modDepth = mostCommon (map _.modDepth ns) 0
-    -- 強弱の細かい揺れは消す (ほとんどの音がパートの音量の ±volumeJitter なら全部そろえる)
-    near = toN (A.length (A.filter (\n -> absI (n.vol - vol) <= volumeJitter) ns)) / toN (A.length ns)
-    p0 = SM.newPart name false patch
   in
-    p0
-      { vol = vol
+    (SM.newPart name false patch)
+      { vol = level.vol
       , pan = pan
       , modDepth = modDepth
       , notes = ns <#> \n ->
           (SM.mkNote n.tick n.len (clampI SM.noteMin SM.noteMax n.note) (-1))
-            { vol = if near < uniformVolumeRatio && n.vol /= vol then n.vol else -1
-            , patch = if n.patch /= patch then n.patch else -1
-            , pan = if n.pan /= pan then n.pan else -1
-            , modDepth = if n.modDepth /= modDepth then n.modDepth else -1
+            { vol = level.own n.vol
+            , patch = SM.override patch n.patch
+            , pan = SM.override pan n.pan
+            , modDepth = SM.override modDepth n.modDepth
             }
       }
+
+-- | パートの音量 (いちばん多い値) と、音符ごとの音量の指定。
+-- | 強弱の細かい揺れは消す (ほとんどの音がパートの音量の ±volumeJitter なら、全部をパートの音量にそろえる)
+steadyVol :: Array Int -> { vol :: Int, own :: Int -> Int }
+steadyVol vols = { vol, own: if near >= uniformVolumeRatio then const (-1) else SM.override vol }
+  where
+  vol = mostCommon vols Mml.defaultVol
+  near = toN (A.length (A.filter (\v -> absI (v - vol) <= volumeJitter) vols)) / toN (max 1 (A.length vols))
 
 -- | ドラムの打点 → リズムパート R。音量の揺れが小さければ (mkPart と同じ基準)、全部パートの音量にする
 mkRhythmPart :: Array Hit -> SM.Part
 mkRhythmPart hits =
-  let
-    vol = mostCommon (map _.vol hits) Mml.defaultVol
-    near = toN (A.length (A.filter (\n -> absI (n.vol - vol) <= volumeJitter) hits)) / toN (max 1 (A.length hits))
-    p0 = SM.newPart "R" true 0
-  in
-    p0 { vol = vol, notes = map (\h -> (SM.mkNote h.tick h.len (-1) h.drum) { vol = if near >= uniformVolumeRatio || h.vol == vol then -1 else h.vol }) hits }
+  let level = steadyVol (map _.vol hits)
+  in (SM.newPart "R" true 0) { vol = level.vol, notes = map (\h -> (SM.mkNote h.tick h.len (-1) h.drum) { vol = level.own h.vol }) hits }
 
 -- | チャンネル 1 つ分の音を、和音 (同時に始まり同じ長さ) ごとにまとめ、重なる音は別のレーンへ。
 -- |   1. 開始と長さを、格子と音価にそろえる (下の q)

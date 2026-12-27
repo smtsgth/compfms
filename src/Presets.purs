@@ -23,7 +23,6 @@ module Presets
   , drumKeys
   , extFirst
   , drumFirst
-  , drumCount
   , bankSize
   , familySize
   , offOp

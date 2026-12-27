@@ -5,7 +5,6 @@
 module Audio
   ( EngineEvent
   , ensure
-  , postMsg
   , currentTime
   , sampleRate
   , audioState
@@ -18,7 +17,6 @@ module Audio
   , postStop
   , postPanic
   , setSoundFont
-  , wavRate
   , renderWav
   ) where
 

@@ -12,6 +12,7 @@ import Prelude
 import Audio as Au
 import Data.ArrayBuffer.Typed as TA
 import Data.ArrayBuffer.Types (Float32Array)
+import Data.Foldable (for_)
 import Data.Int as Int
 import Data.Maybe (Maybe(..))
 import Data.Number as N
@@ -106,29 +107,31 @@ drawScope sc = do
     D.moveTo g 0.0 (h / 2.0)
     D.lineTo g w (h / 2.0)
     D.stroke g
-    case mb of
-      Nothing -> pure unit
-      Just buf -> do
-        let
-          n = TA.length buf
-          at i = sampleAt buf i
-          span = n / 2
-          -- 上向きにゼロを横切る所から描く (波形が止まって見えるように)
-          findStart i
-            | i >= n - span = 0
-            | at (i - 1) < 0.0 && at i >= 0.0 = i
-            | otherwise = findStart (i + 1)
-        -- Ref に入れて一度だけ計算させる (let のままだと x ごとに計算し直される)
-        start <- Ref.read =<< Ref.new (findStart 1)
-        D.setStroke g (cssVar "--scope-wave")
-        D.setLineWidth g (1.5 * dpr)
-        D.beginPath g
-        loop 0 wi \x -> do
-          let
-            v = at (start + Int.floor ((toN x / w) * toN span))
-            y = h / 2.0 - v * (h / 2.0) * scopeGain
-          if x == 0 then D.moveTo g (toN x) y else D.lineTo g (toN x) y
-        D.stroke g
+    for_ mb (drawWave g w h (1.5 * dpr))
+
+-- | 波形の線を描く (w・h はキャンバスの大きさ、lineW は線の太さ。どれも画素)。
+-- | 左端が上向きにゼロを横切る所になるようにずらすと、波形が止まって見える
+drawWave :: D.Ctx -> Number -> Number -> Number -> Float32Array -> Effect Unit
+drawWave g w h lineW buf = do
+  let
+    n = TA.length buf
+    at i = sampleAt buf i
+    span = n / 2 -- 画面に出すサンプルの数。残りの半分は、始まりを探すのに使う
+    findStart i
+      | i >= n - span = 0
+      | at (i - 1) < 0.0 && at i >= 0.0 = i
+      | otherwise = findStart (i + 1)
+  -- Ref に入れて一度だけ計算させる (let のままだと x ごとに計算し直される)
+  start <- Ref.read =<< Ref.new (findStart 1)
+  D.setStroke g (cssVar "--scope-wave")
+  D.setLineWidth g lineW
+  D.beginPath g
+  loop 0 (truncI w) \x -> do
+    let
+      v = at (start + Int.floor ((toN x / w) * toN span))
+      y = h / 2.0 - v * (h / 2.0) * scopeGain
+    if x == 0 then D.moveTo g (toN x) y else D.lineTo g (toN x) y
+  D.stroke g
 
 -- | ピアノロールに描く曲の音符を渡す (イベントの列と、トラック名 → 色)
 foreign import setRollNotes :: Array Mml.Event -> (String -> String) -> Effect Unit

@@ -372,48 +372,37 @@ exportSongs job name format entries = step 0 [] []
             job.say false (Txt.songPicker.exportDone { name, count: show (A.length files) } <> (if A.null failed then "" else " " <> skipped failed)))
           (\error -> job.alive (fail error))
 
--- | MML / MIDI / MusicXML ファイルの保存と読み込み、楽譜 (PDF / TeX) の保存。MML は改行を CRLF にそろえて保存し、
--- | MIDI と MusicXML に書き出すときに MML のエラーがあれば画面に出す
+-- | 曲をファイルに保存するボタンと、ファイルを開く操作
 setupSongFiles :: Env -> SP.Picker -> D.Element -> D.Element -> Effect Unit
 setupSongFiles env pk songSel mml = do
   setupSheetNames
-  -- 保存するファイルの名前 (曲を選んでいればその曲名、そうでなければ song)
-  let
-    baseName = do
-      v <- D.getValue songSel
-      t <- D.selectedText songSel
-      let s = safeName (if fromMaybe (-1) (Int.fromString v) >= 0 then t else "song")
-      pure (if s == "" then "song" else s)
-  -- 保存のボタン。MML・MIDI・MusicXML はその場で作れる。MIDI と MusicXML の楽器番号と名前は、いまの音色バンクから決める
-  D.on' "#btnSaveMml" "click" do
-    b <- baseName
-    text <- D.getValue mml
-    D.downloadText (b <> ".mml") (crlf text) "text/plain"
-  D.on' "#btnSaveMidi" "click" do
-    b <- baseName
-    text <- D.getValue mml
+  setupSaveButtons env pk songSel mml
+  fileMml <- D.qs "#fileMml"
+  D.on fileMml "change" \e -> do
+    let files = D.evFiles e
+    D.setValue fileMml "" -- 同じファイルをもう一度選べるようにする
+    for_ (A.head files) \f -> do
+      dirty <- Ref.read env.songDirty
+      ok <- if dirty then D.confirm Txt.app.confirmDiscardForFile else pure true
+      when ok $ D.readFileBytes f (openFile env (D.fileName f))
+
+-- | 保存のボタン。どれも MML 欄の内容から作り、書き間違いがあれば知らせたうえで、読める部分だけを保存する。
+-- | MML・MIDI・MusicXML はその場で、PDF と TeX は (題名の対訳を読むことがあるので) 後から出来上がる
+setupSaveButtons :: Env -> SP.Picker -> D.Element -> D.Element -> Effect Unit
+setupSaveButtons env pk songSel mml = do
+  onSave "#btnSaveMml" \name text -> D.downloadText (name <> ".mml") (crlf text) "text/plain"
+  onSave "#btnSaveMidi" \name text -> do
     bank <- Ref.read env.bank
     let r = Midi.fromMML text (gmOf bank)
     showErrors r.errors
-    D.downloadBytes (b <> ".mid") r.bytes "audio/midi"
-  D.on' "#btnSaveXml" "click" do
-    b <- baseName
-    text <- D.getValue mml
+    D.downloadBytes (name <> ".mid") r.bytes "audio/midi"
+  onSave "#btnSaveXml" \name text -> do
     bank <- Ref.read env.bank
-    let r = MX.fromMML text { title: b, gmOf: gmOf bank, patchName: \i -> maybe "" _.name (A.index bank i) }
+    let r = MX.fromMML text { title: name, gmOf: gmOf bank, patchName: \i -> maybe "" _.name (A.index bank i) }
     showErrors r.errors
-    D.downloadText (b <> ".musicxml") r.text "application/vnd.recordare.musicxml+xml"
-  -- 楽譜に書く作曲者 (編集中の曲では分からないので空)
-  let
-    about = do
-      v <- D.getValue songSel
-      entry <- A.find (\e -> e.value == v) <$> Ref.read pk.entries
-      b <- baseName
-      pure { title: maybe b _.name entry, composer: maybe "" _.composer entry }
-  D.on' "#btnSavePdf" "click" do
-    b <- baseName
-    song <- about
-    text <- D.getValue mml
+    D.downloadText (name <> ".musicxml") r.text "application/vnd.recordare.musicxml+xml"
+  onSave "#btnSavePdf" \name text -> do
+    song <- about name
     btn <- D.qs "#btnSavePdf"
     label <- D.textOf btn
     let
@@ -425,23 +414,29 @@ setupSongFiles env pk songSel mml = do
     showErrors (SM.importMML text).errors
     -- ボタンの表示が変わってから始める (長い曲では、割り付けに数秒かかる)
     void $ D.setTimeout 20 $ fileOf env "pdf" song text
-      (\blob -> D.downloadBlobImpl (b <> ".pdf") blob *> done)
+      (\blob -> D.downloadBlobImpl (name <> ".pdf") blob *> done)
       (\error -> showErrors [ Txt.player.pdfFailed { error } ] *> done)
-  D.on' "#btnSaveTex" "click" do
-    b <- baseName
-    song <- about
-    text <- D.getValue mml
+  onSave "#btnSaveTex" \name text -> do
+    song <- about name
     showErrors (SM.importMML text).errors
-    fileOf env "tex" song text (D.downloadBlobImpl (b <> ".tex"))
+    fileOf env "tex" song text (D.downloadBlobImpl (name <> ".tex"))
       (\error -> showErrors [ Txt.player.texFailed { error } ])
-  fileMml <- D.qs "#fileMml"
-  D.on fileMml "change" \e -> do
-    let files = D.evFiles e
-    D.setValue fileMml "" -- 同じファイルをもう一度選べるようにする
-    for_ (A.head files) \f -> do
-      dirty <- Ref.read env.songDirty
-      ok <- if dirty then D.confirm Txt.app.confirmDiscardForFile else pure true
-      when ok $ D.readFileBytes f (openFile env (D.fileName f))
+  where
+  -- ボタンを押したら、保存するファイルの名前 (拡張子なし) と MML を渡して save を実行する
+  onSave id save = D.on' id "click" do
+    name <- baseName
+    save name =<< D.getValue mml
+  -- 曲を選んでいればその曲名、そうでなければ song
+  baseName = do
+    v <- D.getValue songSel
+    t <- D.selectedText songSel
+    let s = safeName (if fromMaybe (-1) (Int.fromString v) >= 0 then t else "song")
+    pure (if s == "" then "song" else s)
+  -- 楽譜に書く題名と作曲者 (編集中の曲では、作曲者は分からないので空)
+  about name = do
+    v <- D.getValue songSel
+    entry <- A.find (\e -> e.value == v) <$> Ref.read pk.entries
+    pure { title: maybe name _.name entry, composer: maybe "" _.composer entry }
 
 -- | 読み込んだファイルを MML 欄に入れる。MIDI と MusicXML は楽譜モデルを経て MML に変換する。
 -- | 拡張子か先頭の内容 (MIDI は MThd・RIFF) で種類を判定し、どちらでもなければ UTF-8 の MML とみなす。

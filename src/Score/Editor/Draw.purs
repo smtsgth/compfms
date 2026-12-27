@@ -460,6 +460,10 @@ drawMapAcross env mh = do
 mapRight :: Number
 mapRight = 3.0
 
+-- | 縦の全体図の、音の並びと名前の左端 (パートの色の帯の右)
+mapLeft :: Number
+mapLeft = 8.0
+
 -- | 縦の全体図で、パートの名前を書く行の高さの下限 (px)
 mapNameRow :: Number
 mapNameRow = 13.0
@@ -472,7 +476,6 @@ drawMapDown env mv = do
   contentH <- D.offsetHeight env.inner
   let
     s = st.score
-    parts = s.parts
     gutter = gutterOf (curKeyOf s)
   dv <- fitMap mv
   let cv = mv.baseCtx
@@ -487,41 +490,45 @@ drawMapDown env mv = do
     -- いま見えている範囲: 始まりの時刻と長さ (ティック)。左端の見出しの幅 (gutter) は音符がないので除く
     tA = max 0.0 ((sl - gutter) / ppt)
     tSpan = max 1.0 (cw0 / ppt - (if sl < gutter then (gutter - sl) / ppt else 0.0))
-    x0 = 8.0 -- 音の並びと名前の左端 (パートの色の帯の右)
-    noteX t = x0 + ((t - tA) / tSpan) * (dv.w - x0 - mapRight)
-  forWithIndex_ parts \r p -> do
-    let
-      y0 = vy (header + toN r * staffH)
-      y1 = vy (header + toN (r + 1) * staffH)
-      hgt = y1 - y0
-      col = trackColor p.name
-    D.setFill cv colBg
-    D.fillRect cv 0.0 y0 dv.w hgt
-    D.setFill cv col
-    D.fillRect cv 0.0 y0 mapColorBar (max 1.0 (hgt - 1.0))
-    D.setFill cv colMapSep
-    D.fillRect cv 0.0 (y1 - 1.0) dv.w 1.0
-    -- 音の並び (横は今見えている範囲だけ)
-    let
-      top = if hgt >= mapTallRow then y0 + 18.0 else y0 + 2.0 -- 高い行では、名前の下に描く
-      bottom = y1 - 3.0
-    when (bottom > top) $ drawMiniNotes cv p x0 (dv.w - mapRight) top bottom noteX (darker col (cssVar "--part-lightness-list"))
-    -- 名前とアイコン (低い行には入らないので描かない)。音の並びに重なっても読めるように、下に地の色を敷く
-    when (hgt >= mapNameRow) do
-      let
-        fs = clampN 9.0 12.0 (N.floor (hgt * 0.55))
-        ty = if hgt >= mapTallRow then y0 + 9.0 else y0 + hgt / 2.0 -- 文字の中心の高さ
-        wide = dv.w >= mapWideWidth
-      D.setFont cv (uiFont ("bold " <> fmtNum fs <> "px"))
-      D.setTextBaseline cv "middle"
-      D.setTextAlign cv "left"
-      tw <- D.measureText cv p.name
-      D.setFill cv colMapNameBg
-      D.fillRect cv (x0 - 1.0) (ty - fs / 2.0 - 1.0) (min (dv.w - 8.0) (tw + (if wide then 22.0 else 4.0))) (fs + 2.0)
-      D.setFill cv colMapName
-      D.fillText cv p.name x0 (ty + 0.5)
-      when wide $ Icons.draw cv (partIconKey p) (x0 + tw + 4.0) (ty - 7.0) 14.0
+    noteX t = mapLeft + ((t - tA) / tSpan) * (dv.w - mapLeft - mapRight)
+  forWithIndex_ s.parts \r p -> do
+    let y0 = vy (header + toN r * staffH)
+    drawMapRow cv p noteX dv.w y0 (vy (header + toN (r + 1) * staffH))
   Ref.write false env.mapDirty
+
+-- | 縦の全体図の 1 行 (y0〜y1、幅 w): 地の色、パートの色の帯、下の区切り線、音の並び、名前とアイコン。
+-- | noteX は時刻 → x (横は、いま楽譜に見えている範囲だけを描く)
+drawMapRow :: D.Ctx -> Part -> (Number -> Number) -> Number -> Number -> Number -> Effect Unit
+drawMapRow cv p noteX w y0 y1 = do
+  let
+    hgt = y1 - y0
+    col = trackColor p.name
+  D.setFill cv colBg
+  D.fillRect cv 0.0 y0 w hgt
+  D.setFill cv col
+  D.fillRect cv 0.0 y0 mapColorBar (max 1.0 (hgt - 1.0))
+  D.setFill cv colMapSep
+  D.fillRect cv 0.0 (y1 - 1.0) w 1.0
+  -- 音の並び (横は今見えている範囲だけ)
+  let
+    top = if hgt >= mapTallRow then y0 + 18.0 else y0 + 2.0 -- 高い行では、名前の下に描く
+    bottom = y1 - 3.0
+  when (bottom > top) $ drawMiniNotes cv p mapLeft (w - mapRight) top bottom noteX (darker col (cssVar "--part-lightness-list"))
+  -- 名前とアイコン (低い行には入らないので描かない)。音の並びに重なっても読めるように、下に地の色を敷く
+  when (hgt >= mapNameRow) do
+    let
+      fs = clampN 9.0 12.0 (N.floor (hgt * 0.55))
+      ty = if hgt >= mapTallRow then y0 + 9.0 else y0 + hgt / 2.0 -- 文字の中心の高さ
+      wide = w >= mapWideWidth
+    D.setFont cv (uiFont ("bold " <> fmtNum fs <> "px"))
+    D.setTextBaseline cv "middle"
+    D.setTextAlign cv "left"
+    tw <- D.measureText cv p.name
+    D.setFill cv colMapNameBg
+    D.fillRect cv (mapLeft - 1.0) (ty - fs / 2.0 - 1.0) (min (w - 8.0) (tw + (if wide then 22.0 else 4.0))) (fs + 2.0)
+    D.setFill cv colMapName
+    D.fillText cv p.name mapLeft (ty + 0.5)
+    when wide $ Icons.draw cv (partIconKey p) (mapLeft + tw + 4.0) (ty - 7.0) 14.0
 
 -- | 全体図 (横 = 曲全体の音の並び、縦 = パートの一覧) を更新する。
 -- |

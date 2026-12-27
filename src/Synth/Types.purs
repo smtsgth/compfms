@@ -30,7 +30,6 @@ module Synth.Types
   , sustainMax
   , totalLevelStepDb
   , maxRate
-  , attackSeconds
   , dbPerSample
   , attackCoef
   , sustainDb

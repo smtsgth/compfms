@@ -5,7 +5,6 @@
 -- | 表示するときは絵の実際の範囲を測り、枠いっぱいに合わせる。
 module Icons
   ( Layer
-  , icons
   , keyOf
   , keyOfPatch
   , svg
