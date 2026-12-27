@@ -14,7 +14,8 @@
 -- |   - 時刻は 4 分音符 = 48 ティックに直して丸める (5 連符なども、位置のずれは 1 ティック以内)
 -- |   - 移調楽器は実際に鳴る高さに直す
 -- |   - 強弱記号 = 音量、スタッカート = 短いゲート、スラーとテヌート = 切らないゲート
--- |   - 装飾音 (音価のない小さな音符) は省く。拍子は曲の先頭のものだけを使う
+-- |   - 装飾音 (音価のない小さな音符) は、次の音の頭に短く入れる (次の音がその分短くなる。詳しくは placeGraces)
+-- |   - 拍子は曲の先頭のものだけを使う
 module MusicXml
   ( Xml
   , readTree
@@ -275,6 +276,16 @@ type Reading =
   , tempos :: Array { at :: Number, bpm :: Number }
   , marks :: Marks
   , dropped :: { grace :: Int, drums :: Int }
+  , graces :: Array Grace -- まだ置いていない装飾音 (次の音を待っている)
+  , stolen :: Number -- 今の音 (和音) の頭から、装飾音に使った長さ
+  }
+
+-- | 装飾音 1 つ (和音なら、同時に鳴る音をまとめて 1 つ)。at と len は置くときに決める
+type Grace =
+  { voice :: String
+  , notes :: Array MNote
+  , long :: Maybe Number -- 長い前打音 (斜線のないもの) に書かれた音符の長さ
+  , early :: Boolean -- 前の音の終わりに入れる指定があるか (後打音)
   }
 
 -- | MusicXML の木を楽譜モデルに変換する。title は曲名 (書かれていれば)
@@ -347,12 +358,14 @@ readPart insts xs =
   where
   initial =
     { divisions: 1.0, transpose: 0, vel: baseVelocity, slurs: Map.empty, meters: [], key: Nothing, clefs: Map.empty, shared: Set.empty, index: 0
-    , cursor: 0.0, end: 0.0, chordAt: 0.0, voiceEnds: Map.empty, notes: Nil, dynamics: [], tempos: [], marks: noMarks, dropped: { grace: 0, drums: 0 }
+    , cursor: 0.0, end: 0.0, chordAt: 0.0, voiceEnds: Map.empty, notes: Nil, dynamics: [], tempos: [], marks: noMarks, dropped: { grace: 0, drums: 0 }, graces: [], stolen: 0.0
     }
   step acc x =
     let
-      st0 = acc.st { cursor = 0.0, end = 0.0, chordAt = 0.0, voiceEnds = Map.empty, notes = Nil, dynamics = [], tempos = [], marks = noMarks, dropped = { grace: 0, drums: 0 } }
-      st = foldl (readElement insts) st0 (allKids x)
+      st0 = acc.st { cursor = 0.0, end = 0.0, chordAt = 0.0, voiceEnds = Map.empty, notes = Nil, dynamics = [], tempos = [], marks = noMarks, dropped = { grace: 0, drums: 0 }, graces = [], stolen = 0.0 }
+      read = foldl (readElement insts) st0 (allKids x)
+      -- 小節の終わりに残った装飾音は、その声部の最後の音の終わりに入れる
+      st = gracesBefore (\v -> Map.lookup v read.voiceEnds) read
       dyns = sortWithImpl (\a b -> a.at - b.at) st.dynamics
       -- 音の強さ: 音に書かれた値、なければその時刻までの最後の強弱記号、なければ小節の前から続く強弱
       withVel n = if n.vel >= 0.0 then n else n { vel = foldl (\v d -> if d.at <= n.at then d.vel else v) acc.st.vel dyns }
@@ -509,13 +522,14 @@ readBarline st x = foldl one st (allKids x)
 readNote :: Array Instrument -> Reading -> Xml -> Reading
 readNote insts st0 x =
   if has "grace" x then
-    if has "rest" x then st0 else (readSlurs voice st0 x) { dropped = st0.dropped { grace = st0.dropped.grace + 1 } }
+    if has "rest" x || has "cue" x then st0 else readGrace
   else
       let
         chord = has "chord" x
         len = duration st0 x
         start = if chord then st0.chordAt else st0.cursor
-        st1 = readSlurs voice st0 x
+        -- 和音の 2 つ目からの音は、装飾音に使った長さ (stolen) を最初の音とそろえる
+        st1 = readSlurs voice (if chord then st0 else st0 { stolen = 0.0 }) x
         slurred = any (_ == voice) (Map.values st1.slurs)
         -- 声部が前の音の終わりより前に戻っていれば、別の五線と同じ番号を使っている
         overlaps = not chord && maybe false (\e -> start < e - 0.5) (Map.lookup voice st1.voiceEnds)
@@ -527,11 +541,37 @@ readNote insts st0 x =
         st3 = if chord then st2 else advance len st2
         sounding = len > 0.0 && not (has "rest" x) && not (has "cue" x)
       in
-        if not sounding then st3
+        -- 装飾音の次が休符なら、前の音の終わりに入れる
+        if not sounding then if chord then st3 else gracesBefore (at' start voice) st3
         else case pitchOf insts st3.transpose x of
           Nothing -> st3 { dropped = st3.dropped { drums = st3.dropped.drums + 1 } }
-          Just p -> st3 { notes = noteAt p start len slurred : st3.notes }
+          Just p ->
+            let
+              n = noteAt p start len slurred
+              st4 = if chord then st3 else placeGraces n st3
+            in
+              st4 { notes = n { at = start + st4.stolen, len = len - st4.stolen } : st4.notes }
   where
+  -- 装飾音は、次の音が決まるまで graces にためておく
+  readGrace =
+    let
+      st = readSlurs voice st0 x
+      grace = kid "grace" x
+      mark k = grace >>= attr k
+      add p =
+        let n = noteAt p 0.0 0.0 (any (_ == voice) (Map.values st.slurs))
+        in case A.unsnoc st.graces of
+          Just { init, last } | has "chord" x -> A.snoc init last { notes = A.snoc last.notes n }
+          _ -> A.snoc st.graces
+            { voice
+            , notes: [ n ]
+            , long: if mark "slash" == Just "yes" || isJust (mark "steal-time-previous") then Nothing else kidText "type" x >>= noteTypeTicks
+            , early: isJust (mark "steal-time-previous")
+            }
+    in
+      case pitchOf insts st.transpose x of
+        Just p -> st { graces = add p }
+        Nothing -> st { dropped = st.dropped { drums = st.dropped.drums + 1 } }
   voice = fromMaybe "1" (kidText "voice" x)
   articulations = A.concatMap (map nameOf <<< A.concatMap allKids <<< kids "articulations") (kids "notations" x)
   ties = A.mapMaybe (attr "type") (kids "tie" x)
@@ -552,6 +592,70 @@ readNote insts st0 x =
     , tieStart: A.elem "start" ties
     , tieStop: A.elem "stop" ties
     }
+
+-- ---------------------------------------------------------------- 装飾音
+-- | 短い装飾音 1 つの長さ (32 分音符)
+graceTicks :: Number
+graceTicks = tpq / 8.0
+
+-- | 装飾音に使ってよいのは、その音を短くされる音の長さの半分まで
+graceShare :: Number
+graceShare = 0.5
+
+-- | 長さ len の音から count 個の短い装飾音を取るときの、1 つの長さ (1 ティックより短くなるなら 0)
+graceLen :: Number -> Int -> Number
+graceLen len count = min graceTicks (N.floor (len * graceShare / toN count))
+
+-- | 装飾音を時刻 at から順に並べた音
+graceNotes :: Number -> Number -> Array Grace -> Array MNote
+graceNotes start len = A.concat <<< A.mapWithIndex (\i g -> map (_ { at = start + toN i * len, len = len }) g.notes)
+
+-- | 主な音 n の前に書かれた装飾音を置く。
+-- |   - 普通は拍の頭に置いて、n をその分だけ遅らせる (遅らせる長さが stolen)
+-- |   - 1 つだけで斜線がなければ長い前打音とみなし、書かれた長さで弾く (n の半分まで)
+-- |   - 後打音の指定があるときや、n が前の音からタイで続いているときは、前の音の終わりに入れる
+-- |   - ドラムは、主な音の拍がずれないように、直前に入れる
+placeGraces :: MNote -> Reading -> Reading
+placeGraces n st =
+  if A.null mine then st
+  else if n.drum >= 0 then put (n.at - total graceTicks) graceTicks st
+  else if (n.tieStop && not tied) || each < 1.0 then before
+  else if A.any _.early mine && before.dropped.grace == st.dropped.grace then before
+  else put n.at each st { stolen = total each }
+  where
+  mine = A.filter (\g -> g.voice == n.voice) st.graces
+  before = gracesBefore (at' n.at n.voice) st
+  total len = len * toN (A.length mine)
+  -- 装飾音から n へタイでつながっているか
+  tied = A.any (A.any _.tieStart <<< _.notes) mine
+  each = case mine of
+    [ { long: Just len } ] -> min len (N.floor (n.len * graceShare))
+    _ -> graceLen n.len (A.length mine)
+  put start len s = s
+    { notes = foldl (flip Cons) s.notes (graceNotes start len mine)
+    , graces = A.filter (\g -> g.voice /= n.voice) s.graces
+    }
+
+-- | gracesBefore に渡す時刻: 声部 voice だけを時刻 t に置く
+at' :: Number -> String -> String -> Maybe Number
+at' t voice v = if v == voice then Just t else Nothing
+
+-- | 残っている装飾音を、時刻 timeOf (声部ごと。Nothing の声部はそのまま残す) で終わる前の音の終わりに入れる
+-- | (前の音がその分短くなる)。前の音がないか、短くできなければ省く
+gracesBefore :: (String -> Maybe Number) -> Reading -> Reading
+gracesBefore timeOf st = foldl one st { graces = A.filter (not <<< isJust <<< timeOf <<< _.voice) st.graces } (A.nub (map _.voice picked))
+  where
+  picked = A.filter (isJust <<< timeOf <<< _.voice) st.graces
+  one s voice =
+    let
+      mine = A.filter (\g -> g.voice == voice) picked
+      end = fromMaybe 0.0 (timeOf voice)
+      isPrev m = m.voice == voice && m.drum < 0 && not m.tieStart && N.abs (m.at + m.len - end) < 0.5
+      each = foldl (\e m -> if isPrev m then min e (graceLen m.len (A.length mine)) else e) graceTicks s.notes
+      total = each * toN (A.length mine)
+    in
+      if each < 1.0 || not (any isPrev s.notes) then s { dropped = s.dropped { grace = s.dropped.grace + foldl (\c g -> c + A.length g.notes) 0 mine } }
+      else s { notes = foldl (flip Cons) (map (\m -> if isPrev m then m { len = m.len - total } else m) s.notes) (graceNotes (end - total) each mine) }
 
 -- | 音符に付いたスラーの始まりと終わりを、かかっているスラーに反映する (終わりの音には、もうかかっていない)
 readSlurs :: String -> Reading -> Xml -> Reading
@@ -669,7 +773,7 @@ performPart played p = A.fromFoldable (Map.values r.notes)
     Just m -> foldl (note pl.start) acc (sortWithImpl (\a b -> a.at - b.at) m.notes)
   note start acc n =
     let
-      tick = N.round (start + n.at)
+      tick = max 0.0 (N.round (start + n.at)) -- ドラムの装飾音は、曲の頭より前になることがある
       end = max (tick + 1.0) (N.round (start + n.at + n.len))
       before = if n.tieStop then A.find (\i -> maybe false (\b -> N.abs (b.tick + b.len - tick) <= 1.0) (Map.lookup i acc.notes)) (fromMaybe [] (Map.lookup n.note acc.open)) else Nothing
       idx = fromMaybe acc.count before
