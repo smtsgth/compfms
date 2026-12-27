@@ -94,6 +94,9 @@
  * 【このファイルの並び】
  * ここから下は、画面の部品ごとの指定。1 つの部品の指定は 1 か所にまとめ、後ろで上書きしない。
  * 画面の幅で変わる指定だけは、最後の「画面の幅ごとの調整」に集める (後に書いたほうが優先されるので、最後に置く)。
+ * ただし、後に書いても、セレクタの詳しさ (id > クラス > 要素名) で負けると効かない。幅ごとの調整では、
+ * 元の指定と同じセレクタを使う。
+ * いくつもの部品で使うもの (.seg、kbd.kc、.patch-icon など) は「全体」に置く。
  */
 
 /* ================================================================== 全体 */
@@ -107,7 +110,8 @@ body {
   color: var(--text);
   font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
 }
-/* hidden 属性は、他の display 指定より優先して必ず隠す (そのため、部品ごとに [hidden] の指定を書かなくてよい) */
+/* hidden 属性は、他の display 指定より優先して必ず隠す (そのため、部品ごとに [hidden] の指定を書かなくてよい)。
+   display: flex や grid を付けた要素は、hidden 属性だけでは隠れないため、これが要る */
 [hidden] { display: none !important; }
 
 /* 等幅フォント (MML・数値の表示) */
@@ -169,7 +173,8 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .togglebtn:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pos { color: var(--dim); min-width: 12em; }
 .hint { color: var(--dim); font-size: 12px; }
-/* 1 つにつながったボタン群。.on は選ばれている状態 */
+/* 1 つにつながったボタン群。.on は選ばれている状態。
+   隣と 1px 重ねて枠線を 1 本に見せ、角は両端だけを丸くする。.on の position は、重なった枠線を隣より手前に出すため */
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; margin-left: -1px; min-width: 34px; }
 .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
@@ -180,7 +185,7 @@ input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px soli
 /* 割り当てキーの絵 (楽譜の記号ボタンの下と、鍵盤の上) */
 kbd.kc { font: 600 10px/1 ui-monospace, Consolas, monospace; color: var(--dim); background: #fff; border: 1px solid #c3cad3; border-bottom-width: 2px; border-radius: 4px; padding: 1px 4px; min-width: 14px; text-align: center; }
 button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
-/* 楽器のアイコン */
+/* 楽器のアイコン (音色編集・パートの設定・楽器の選択で使う)。絵の色は src/Icons.json で決まっている */
 .patch-icon { display: inline-flex; align-items: center; color: var(--accent); }
 
 /* ================================================================== 再生 */
@@ -323,9 +328,11 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .score-tools2 { margin-bottom: 10px; }
 .score-tools .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; align-self: center; }
 .score-tools button { padding: 3px 6px; }
+/* 記号のボタンは数が多いので、つながったボタンの最小の幅を、ほかの所 (34px) より狭くする */
 .score-tools .seg button { display: inline-flex; min-width: 30px; }
 .score-tools button.hask { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-bottom: 3px; }
 .kico { vertical-align: -2px; margin-right: 2px; } /* ボタンの文字と並べる小さなアイコン */
+/* 音符のボタン。音符の字形を持つフォントを順に試す */
 #scLens button { font-family: "Segoe UI Symbol", "Noto Music", "Apple Symbols", serif; font-size: 25px; line-height: 1; padding: 2px 4px 3px; min-width: 34px; }
 /* 移調の欄 (楽譜のツールバーの下に開く)。ボタンの ▸ ▾ は開閉の状態 */
 #scTranspose::after { content: " ▸"; white-space: pre; }
@@ -341,9 +348,11 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 /* 本体: パートの一覧と設定 (.parts-col) と、楽譜 (.score-main)。
    一覧を閉じているとき (.collapsed) は、開くボタンだけを楽譜のすぐ上に置く (小節番号や五線に重ねない)。
    開いたとき (.parts-open) は楽譜の左側に並べ、楽譜はその分だけ右にずれる。狭い画面では、楽譜の上に幅いっぱいで出す */
+/* (.collapsed と .parts-open は、src/Score/Editor.purs の setupFolding が一緒に切り替える) */
 .score-body { position: relative; }
 .score-body.parts-open { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; align-items: start; }
 .parts-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* 開いているときだけ、枠と余白を付けて 1 つの箱に見せる */
 .parts-col:not(.collapsed) { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 6px; }
 .parts-col.collapsed { margin-bottom: 6px; }
 .parts-col.collapsed > :not(.parts-head), .parts-col.collapsed .parts-head button:not(#scInspToggle) { display: none; }
@@ -351,6 +360,7 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .parts-head b, .parts-head button, .parts-head .hint { white-space: nowrap; }
 .parts-head button { padding: 2px 8px; }
 .parts-head .grow { flex: 1 0 100%; height: 0; } /* ここで行を変える */
+/* 開閉のボタンと、パート・ドラムを加えるボタン。id で指定しているので、上の .parts-head button より優先される */
 #scInspToggle { padding: 2px 8px; min-height: 0; font-size: 12.5px; font-weight: 700; background: rgba(255, 255, 255, 0.92); }
 #scAddPart, #scAddDrum { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; }
 /* パートの一覧 (.prt は 1 行。.cur が選択中)。.inspector は選んだパートの設定欄、.irow はその 1 行 */
@@ -373,8 +383,10 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .irow.patchrow select { grid-column: 3; }
 .irow.patchrow .patch-icon { justify-content: center; }
 .irow.clefrow { grid-template-columns: 58px 1fr; }
+/* .irow span (数値の表示) の右寄せが、ボタンの組にも効いてしまうので戻す */
 .irow.clefrow .seg { text-align: left; }
 .irow.clefrow .seg button { text-align: center; padding: 3px 8px; font-size: 12px; }
+/* 音部記号の字は小さく見えるので、「自動」の文字より大きくする */
 .irow.clefrow .seg button[data-clef="treble"], .irow.clefrow .seg button[data-clef="bass"] { font-size: 20px; line-height: 1.1; padding: 1px 12px; }
 /* 楽譜 + 右の縦ミニマップ + 下の横ミニマップの格子 */
 .score-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 64px; grid-template-rows: auto 56px; gap: 6px; }
@@ -409,11 +421,13 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .pad b { font-size: 15px; color: #d53f8c; }
 .pad .padico { display: block; width: 24px; height: 24px; line-height: 0; }
 .pad .padico svg { width: 24px; height: 24px; }
+/* 名前は幅を 100% にして、必ず次の行に置く */
 .pad span { flex: 1 0 100%; text-align: center; font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; max-width: 100%; }
 .pad.lit { background: #fde2ef; border-color: #d53f8c; }
 
 /* 鍵盤とピアノロールは kbd-inner の幅いっぱいに置く。最小幅より狭い画面では、横にスクロールする */
 .kbd-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* (最小の幅はここだけに付ける。中のピアノロール・キーの絵・鍵盤は、すべてこの幅に合わせて伸び縮みするので、位置がずれない) */
 .kbd-inner { position: relative; min-width: 640px; }
 /* 落下式ピアノロール (canvas)。鍵盤と同じ幅で、鍵盤の真上に置く */
 .kbd-fall { display: block; width: 100%; height: 150px; background: var(--roll-bg); border-radius: 6px 6px 0 0; }
@@ -443,6 +457,7 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 /* タブ。.cats は上段 (作曲者)、.subtabs は下段 (グループ)。
    ボタンはラベルの途中で折り返さない (入りきらないときはボタンごと次の行へ) */
 .tabs { flex: none; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; max-height: 30vh; overflow-y: auto; }
+/* 2 段のタブと曲の一覧が箱に収まるように、段ごとに高さの上限を決め、入りきらない分はその段の中でスクロールする */
 .tabs.cats { max-height: 20vh; gap: 4px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
 .tabs.subtabs { max-height: 18vh; }
 .tabs button { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -450,9 +465,11 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .tabs .cat { padding: 3px 9px; border-radius: 14px; font-size: 12.5px; font-weight: 500; }
 .tabs .tab.on, .tabs .cat.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .tabs .cat.on { font-weight: 600; }
+/* 下段の選択中は薄い色にして、上段と見分けられるようにする */
 .tabs.subtabs .tab.on { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 
 /* 曲の一覧 (格子)。列の幅は、曲名の長さに合わせて JS が決める。.pl は曲リストのタブ (1 列) */
+/* flex: 1 1 0 で、箱の残りの高さをすべて使う (曲が少なくても多くても、箱の大きさは変わらない) */
 .songlist { flex: 1 1 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; align-content: start; min-height: 120px; }
 .songlist.pl { grid-template-columns: 1fr; }
 .songlist .empty { color: var(--dim); grid-column: 1 / -1; }
@@ -460,6 +477,7 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 /* 曲のボタン: 1 行目に曲名と長さ、その下に作曲者と読み (.len と .by の指定は「曲リスト一覧」の所) */
 .songlist .song { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline; gap: 1px 8px; text-align: left; background: var(--field); overflow-wrap: anywhere; }
 .songlist .song.cur { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+/* 右の小さなボタンの分を除いた、残りの幅いっぱい */
 .songlist .songrow .song { flex: 1; min-width: 0; }
 .songlist .song .yomi { grid-column: 1 / -1; font-size: 11px; font-weight: 400; color: var(--dim); line-height: 1.35; }
 .dlg.noyomi .yomi { display: none; }
@@ -478,7 +496,9 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 
 /* 楽器の選択 (.patchlist は .songlist と一緒に付けるので、違う所だけを書く) */
 .dlg-box.patchbox { height: auto; max-height: min(88vh, 640px); width: min(760px, 100%); }
+/* 楽器は 1 系統が 8 個ほど (ドラムはもう少し多い) なので、箱を固定の高さにせず、中身に合わせて縮める */
 .patchlist { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); min-height: 0; flex: 0 1 auto; }
+/* 曲のボタンの格子をやめて、アイコンと名前を横に並べる */
 .songlist .song.patchbtn { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
 .patchbtn .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -490,6 +510,8 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 
 /* ================================================================== 画面の幅ごとの調整 */
 
+/* 2 つの @media は、狭いほうを後に書く。700px 以下では両方が効き、同じ指定は後のほう (スマートフォン用) が優先される。
+   境目を変えるときは、src/ の JS には幅の判定がないので、ここだけを直せばよい */
 /* 画面が狭いとき (〜1000px): 楽譜とパート一覧・プレイヤーの MML と状態を 1 列にし、オペレータは 2 列、ドラムパッドは 6 列にする。
  * スコープとパートの状態は横に並べる */
 @media (max-width: 1000px) {
@@ -525,6 +547,7 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
   .plhead { flex-wrap: wrap; justify-content: flex-end; } /* リストの名前を 1 行目、ほかを 2 行目に */
   .plhead .pltoggle { flex: 1 1 100%; }
   #mml { min-height: 200px; font-size: 12.5px; }
+  /* 1000px 以下で横に並べたスコープとパートの状態を、また縦に戻す */
   .side { flex-direction: column; }
   #scope { width: 100%; height: 80px; }
   .help { font-size: 13px; }
@@ -551,9 +574,11 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
   .kbd-tools .hint { display: none; }
   .pads { gap: 4px; }
   .pad { padding: 6px 0; }
+  /* 指で弾けるように、鍵盤の幅と高さを広げる (はみ出す分は横にスクロール) */
   .kbd-inner { min-width: 760px; }
   .kbd-fall { height: 110px; }
   .keyboard { height: 150px; }
   /* ダイアログ */
+  /* タブは数が多いので、上の「ボタンを高くする」の対象から外す */
   .tabs button { min-height: 0; }
 }
