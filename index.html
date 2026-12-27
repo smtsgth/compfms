@@ -52,8 +52,8 @@
           <button id="btnStop" title="Esc">■ 停止</button>
           <button id="btnPrev" title="曲リストの前の曲">⏮</button>
           <button id="btnNext" title="曲リストの次の曲">⏭</button>
-          <label class="check" title="曲リストの順に、曲が終わると次の曲へ進みます"><input type="checkbox" id="chkList"> リスト再生</label>
-          <label class="check"><input type="checkbox" id="chkLoop" checked> ループ</label>
+          <label class="togglebtn" title="曲リストの順に、曲が終わると次の曲へ進みます"><input type="checkbox" id="chkList"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11M3 11h11M3 16h7"/><path d="M15 13.5v7l6-3.5z" fill="currentColor"/></svg>リスト再生</label>
+          <label class="togglebtn"><input type="checkbox" id="chkLoop" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12V9.5A3.5 3.5 0 0 1 7.5 6H19M16 2.5L19.5 6 16 9.5M20 12v2.5a3.5 3.5 0 0 1-3.5 3.5H5M8 14.5L4.5 18 8 21.5"/></svg>ループ</label>
           <label class="inline" title="演奏で同時に鳴らすメロディの音数の上限。重いときは小さくします。超えると、一番古く鳴り始めた音から消えます (WAV 書き出しには影響しません)">同時発音数 <select id="polyLimit"><option value="224">制限なし</option><option value="128">128</option><option value="96">96</option><option value="64">64</option><option value="48">48</option><option value="32">32</option><option value="16">16</option></select></label>
           <span id="position" class="mono pos">0:00.0 / 0:00.0</span>
           <!-- ファイルの入出力: MML・MIDI・MusicXML を開く、MML・MIDI・MusicXML・WAV に保存する -->
@@ -62,13 +62,20 @@
             <button id="btnSaveMml" title="MML をファイルに保存">MML 保存</button>
             <button id="btnSaveMidi" title="スタンダード MIDI ファイル (.mid) に書き出す">MIDI 保存</button>
             <button id="btnSaveXml" title="MusicXML ファイル (.musicxml) に書き出す。MuseScore・Finale・Sibelius などの楽譜ソフトで開けます">MusicXML 保存</button>
+            <button id="btnSavePdf" title="楽譜を A4 の PDF ファイルに書き出す (印刷用)">PDF 保存</button>
+            <button id="btnSaveTex" title="楽譜を TeX ファイル (.tex、MusiXTeX) に書き出す。TeX Live で組版できます">TeX 保存</button>
             <button id="btnWav">WAV 書き出し</button>
+            <!-- PDF / TeX の楽譜に書く題名と作曲者名の表記 (曲リストの一括出力でも使う。原題と英語は songs/titles.json) -->
+            <label class="inline" title="PDF / TeX の楽譜に書く曲名の表記。内蔵のクラシック曲で選べます (一括出力にも使います)">楽譜の題名 <select id="sheetTitleLang"><option value="ja">日本語</option><option value="orig">原題</option><option value="en">英語</option></select></label>
+            <label class="inline" title="PDF / TeX の楽譜に書く作曲者名の表記 (一括出力にも使います)">作曲者名 <select id="sheetComposerLang"><option value="ja">日本語</option><option value="orig">原名</option><option value="en">英語</option></select></label>
           </span>
         </div>
       </div>
       <!-- 曲リスト一覧: 作業中の曲リストと、名前を付けて保存した曲リスト。それぞれ曲の一覧を開閉できる (中身は src/App/SongPicker.purs の renderLists が作る) -->
       <div class="playlists">
         <h3>曲リスト一覧</h3>
+        <!-- 一括出力の進み具合と、中止のボタン (出力していない間は隠す) -->
+        <div id="listExport" class="listexport" hidden><span id="listExportText" role="status"></span><button id="listExportCancel" class="mini">中止</button></div>
         <div id="playLists"></div>
       </div>
       <div class="player-body">
@@ -191,8 +198,8 @@
         <button id="scTempoAt" title="カーソル位置でテンポを変える">テンポ変更…</button>
         <label class="inline">小節数 <input type="number" id="scBars" min="1" max="999" value="8" class="num"></label>
         <label class="inline">拡大 <input type="range" id="scZoom" min="0.3" max="3" step="0.05" value="1"></label>
-        <label class="check"><input type="checkbox" id="scFollow" checked> 再生位置を追う</label>
-        <label class="check" title="楽譜の右のパート一覧 (ミニマップ) を出す / 隠す"><input type="checkbox" id="scVMapOn" checked> 右の小地図</label>
+        <label class="togglebtn"><input type="checkbox" id="scFollow" checked><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>再生位置を追う</label>
+        <label class="togglebtn" title="楽譜の右のパート一覧 (ミニマップ) を出す / 隠す"><input type="checkbox" id="scVMapOn" checked><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M17 8h2M17 11.5h2M17 15h2M6 9h6M6 12h6M6 15h6"/></svg>右の小地図</label>
         <span id="scStatus" class="hint mono"></span>
       </div>
       <div class="score-body">
@@ -248,7 +255,7 @@
             <tr><th>ドラッグ</th><td>選択モード: 範囲選択。Shift+クリックで選択に追加</td></tr>
             <tr><th>C D E F G A B</th><td>カーソル位置に音符を入力 (直前の音に近いオクターブ、調号どおりの高さ)。Shift で半音上げる。リズムパートでは B S H O C Y T M L P W K F G U N X Q でドラム (Shift を押しながらで直前の打撃に重ねる)</td></tr>
             <tr><th>H / 和音</th><td>和音入力の切り替え。オンのときはクリックした位置の音に重ね、キー入力では直前の和音の一番上の音の上に重ねる (Alt を押しながらでも同じ)</td></tr>
-            <tr><th>ミニマップ</th><td>右はパートの一覧、下は曲全体。枠が今見えている範囲で、クリック・ドラッグでそこへ移動。右は「右の小地図」のチェックを外すと隠れ、楽譜が広くなる</td></tr>
+            <tr><th>ミニマップ</th><td>右はパートの一覧、下は曲全体。枠が今見えている範囲で、クリック・ドラッグでそこへ移動。右は「右の小地図」の釦で隠すと、楽譜が広くなる</td></tr>
             <tr><th>タッチ操作</th><td>タップで入力・選択、1 本指でスクロール、選択した音符をなぞって移動、2 本指で拡大縮小</td></tr>
             <tr><th>1〜6 . /</th><td>音符の長さ (全〜32 分)、付点、3 連符。音符を選択中なら選択した音符の長さを変える</td></tr>
             <tr><th>R</th><td>休符 (カーソル位置の音を消して進む)</td></tr>
@@ -304,7 +311,7 @@
           <button id="octUp" title="→">▶</button>
           <span class="inline">キー表示 <span class="seg" id="kbdHintBtns"><button type="button" class="toggle" data-row="upper" title="上段のキー (Q〜P) を鍵盤に表示 / 非表示">上段</button><button type="button" class="toggle" data-row="lower" title="下段のキー (Z〜/) を鍵盤に表示 / 非表示">下段</button></span></span>
           <!-- ピアノロールの表示の入切 -->
-          <label class="inline check" title="演奏中の音符を鍵盤の上に落ちる棒で表示します"><input type="checkbox" id="kbdFallOn" checked> ピアノロール</label>
+          <label class="togglebtn" title="演奏中の音符を鍵盤の上に落ちる棒で表示します"><input type="checkbox" id="kbdFallOn" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h18v6H3zM9 15v6M15 15v6"/><path d="M5 5h2.5v7H5zM10.7 2h2.5v6h-2.5zM16.5 7H19v5h-2.5z" fill="currentColor"/></svg>ピアノロール</label>
           <label class="inline" title="ピアノロールを 1 秒に何回描き直すか。大きいほど滑らかで、負荷が増えます">fps <input type="range" id="rollFps" min="15" max="60" step="1" value="15"><span id="rollFpsV" class="mono">15</span></label>
           <label class="inline" title="ピアノロールの縦の長さ。長くすると、先の音まで見えます">ロールの高さ <input type="range" id="rollHeight" min="80" max="600" step="10" value="150"></label>
           <label class="inline">ベロシティ <input type="range" id="velocity" min="1" max="127" value="100"></label>
@@ -323,7 +330,7 @@
     <div class="dlg-box" role="dialog" aria-label="曲の選択">
       <div class="dlg-head">
         <input type="text" id="songFilter" placeholder="曲名・読みで絞り込み">
-        <label class="check" title="曲名の下に読み (ひらがな) を表示します。表示しなくても、読みで絞り込めます"><input type="checkbox" id="songYomi" checked> 読み</label>
+        <label class="togglebtn" title="曲名の下に読み (ひらがな) を表示します。表示しなくても、読みで絞り込めます"><input type="checkbox" id="songYomi" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M7.5 4v3M4.5 18c5-1 7-4 7.5-7M5.5 11c1 3 3 5 6 7M16 6h5M16 11h5M16 16h5"/></svg>読み</label>
       </div>
       <div class="patch-top">
         <div id="songCats" class="tabs cats"></div>

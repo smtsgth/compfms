@@ -162,6 +162,9 @@ export const downloadBlobImpl = (name) => (blob) => () => { downloadBlob(name, b
 export const textBlobUrl = (text) => (type) => () => URL.createObjectURL(new Blob([text], { type }));
 // 文字列を data: URL (中身をそのまま書き込んだ URL) にする。Blob URL のワークレットを読み込めないとき (file:// で開いた Chromium 系のブラウザ) に使う
 export const textDataUrl = (text) => (type) => `data:${type};charset=utf-8,${encodeURIComponent(text)}`;
+// 文字列 (UTF-8) とバイト列から Blob を作る (ZIP にまとめるファイル用)
+export const textBlob = (text) => (type) => new Blob([text], { type });
+export const bytesBlob = (bytes) => (type) => new Blob([new Uint8Array(bytes)], { type });
 // ArrayBuffer から Blob を作る (WAV の保存用)
 export const bufferBlob = (buf) => (type) => new Blob([buf], { type });
 

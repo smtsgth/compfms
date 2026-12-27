@@ -103,7 +103,7 @@ buildEditor env = do
     col <- D.createElement "div"
     D.setClassName col "op"
     D.setHTML col ("<div class=\"ophead\"><span class=\"opname\">OP" <> show (i + 1) <> "</span><span class=\"oprole\"></span>"
-      <> "<label class=\"check am\" title=\"" <> Txt.patchEditor.amTip <> "\"><input type=\"checkbox\"> AM</label></div>"
+      <> "<label class=\"togglebtn am\" title=\"" <> Txt.patchEditor.amTip <> "\"><input type=\"checkbox\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 12h2l1.5-3 2 7 2.5-12 2.5 16 2.5-12 2 7 1.5-3h2.5\"/></svg>AM</label></div>"
       <> "<canvas class=\"env\"></canvas>"
       <> "<label class=\"prow wave\" title=\"" <> Txt.patchEditor.waveTip <> "\"><span class=\"plabel\">" <> Txt.patchEditor.wave <> "</span><select></select></label>")
     waveSel <- fromMaybe col <<< toMaybe <$> D.qsIn col ".wave select"

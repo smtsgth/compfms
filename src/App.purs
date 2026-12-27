@@ -8,13 +8,13 @@ import App.Bank (preset, songKey)
 import App.Env (Env, HeldKey(..), getPatch, newEnv, showErrors)
 import App.Keyboard (setupKeyboard, updateKeyboardUI, voiceOff, voiceOn)
 import App.PatchEditor (initPatchPicker, setupPatchEditor)
-import App.Player (ensureAudio, exportWav, fmodN, fmtTime, masterGain, play, safeName, stop, updateAudioBadge, updatePlayerUI)
+import App.Player (ensureAudio, exportWav, fmodN, fmtTime, masterGain, play, renderSong, safeName, stop, updateAudioBadge, updatePlayerUI)
 import App.Visuals (Scope, drawScope, newScope)
 import App.SongPicker as SP
 import Audio as Au
 import Data.Array as A
 import Data.Either (Either(..))
-import Data.Foldable (for_)
+import Data.Foldable (for_, lookup)
 import Data.FoldableWithIndex (forWithIndex_)
 import Data.Int as Int
 import Data.Map as Map
@@ -32,6 +32,7 @@ import Mml as Mml
 import Presets (Patch, drumFirst, extFirst, maxNote, presetBank)
 import Score.Model as SM
 import SoundFont as SF
+import Score.Print as Print
 import Songs (sampleSongs)
 import UiText as Txt
 import Util (AppApi, fromCharCodes, jsonStringify, readSavedSong)
@@ -142,9 +143,10 @@ init = do
   pk <- SP.newPicker songSel
   lib <- setupSongList songSel pk
   setupPlaylist env pk
+  setupListExport env lib pk
   restoreSong env lib songSel
   setupSongSelect env lib songSel mml
-  setupSongFiles env songSel mml
+  setupSongFiles env pk songSel mml
   setupPlayback env mml
   -- 音色エディタと鍵盤
   setupPatchEditor env
@@ -235,10 +237,125 @@ setupSongSelect env lib songSel mml = do
     Ref.write editingValue env.lastSel
     markEdited env
 
--- | MML / MIDI / MusicXML ファイルの保存と読み込み。MML は改行を CRLF にそろえて保存し、
+-- | 楽譜 (PDF / TeX) に書く題名と作曲者名の表記を選ぶ欄と、選んだ値を覚える localStorage のキー。
+-- | 値は "ja" (曲の一覧と同じ日本語)、"orig" (原題・原名)、"en" (英語)
+sheetNameSelects :: Array { sel :: String, key :: String }
+sheetNameSelects = [ { sel: "#sheetTitleLang", key: "fmsynth.sheetTitle" }, { sel: "#sheetComposerLang", key: "fmsynth.sheetComposer" } ]
+
+-- | 表記を選ぶ欄に、前回選んだ値を戻し、選び直したら覚える
+setupSheetNames :: Effect Unit
+setupSheetNames = for_ sheetNameSelects \s -> do
+  el <- D.qs s.sel
+  saved <- D.lsGet s.key
+  for_ (toMaybe saved) \v -> when (A.elem v [ "ja", "orig", "en" ]) $ D.setValue el v
+  D.on el "change" \_ -> void (D.lsSet s.key =<< D.getValue el)
+
+-- | 曲名と作曲者名を、選んだ表記に置き換えて onDone に渡す。
+-- | 対訳の表 songs/titles.json (tools/make_titles.py が作る) は大きいので、日本語以外を選んだときに初めて読み、env ではなく
+-- | ブラウザのキャッシュに任せて毎回読む。表にない曲 (オリジナル曲や、開いたファイル) は、元の名前のままにする
+sheetNames :: { title :: String, composer :: String } -> ({ title :: String, composer :: String } -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+sheetNames song onDone onError = do
+  titleLang <- D.getValue =<< D.qs "#sheetTitleLang"
+  composerLang <- D.getValue =<< D.qs "#sheetComposerLang"
+  if titleLang == "ja" && composerLang == "ja" then onDone song
+  else D.fetchText "songs/titles.json"
+    ( \text ->
+        let
+          names = SP.parseNames text
+          pick lang table s = case lang, Map.lookup s table of
+            "orig", Just n -> n.orig
+            "en", Just n -> n.en
+            _, _ -> s
+        in
+          onDone { title: pick titleLang names.songs song.title, composer: pick composerLang names.composers song.composer }
+    )
+    onError
+
+-- | 曲を、選んだ形式 (SP.exportFormats の拡張子) のファイルの中身にして onDone に渡す。
+-- | PDF と WAV は出来上がるまで時間がかかるので、結果は後から届く。MML の書き間違いは、読める部分だけを書き出す
+fileOf :: Env -> String -> { title :: String, composer :: String } -> String -> (D.Blob -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+fileOf env format song@{ title } text onDone onError = do
+  bank <- Ref.read env.bank
+  let
+    patchName i = maybe "" _.name (A.index bank i)
+    withSheet use = sheetNames song (\n -> use { title: n.title, composer: n.composer, score: (SM.importMML text).score, patchName }) onError
+  case format of
+    "mid" -> onDone (D.bytesBlob (Midi.fromMML text (gmOf bank)).bytes "audio/midi")
+    "musicxml" -> onDone (D.textBlob (MX.fromMML text { title, gmOf: gmOf bank, patchName }).text "application/vnd.recordare.musicxml+xml")
+    "pdf" -> withSheet \sheet -> Print.sheetPdf sheet onDone onError
+    "tex" -> withSheet \sheet -> onDone (D.textBlob (Print.sheetTex sheet) "text/x-tex")
+    "wav" -> renderSong env (Mml.compile text) onDone onError
+    _ -> onDone (D.textBlob (crlf text) "text/plain")
+
+-- | 改行を CRLF にそろえる (Windows のメモ帳でも改行されるように)
+crlf :: String -> String
+crlf = Re.replace (Re.unsafeRegex "\\r?\\n" Re.global) "\r\n"
+
+-- | 曲リストの一括出力。1 曲ずつファイルにして、最後に 1 つの ZIP で保存する。
+-- | 進み具合は曲リスト一覧の上 (#listExport) に出す。始めた後に「中止」を押すと、作りかけの曲が終わった所でやめる。
+-- | run は出力の番号で、中止や次の出力で進む (番号が変わっていたら、古い出力は止まる)
+setupListExport :: Env -> Ref.Ref (Array SP.LibSong) -> SP.Picker -> Effect Unit
+setupListExport env lib pk = do
+  box <- D.qs "#listExport"
+  label <- D.qs "#listExportText"
+  cancel <- D.qs "#listExportCancel"
+  run <- Ref.new 0
+  let
+    say text busy = do
+      D.setText label text
+      D.setHidden box false
+      D.setHidden cancel (not busy)
+    -- 曲の MML: 内蔵の曲はそのまま、全曲版の曲は songs/ から取得する
+    textOf e onText onError = case Int.fromString e.value of
+      Just i | Just s <- A.index sampleSongs i -> onText s.mml
+      Just i -> do
+        songs <- Ref.read lib
+        case A.index songs (i - A.length sampleSongs) of
+          Just s -> D.fetchText ("songs/" <> s.file) onText onError
+          Nothing -> onError ""
+      Nothing -> onError ""
+    start name format entries = do
+      id <- Ref.modify (_ + 1) run
+      let
+        total = A.length entries
+        digits = S.length (show total)
+        number i = S.joinWith "" (A.replicate (digits - S.length (show i)) "0") <> show i
+        formatName = fromMaybe format (lookup format SP.exportFormats)
+        alive k = Ref.read run >>= \now -> when (now == id) k
+        -- 1 曲ずつ順に作る (同時に作ると、長い曲の WAV でメモリーが足りなくなるため)。
+        -- 次の曲は、画面が固まらないように、一度ブラウザに処理を返してから始める
+        step i files failed = alive case A.index entries i of
+          Nothing
+            | A.null files -> say (Txt.songPicker.exportFailed { error: skipped failed }) false
+            | otherwise -> do
+                say (Txt.songPicker.exportZip { name }) true
+                Print.zipFiles files (format /= "wav")
+                  (\zip -> alive do
+                    D.downloadBlobImpl (SP.fileSafe name <> " (" <> formatName <> ").zip") zip
+                    say (Txt.songPicker.exportDone { name, count: show (A.length files) } <> (if A.null failed then "" else " " <> skipped failed)) false)
+                  (\error -> alive (say (Txt.songPicker.exportFailed { error }) false))
+          Just e -> do
+            say (Txt.songPicker.exporting { name, format: formatName, done: show (i + 1), total: show total, song: e.name }) true
+            let
+              next files' failed' = void $ D.setTimeout 0 (step (i + 1) files' failed')
+              skip _ = next files (A.snoc failed e.name)
+            void $ D.setTimeout 0 $ textOf e
+              (\text -> alive (fileOf env format { title: e.name, composer: e.composer } text
+                (\blob -> next (A.snoc files { name: number (i + 1) <> " " <> SP.fileSafe e.name <> "." <> format, blob }) failed)
+                skip))
+              skip
+        skipped songs = Txt.songPicker.exportSkipped { songs: S.joinWith "、" songs }
+      step 0 [] []
+  D.on cancel "click" \_ -> do
+    Ref.modify_ (_ + 1) run
+    say Txt.songPicker.exportCancelled false
+  Ref.write start pk.onExport
+
+-- | MML / MIDI / MusicXML ファイルの保存と読み込み、楽譜 (PDF / TeX) の保存。MML は改行を CRLF にそろえて保存し、
 -- | MIDI と MusicXML に書き出すときに MML のエラーがあれば画面に出す
-setupSongFiles :: Env -> D.Element -> D.Element -> Effect Unit
-setupSongFiles env songSel mml = do
+setupSongFiles :: Env -> SP.Picker -> D.Element -> D.Element -> Effect Unit
+setupSongFiles env pk songSel mml = do
+  setupSheetNames
   -- 保存するファイルの名前 (曲を選んでいればその曲名、そうでなければ song)
   let
     baseName = do
@@ -249,7 +366,7 @@ setupSongFiles env songSel mml = do
   D.on' "#btnSaveMml" "click" do
     b <- baseName
     text <- D.getValue mml
-    D.downloadText (b <> ".mml") (Re.replace (Re.unsafeRegex "\\r?\\n" Re.global) "\r\n" text) "text/plain"
+    D.downloadText (b <> ".mml") (crlf text) "text/plain"
   D.on' "#btnSaveMidi" "click" do
     b <- baseName
     text <- D.getValue mml
@@ -264,6 +381,37 @@ setupSongFiles env songSel mml = do
     let r = MX.fromMML text { title: b, gmOf: gmOf bank, patchName: \i -> maybe "" _.name (A.index bank i) }
     showErrors r.errors
     D.downloadText (b <> ".musicxml") r.text "application/vnd.recordare.musicxml+xml"
+  -- 楽譜に書く作曲者 (編集中の曲では分からないので空)
+  let
+    about = do
+      v <- D.getValue songSel
+      entry <- A.find (\e -> e.value == v) <$> Ref.read pk.entries
+      b <- baseName
+      pure { title: maybe b _.name entry, composer: maybe "" _.composer entry }
+  D.on' "#btnSavePdf" "click" do
+    b <- baseName
+    song <- about
+    text <- D.getValue mml
+    btn <- D.qs "#btnSavePdf"
+    label <- D.textOf btn
+    let
+      done = do
+        D.setDisabled btn false
+        D.setText btn label
+    D.setDisabled btn true
+    D.setText btn Txt.player.pdfExporting
+    showErrors (SM.importMML text).errors
+    -- ボタンの表示が変わってから始める (長い曲では、割り付けに数秒かかる)
+    void $ D.setTimeout 20 $ fileOf env "pdf" song text
+      (\blob -> D.downloadBlobImpl (b <> ".pdf") blob *> done)
+      (\error -> showErrors [ Txt.player.pdfFailed { error } ] *> done)
+  D.on' "#btnSaveTex" "click" do
+    b <- baseName
+    song <- about
+    text <- D.getValue mml
+    showErrors (SM.importMML text).errors
+    fileOf env "tex" song text (D.downloadBlobImpl (b <> ".tex"))
+      (\error -> showErrors [ Txt.player.texFailed { error } ])
   fileMml <- D.qs "#fileMml"
   D.on fileMml "change" \e -> do
     let files = D.evFiles e

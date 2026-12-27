@@ -8,7 +8,7 @@
 -- |   中ほど: 再生パネルの曲リスト一覧 (renderLists)
 -- |   後半: ダイアログの組み立てと描画 (newPicker → render → renderSongs か renderPlaylist)
 -- | 描画は、操作のたびに中身を作り直す方式 (render)。行やボタンの処理は、描いた時点の値を使う
-module App.SongPicker (Entry, LibSong, Saved, Picker, parseLibrary, newPicker, addEntry, advance, renderLists, takePending) where
+module App.SongPicker (Entry, LibSong, Saved, Picker, exportFormats, fileSafe, parseLibrary, parseNames, newPicker, addEntry, advance, renderLists, takePending) where
 
 import Prelude
 
@@ -47,7 +47,13 @@ type Picker =
   , openLists :: Ref.Ref (Array String) -- 再生パネルで曲の一覧を開いている曲リスト (名前。空はいまの曲リスト)
   , pending :: Ref.Ref Boolean -- 曲を読み込んだら再生する
   , sel :: D.Element -- 選択欄 (#songSelect)
+  , onExport :: Ref.Ref (String -> String -> Array Entry -> Effect Unit) -- 一括出力 (リストの名前 → 形式 → 曲)。App が登録する
   }
+
+-- | 書き出しの形式: ファイルの拡張子と、選択肢に出す名前
+exportFormats :: Array (Tuple String String)
+exportFormats =
+  [ Tuple "mml" "MML", Tuple "mid" "MIDI", Tuple "musicxml" "MusicXML", Tuple "pdf" "PDF", Tuple "tex" "TeX", Tuple "wav" "WAV" ]
 
 -- | songs/index.json の 1 曲: グループ名、曲名、ファイル名 (songs/ の中)、読み、作曲者
 type LibSong = { group :: String, name :: String, file :: String, reading :: String, composer :: String }
@@ -63,6 +69,21 @@ parseLibrary s = A.mapMaybe one (fromMaybe [] (hush (jsonParser s) >>= J.toArray
     name <- str "name"
     file <- str "file"
     pure { group, name, file, reading: fromMaybe "" (str "reading"), composer: fromMaybe Txt.songPicker.otherComposer (str "composer") }
+
+-- | 曲名・作曲者名の、原題 (原名) と英語
+type Names = Map.Map String { orig :: String, en :: String }
+
+-- | songs/titles.json (日本語の名前 → [原題, 英語] の表) を読む。形が違う要素は飛ばす
+parseNames :: String -> { composers :: Names, songs :: Names }
+parseNames s = { composers: table "composers", songs: table "songs" }
+  where
+  root = hush (jsonParser s) >>= J.toObject
+  table k = Map.fromFoldable (A.mapMaybe one (maybe [] O.toUnfoldable (root >>= O.lookup k >>= J.toObject)))
+  one (Tuple name j) = do
+    pair <- A.mapMaybe J.toString <$> J.toArray j
+    orig <- A.index pair 0
+    en <- A.index pair 1
+    pure (Tuple name { orig, en })
 
 -- | 曲の選択ダイアログの、自分で作る曲リストのタブ名
 listTab :: String
@@ -303,6 +324,19 @@ listBlock pk { byKey, act, cur } name title keys = do
     playFrom pk name e.value
   D.setDisabled playAll (first == Nothing)
   D.appendChild head playAll
+  -- 一括出力: 形式を選ぶとすぐに始める (選択欄は見出しに戻しておき、同じ形式も続けて選べるようにする)
+  out <- element "select" "mini"
+  D.setTitle out Txt.songPicker.listExportTip
+  D.setAttr out "aria-label" Txt.songPicker.listExportTip
+  D.addOption out Txt.songPicker.listExport ""
+  for_ exportFormats \(Tuple ext label) -> D.addOption out label ext
+  D.setDisabled out (first == Nothing)
+  D.on out "change" \_ -> do
+    format <- D.getValue out
+    D.setValue out ""
+    run <- Ref.read pk.onExport
+    run (if name == "" then title else name) format (A.mapMaybe (\k -> Map.lookup k byKey) keys)
+  D.appendChild head out
   D.appendChild box head
   D.appendChild box songs
   pure box
@@ -400,7 +434,8 @@ newPicker sel = do
   active <- Ref.new ""
   openLists <- loadStrings openStoreKey >>= Ref.new
   pending <- Ref.new false
-  let picker = { entries, keys, saved, active, openLists, pending, sel }
+  onExport <- Ref.new \_ _ _ -> pure unit
+  let picker = { entries, keys, saved, active, openLists, pending, sel, onExport }
   selSaved <- Ref.new ""
   composer <- Ref.new ""
   group <- Ref.new ""

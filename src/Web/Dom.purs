@@ -135,6 +135,9 @@ foreign import fetchText :: String -> (String -> Effect Unit) -> (String -> Effe
 foreign import downloadText :: String -> String -> String -> Effect Unit
 foreign import downloadBytes :: String -> Array Int -> String -> Effect Unit
 foreign import downloadBlobImpl :: String -> Blob -> Effect Unit
+-- | 文字列とバイト列から Blob を作る (中身 → 種類)
+foreign import textBlob :: String -> String -> Blob
+foreign import bytesBlob :: Array Int -> String -> Blob
 -- | 文字列の Blob を作って URL (blob:) を返す
 foreign import textBlobUrl :: String -> String -> Effect String
 -- | 文字列 (1 つ目) を種類 (2 つ目) の data: URL にする

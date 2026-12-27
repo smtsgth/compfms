@@ -64,6 +64,10 @@ WebAssembly 版と JS 版の出力はビット単位で一致します (`npm run
   - トリル・モルデント・ターン・トレモロは、実際に弾く音に展開します。細かさはテンポに合わせて決めます
   - 歌詞・アルペジオ・グリッサンドなどは読み込みません。拍子は曲の先頭のものだけを使います
   - 書き出し: 1 パート = 1 段。音色 (近い GM 楽器)・音量・パン・テンポ・調・拍子を書きます。ビブラートは書きません
+- **楽譜の PDF / TeX 出力** (`src/Score/Print.purs`): 楽譜を A4 の PDF か、MusiXTeX の `.tex` に書き出し (TeX は LuaLaTeX か pdfLaTeX で組みます。手順はファイルの先頭に書いてあります)
+  - 題名は日本語・原題・英語、作曲者名は日本語・原名・英語から選べます (内蔵のクラシック曲・民謡。対訳の表は `songs/titles.json`)
+  - PDF では、2 段目から、その段で全部休みのパートを省きます。強弱記号・スラー・歌詞は書きません
+- **曲リストの一括出力**: 曲リスト一覧の「一括出力…」で、リストの曲を全部 MML / MIDI / MusicXML / PDF / TeX / WAV にして、1 つの ZIP で保存します (途中で中止できます)
 - **楽譜** (`src/Score/Editor/`): MML の曲を五線譜で表示・編集
   - メロディ 32 パート + リズム 1 パート。パートごとに楽器 (160 音色)・音量・パン・ビブラート・音の長さ・音部記号を設定
   - 和音の入力 (和音モード / Alt)、調号 (♯・♭ 7 つまで。音名は調に合わせて綴る)、拍子記号、連桁の表示
@@ -116,8 +120,9 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/App/Player.purs` | MML プレイヤー (先読みスケジューラ・トラックモニタ)、WAV 書き出し |
 | `src/App/PatchEditor.purs` | 音色エディタ (パラメータ、アルゴリズム図、エンベロープ図) と、音色を選ぶダイアログ |
 | `src/App/Visuals.purs` / `.js` | オシロスコープ (大きさが変わったときだけ測り、無音が続く間は描き直さない) とピアノロール |
-| `src/App/SongPicker.purs` | タブ付きの曲選択画面 (「曲を選ぶ…」ボタン。上段は作曲者、下段はその作曲者のグループ。曲名・読み・作曲者で絞り込み。読みの表示は「読み」のチェックで切り替え) と曲リスト (プレイリスト。先頭の「★ 曲リスト」タブ。曲の ＋ または「このタブの曲を全て追加」で追加、行の ⠿ をドラッグまたは ▲▼ で並べ替え、🔀 でシャッフル、✕ で削除。ブラウザに保存。「名前を付けて保存」で複数の曲リストを名前付きで残せる。「JSON で書き出す」「JSON を読み込む」でファイルにも保存・復元できる。保存した曲リストや JSON は「追加で読み込む」でいまのリストの後ろに足せる。「リスト再生」で続けて再生) |
+| `src/App/SongPicker.purs` | タブ付きの曲選択画面 (「曲を選ぶ…」ボタン。上段は作曲者、下段はその作曲者のグループ。曲名・読み・作曲者で絞り込み。読みの表示は「読み」の釦で切り替え) と曲リスト (プレイリスト。先頭の「★ 曲リスト」タブ。曲の ＋ または「このタブの曲を全て追加」で追加、行の ⠿ をドラッグまたは ▲▼ で並べ替え、🔀 でシャッフル、✕ で削除。ブラウザに保存。「名前を付けて保存」で複数の曲リストを名前付きで残せる。「JSON で書き出す」「JSON を読み込む」でファイルにも保存・復元できる。保存した曲リストや JSON は「追加で読み込む」でいまのリストの後ろに足せる。「リスト再生」で続けて再生) |
 | `tools/make_readings.py` / `organ_readings.py` | `songs/index.json` の曲に、曲名の読み (`reading`) と作曲者を書く (内蔵曲の分は `src/Songs/index.json` に直接書く) |
+| `tools/make_titles.py` | `songs/titles.json` (曲名・作曲者名の原題と英語。楽譜の PDF / TeX で使う) を作る。クラシック曲を足したら題名を書き足して実行する |
 | `src/App/Keyboard.purs` | 鍵盤・ドラムパッド・PC キーボードでの演奏 |
 | `src/SoundFont.purs` / `.js` | SoundFont (`.sf2`) の読み込みと、その波形での演奏 (Web Audio のノードで鳴らす) |
 | `src/Audio.purs` / `.js` | オーディオグラフの組み立てとワークレットへの接続、オシロスコープ、WAV 書き出し (16bit PCM への変換を含む)。JS は Web Audio API の呼び出しと、束ねたワークレットの JS・`.wasm` の埋め込み |
@@ -136,6 +141,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/Score/Editor/Draw.purs` | 五線譜・音符・ミニマップの描画 |
 | `src/Score/Editor/Edit.purs` | 編集操作・元に戻す・MML への書き出し、ステータス行やパート一覧などの表示 |
 | `src/Score/Editor/Input.purs` | マウス・タッチ・キーボード操作、再生位置の追従 |
+| `src/Score/Print.purs` / `.js` | 楽譜の PDF・TeX 出力 (段組みと、MusiXTeX への変換)。JS は PDF ファイルの組み立て (画面と同じ描画の命令を PDF の命令に直す。記号用フォントを埋め込む) と、ZIP の書き出し |
 | `src/Presets.purs` / `.js` | 音色の型と定数、アルゴリズム (つなぎ方) の定義 |
 | `src/Presets.json` | プリセット音色 178 種の値 (並び順が音色番号) |
 | `src/Songs.purs` / `.js` | 内蔵のサンプル曲の組み立て (全音色を順番に鳴らす 2 曲はここで作る) |
@@ -149,8 +155,8 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/Util.purs` / `.js` | 共有の補助 (数値の書式・音名・トラックの色・楽譜エディタとアプリ本体の窓口など) |
 | `src/Web/Dom.purs` / `.js` | DOM と Canvas 2D への薄い接続 (FFI。1 つの API を呼ぶだけで、判断や計算は PureScript 側) |
 | `spago.yaml` / `package.json` | PureScript (spago) と npm の設定 |
-| `icons/` | ファビコン (`favicon.svg` と 16・32・180px の PNG)、楽器アイコンの画像 (`instruments/`、色付き、128px の SVG と PNG) |
-| `tools/make-icons.js` | 上の PNG・楽器アイコンの画像を作る開発用スクリプト (Playwright を使う) |
+| `icons/` | ファビコン (`favicon.svg` と 16・32・180px の PNG) |
+| `tools/make-icons.js` | 上の PNG を作る開発用スクリプト (Playwright を使う) |
 | `tools/simplify_tempo.mjs` | 演奏を記録した MIDI から作った曲の、細かく刻まれたテンポ変更をまとめる。音の時刻のずれは既定で 0.03 秒以内 (`node tools/simplify_tempo.mjs [--tolerance 秒] songs/曲.mml …`。1 曲に 1 回だけ使う) |
 | `tools/gen_data.mjs` | `src/Songs/`・`src/Icons.json`・`src/Presets.json`・`src/UiText.json` を、ビルドのときにアプリに取り込める形にまとめる |
 
@@ -162,7 +168,7 @@ R l8 [BH H SH H BH BH SH H]2
 | プリセット音色 | `src/Presets.json` (項目は下の表)。「音色編集」の「JSON 書き出し」と同じ形式なので、アプリで作った音色のファイル (`fm-bank.json`) で置き換えてもよい | `npm run build` (値が範囲の外だと、ビルドがそこで止まる) |
 | 表示文字列 | `src/UiText.json` (画面ごとに分けてある。`{name}` のような部分には値が入る)。`index.html` に書いてある見出し・ボタン・ヘルプの文は `index.html` を直接直す | `npm run build` (キーや `{…}` の名前を書き間違えると、ビルドがそこで止まる)。`index.html` は再読み込みするだけ |
 | 色 | `css/style.css` の先頭の CSS 変数 | 再読み込みするだけ (ビルド不要) |
-| アイコン | `src/Icons.json` (24×24 の枠の SVG パスを、書いた順に重ねて描く) | `npm run build`。画像ファイル (`icons/instruments/`) は `tools/make-icons.js` で作り直す |
+| アイコン | `src/Icons.json` (48×48 の枠の SVG パスを、書いた順に重ねて描く) | `npm run build` |
 
 内蔵曲・音色・表示文字列・アイコンはビルドのときに `dist/app.js` へ取り込むので、`index.html` を直接開いた場合も使えます。
 

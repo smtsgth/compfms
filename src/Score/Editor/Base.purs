@@ -356,7 +356,8 @@ gutterOf :: Int -> Number
 gutterOf k = meterX (if k < 0 then -k else k) + 13.0
 
 -- | 描画・位置計算に使う今の見え方
-type View = { sl :: Number, sTop :: Number, gutter :: Number, ppt :: Number, w :: Number, h :: Number, dpr :: Number }
+-- | (x は、ティック → x 座標。画面では一定の幅で並べるが、印刷用の楽譜では音の数に合わせて幅を変える)
+type View = { x :: Number -> Number, sl :: Number, sTop :: Number, gutter :: Number, ppt :: Number, w :: Number, h :: Number, dpr :: Number }
 
 -- | いまの見え方 (スクロール・拡大・幅・余白) をまとめて読む。描画や座標の計算はこれを使う
 getView :: Env -> Effect View
@@ -368,11 +369,12 @@ getView env = do
   w <- Ref.read env.viewW
   h <- Ref.read env.viewH
   dpr <- Ref.read env.dpr
-  pure { sl, sTop, gutter: gutterOf (curKeyOf st.score), ppt, w, h, dpr }
+  let gutter = gutterOf (curKeyOf st.score)
+  pure { x: \tick -> gutter + tick * ppt - sl, sl, sTop, gutter, ppt, w, h, dpr }
 
 -- | ティック → 画面の x 座標
 xOf :: View -> Number -> Number
-xOf v tick = v.gutter + tick * v.ppt - v.sl
+xOf v tick = v.x tick
 
 -- | パート (行) の上端の y 座標
 rowTop :: View -> Int -> Number

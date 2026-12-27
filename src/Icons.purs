@@ -1,19 +1,16 @@
 -- | 楽器のアイコン (色付き)
 -- |
 -- | 音色の系統 (8 音色ずつ、patchFamilies と同じ並び) ごとのアイコンと、ドラム用のアイコン。
--- | 図形と対応表は src/Icons.json にある (24×24 の枠に、層を重ねて描く形)。このモジュールは描き方を受け持つ。
+-- | 図形と対応表は src/Icons.json にある (48×48 の枠に、層を重ねて描く形)。このモジュールは描き方を受け持つ。
 -- | 表示するときは絵の実際の範囲を測り、枠いっぱいに合わせる。
 module Icons
   ( Layer
   , icons
-  , iconNames
   , keyOf
   , keyOfPatch
   , svg
-  , svgFile
   , draw
   , family
-  , exposeIcons
   ) where
 
 import Prelude
@@ -21,11 +18,10 @@ import Prelude
 import Data.Array as A
 import Data.Foldable (foldl, for_)
 import Data.Maybe (fromMaybe, maybe)
-import Data.Number as N
 import Data.String as S
 import Effect (Effect)
 import Presets (drumFirst, extFirst, familySize)
-import Util (toFixed, toN, numStr)
+import Util (toFixed)
 import Web.Dom as D
 
 type Layer = { d :: String, fill :: String, stroke :: String, w :: Number }
@@ -33,9 +29,13 @@ type Layer = { d :: String, fill :: String, stroke :: String, w :: Number }
 foreign import pathBBox :: String -> { x :: Number, y :: Number, width :: Number, height :: Number }
 foreign import cachedPath :: String -> D.Path2D
 
--- | 線の太さ (24 の枠で描いたとき)
+-- | 図形を描いた枠の一辺 (src/Icons.json の座標の範囲)
+frame :: Number
+frame = 48.0
+
+-- | 線の太さの倍率 w が 1 のときの太さ (枠の座標で)
 sw :: Number
-sw = 1.8
+sw = 3.6
 
 -- | 図形の一覧と、音色番号との対応表 (src/Icons.json を tools/gen_data.mjs がまとめたもの)
 -- |   icons: アイコン名と、重ねて描く層 (SVG パスの d・塗り fill・線 stroke・線の太さの倍率 w。"" は描かない)
@@ -49,7 +49,7 @@ foreign import iconData
      , drums :: Array String
      }
 
--- | アイコン名 → 重ねて描く層。24×24 の枠で描く
+-- | アイコン名 → 重ねて描く層。48×48 の枠で描く
 icons :: Array { name :: String, layers :: Array Layer }
 icons = iconData.icons
 
@@ -102,8 +102,8 @@ boxOf k =
       )
       { x0: inf, y0: inf, x1: -inf, y1: -inf }
       (layersOf k)
-    bb = if r.x1 > r.x0 && r.y1 > r.y0 then { x: r.x0, y: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0 } else { x: 0.0, y: 0.0, width: 24.0, height: 24.0 }
-    size = max bb.width bb.height + 0.4
+    bb = if r.x1 > r.x0 && r.y1 > r.y0 then { x: r.x0, y: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0 } else { x: 0.0, y: 0.0, width: frame, height: frame }
+    size = max bb.width bb.height + 0.8
   in
     { x: bb.x + bb.width / 2.0 - size / 2.0, y: bb.y + bb.height / 2.0 - size / 2.0, size }
   where
@@ -112,7 +112,7 @@ boxOf k =
 -- | 線の太さは表示の大きさに対して一定 (枠いっぱいに拡大しても太くなりすぎない)
 body :: String -> { x :: Number, y :: Number, size :: Number } -> String
 body k bx =
-  let unit = (sw * bx.size) / 24.0
+  let unit = (sw * bx.size) / frame
   in S.joinWith "" $ layersOf k <#> \l ->
     "<path d=\"" <> l.d <> "\" fill=\"" <> (if l.fill == "" then "none" else l.fill) <> "\""
       <> (if l.stroke /= "" then " stroke=\"" <> l.stroke <> "\" stroke-width=\"" <> toFixed 3 (unit * l.w) <> "\" stroke-linecap=\"round\" stroke-linejoin=\"round\"" else "")
@@ -128,18 +128,6 @@ svg k0 size =
   in
     "<svg class=\"ficon\" viewBox=\"" <> vb <> "\" width=\"" <> show size <> "\" height=\"" <> show size <> "\" aria-hidden=\"true\">" <> body k bx <> "</svg>"
 
--- | 単独の SVG ファイル (size px の枠に余白 pad px)
-svgFile :: String -> Int -> Int -> String
-svgFile k0 size pad =
-  let
-    k = keyOf k0
-    bx = boxOf k
-    m = (bx.size * toN pad) / (toN size - toN pad * 2.0)
-    vb = S.joinWith " " (map (\v -> numStr (N.round (v * 1000.0) / 1000.0)) [ bx.x - m, bx.y - m, bx.size + m * 2.0, bx.size + m * 2.0 ])
-  in
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"" <> vb <> "\" width=\"" <> show size <> "\" height=\"" <> show size <> "\">\n  "
-      <> S.replaceAll (S.Pattern "/><") (S.Replacement "/>\n  <") (body k bx) <> "\n</svg>\n"
-
 -- | アイコンをキャンバスに描く (k0 は名前、x y は左上、size は一辺)
 draw :: D.Ctx -> String -> Number -> Number -> Number -> Effect Unit
 draw c k0 x y size = do
@@ -147,7 +135,7 @@ draw c k0 x y size = do
     k = keyOf k0
     bx = boxOf k
     s = size / bx.size
-    u = (sw * bx.size) / 24.0
+    u = (sw * bx.size) / frame
   D.save c
   D.translate c x y
   D.scale c s s
@@ -164,13 +152,3 @@ draw c k0 x y size = do
         D.setLineWidth c (u * l.w)
         D.strokePath c p
   D.restore c
-
-foreign import exposeIconsImpl
-  :: Array String
-  -> (D.Ctx -> String -> Number -> Number -> Number -> Effect Unit)
-  -> (String -> Int -> Int -> String)
-  -> Effect Unit
-
--- | 開発用ツール (tools/make-icons.js) からアイコンを描けるように window.FMIcons に出す
-exposeIcons :: Effect Unit
-exposeIcons = exposeIconsImpl iconNames draw svgFile

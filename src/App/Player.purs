@@ -396,7 +396,16 @@ fmtTime t =
 safeName :: String -> String
 safeName s = S.trim (Re.replace (Re.unsafeRegex "[\\\\/:*?\"<>|「」]" Re.global) "" s)
 
--- | 曲を WAV ファイルにして保存する。音声エンジンを画面とは別にオフラインで回すので、同時発音数の上限は使わず全音を書き出す
+-- | 曲を WAV にする。音声エンジンを画面とは別にオフラインで回すので、同時発音数の上限は使わず全音を書き出す
+renderSong :: Env -> Mml.Song -> (D.Blob -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+renderSong env song onDone onError
+  | A.null song.events = onError Txt.player.noNotes
+  | otherwise = do
+      bank <- Ref.read env.bank
+      g <- masterGain
+      Au.renderWav bank (song.events <#> \e -> toEngineEvent bank e e.time) song.duration g onDone onError
+
+-- | 演奏中の曲を WAV ファイルにして保存する
 exportWav :: Env -> Effect Unit
 exportWav env = do
   song <- compileSong env
@@ -407,8 +416,6 @@ exportWav env = do
     label <- D.textOf btn
     D.setDisabled btn true
     D.setText btn Txt.player.wavExporting
-    bank <- Ref.read env.bank
-    g <- masterGain
     sel <- D.qs "#songSelect"
     txt <- D.selectedText sel
     let
@@ -416,7 +423,7 @@ exportWav env = do
       done = do
         D.setDisabled btn false
         D.setText btn label
-    Au.renderWav bank (song.events <#> \e -> toEngineEvent bank e e.time) song.duration g
+    renderSong env song
       (\blob -> do
         D.downloadBlobImpl ((if base == "" then "fm-song" else base) <> ".wav") blob
         done)

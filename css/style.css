@@ -151,9 +151,15 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .panel-head { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 12px; }
 .panel-head h2 { margin: 0; font-size: 15px; color: var(--accent); }
 .transport, .patch-tools, .kbd-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-/* 横に並べる小さな部品の共通指定 (inline: ラベル + 入力、check: チェックボックス、hint: 薄い補足、pos: 再生位置の表示) */
+/* 横に並べる小さな部品の共通指定 (inline: ラベル + 入力、hint: 薄い補足、pos: 再生位置の表示) */
 .inline { display: inline-flex; align-items: center; gap: 6px; }
-.check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+/* 入 / 切の釦 (中身はチェックボックス。見えなくしてあるが、Tab で移れて、Space で切り替わる)。入のときは塗りつぶす */
+.togglebtn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); color: var(--text); cursor: pointer; white-space: nowrap; position: relative; user-select: none; }
+.togglebtn input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.togglebtn svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.togglebtn:hover { border-color: var(--accent); }
+.togglebtn:has(input:checked) { background: var(--accent); border-color: var(--accent); color: #fff; }
+.togglebtn:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pos { color: var(--dim); min-width: 12em; }
 .hint { color: var(--dim); font-size: 12px; }
 
@@ -169,6 +175,12 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .pltoggle::before { content: "▸"; display: inline-block; width: 1.2em; color: var(--dim); }
 .pltoggle[aria-expanded="true"]::before { content: "▾"; }
 .pltarget { flex: none; font-size: 11px; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 6px; }
+.plhead select.mini { width: auto; max-width: 104px; }
+/* 一括出力の進み具合 */
+.listexport { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; }
+.listexport[hidden] { display: none; }
+.listexport span { min-width: 0; overflow-wrap: anywhere; }
+.listexport .mini { flex: none; }
 .plhead .mini { flex: none; padding: 2px 10px; font-size: 13px; }
 .plsongs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); align-content: start; max-height: 260px; overflow-y: auto; border-top: 1px solid var(--border); padding: 4px 6px; }
 .plsong { display: block; width: 100%; text-align: left; border-color: transparent; background: none; padding: 3px 8px; font-size: 13px; overflow-wrap: anywhere; }
@@ -257,7 +269,8 @@ code { background: #eef1f5; padding: 0 4px; border-radius: 3px; color: var(--tex
 .opname { font-weight: 700; }
 .oprole { font-size: 11px; color: var(--accent2); flex: 1; }
 .op.carrier .oprole { color: var(--accent); }
-.am { font-size: 12px; color: var(--dim); }
+.am { font-size: 12px; padding: 1px 7px; gap: 4px; }
+.am svg { width: 14px; height: 14px; }
 canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(--border); border-radius: 4px; margin-bottom: 6px; display: block; }
 .note { color: var(--dim); font-size: 12px; margin: 10px 0 0; }
 
@@ -341,6 +354,7 @@ input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px soli
 .score-inner { position: relative; }
 .score-inner canvas { position: sticky; left: 0; top: 0; display: block; touch-action: none; }
 .files { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.files .inline { white-space: nowrap; }
 .tracks { max-height: 300px; overflow-y: auto; }
 
 /* 画面が狭いとき (〜1000px): 楽譜とパート一覧・プレイヤーの MML と状態を 1 列にし、オペレータは 2 列、ドラムパッドは 6 列にする。
@@ -370,7 +384,7 @@ input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px soli
   main { padding: 8px 6px 24px; gap: 10px; }
   .panel { padding: 10px 8px; border-radius: 8px; }
   .panel-head { gap: 8px; margin-bottom: 8px; }
-  button, select, .filebtn { min-height: 38px; padding: 6px 10px; }
+  button, select, .filebtn, .togglebtn { min-height: 38px; padding: 6px 10px; }
   .seg button { min-width: 40px; }
   #scLens button { padding: 3px 5px; min-width: 38px; font-size: 26px; }
   .transport { width: 100%; }
@@ -451,7 +465,7 @@ input.num { width: 4.5em; background: #fff; color: var(--text); border: 1px soli
 .songlist .song .yomi { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.35; }
 .songlist .song { overflow-wrap: anywhere; }
 .dlg.noyomi .yomi { display: none; }
-.dlg-head .check { white-space: nowrap; }
+.dlg-head .togglebtn { white-space: nowrap; }
 .songlist .pltools { grid-column: 1 / -1; }
 .songlist .pltools select { padding: 3px 8px; font-size: 13px; max-width: 100%; min-width: 0; flex: 1 1 140px; }
 .songlist .pltools { flex-wrap: wrap; align-items: center; }

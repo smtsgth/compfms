@@ -244,6 +244,12 @@ drawGutter c st v r = for_ (A.index st.score.parts r) \p -> do
   D.setFill c colLine
   forE 0 staffLines \i -> D.fillRect c staffLeft (sb - toN i * ls) (v.gutter - staffLeft) 1.0
   D.fillRect c staffLeft (sb - staffSpan) 1.0 (staffSpan + 1.0)
+  drawClefKey c k clef sb
+  drawMeter c st.score clef sb
+
+-- | 音部記号と調号 (k は ♯ の数)。sb は五線の一番下の線の y 座標
+drawClefKey :: D.Ctx -> Int -> String -> Number -> Effect Unit
+drawClefKey c k clef sb = do
   D.setFill c colNote
   if clef == "perc" then do
     D.fillRect c (clefX + 5.0) (sb - 3.0 * ls) 3.0 (2.0 * ls)
@@ -261,16 +267,20 @@ drawGutter c st v r = for_ (A.index st.score.parts r) \p -> do
     forE 0 (if k < 0 then -k else k) \i -> do
       let pos = (if k > 0 then at 0 i sharpPos else at 0 i flatPos) + shift
       D.fillText c (if k > 0 then sharpG else flatG) (keySigX + toN i * keySigStep) (sb - toN pos * (ls / 2.0))
-  -- 拍子記号
+
+-- | 拍子記号。調号の右に書く (打楽器のパートは調号がないので、左に寄せる)
+drawMeter :: D.Ctx -> Score -> String -> Number -> Effect Unit
+drawMeter c score clef sb = do
   let
+    k = curKeyOf score
     ka = if clef == "perc" then 0 else if k < 0 then -k else k
     tx = meterX ka
   D.setFont c (glyphFontSpec (ls * 0.95)) -- 調号との間をあけて、少し大きめ
   D.setTextAlign c "center"
   D.setTextBaseline c "alphabetic"
   D.setFill c colNote
-  D.fillText c (digitsG st.score.meter.num) tx (sb - 3.0 * ls)
-  D.fillText c (digitsG st.score.meter.den) tx (sb - 1.0 * ls)
+  D.fillText c (digitsG score.meter.num) tx (sb - 3.0 * ls)
+  D.fillText c (digitsG score.meter.den) tx (sb - 1.0 * ls)
   D.setTextAlign c "left"
 
 -- 横: 曲全体 (全パートの音の並び)。縦: パートの一覧。どちらも今見えている範囲を枠で示し、クリック・ドラッグでそこへ移動する。
@@ -904,13 +914,34 @@ beamUnit s
   | s.meter.den == 8 = barTicks s
   | otherwise = tpq
 
-type BeamGroup = { beat :: Int, tri :: Boolean, idx :: Array Int }
+-- | 連桁の組: 拍の番号、3 連符か、要素の番号、符尾が上向きか
+type BeamGroup = { beat :: Int, tri :: Boolean, idx :: Array Int, up :: Boolean }
 
 type Geo = { stemX :: Number, yFar :: Number, yNear :: Number }
 
 -- | 和音の音の位置の中央 (一番上と一番下の平均)。符尾の向きを決めるのに使う
 midOf :: Item -> Number
 midOf it = toN (fromMaybe 0 (minimum (map _.pos it.heads)) + fromMaybe 0 (maximum (map _.pos it.heads))) / 2.0
+
+-- | 連桁でつなぐ要素の組を決める: 同じ拍の中で続く、8 分音符以下の音 (休符と、3 連符かどうかの変わり目で切る)。
+-- | 組の符尾の向き (up) は、音の位置の平均で決める (リズムのパートは、いつも上)
+beamGroups :: Score -> Number -> Boolean -> Array Item -> Array BeamGroup
+beamGroups score b0 rhythm items = map direct (A.filter (\g -> A.length g.idx > 1) (foldl step { open: false, groups: [] } (A.mapWithIndex Tuple items)).groups)
+  where
+  unit = beamUnit score
+  step acc (Tuple i it) =
+    if it.rest || it.sh.typ < 8 then acc { open = false }
+    else
+      let beat = Int.floor ((it.t - b0) / unit)
+      in case A.last acc.groups of
+        Just g | acc.open && g.beat == beat && g.tri == it.sh.tri ->
+          acc { groups = fromMaybe acc.groups (A.modifyAt (A.length acc.groups - 1) (\x -> x { idx = A.snoc x.idx i }) acc.groups) }
+        _ -> { open: true, groups: A.snoc acc.groups { beat, tri: it.sh.tri, idx: [ i ], up: rhythm } }
+  direct g = g { up = rhythm || (sum (A.mapMaybe (map midOf <<< A.index items) g.idx) / toN (A.length g.idx)) < toN midLine }
+
+-- | 連桁でつながない音の、符尾の向き (上なら true)
+itemUp :: Item -> Boolean
+itemUp it = fromMaybe (midOf it < toN midLine) it.stemUp
 
 -- | 描く要素を実際に描く。符頭・加線・臨時記号・符幹・旗・連桁 (drawBeam)・付点・タイ・休符・3 連符の記号
 drawItems :: D.Ctx -> St -> View -> Int -> Array Item -> Number -> Number -> Boolean -> Effect Unit
@@ -921,24 +952,10 @@ drawItems c st v r items b0 b1 rhythm = case items of
     D.fillRect c ((xOf v b0 + xOf v b1) / 2.0 - 5.0) (yOfPos v r (linePos 4)) 10.0 (ls / 2.0)
   _ -> do
     let
-      unit = beamUnit st.score
-      -- 連桁のグループを作る
-      gstep acc (Tuple i it) =
-        if it.rest || it.sh.typ < 8 then acc { open = false }
-        else
-          let beat = Int.floor ((it.t - b0) / unit)
-          in case A.last acc.groups of
-            Just g | acc.open && g.beat == beat && g.tri == it.sh.tri ->
-              acc { groups = fromMaybe acc.groups (A.modifyAt (A.length acc.groups - 1) (\x -> x { idx = A.snoc x.idx i }) acc.groups) }
-            _ -> { open: true, groups: A.snoc acc.groups { beat, tri: it.sh.tri, idx: [ i ] } }
-      groups = A.filter (\g -> A.length g.idx > 1) (foldl gstep { open: false, groups: [] } (A.mapWithIndex Tuple items)).groups
+      groups = beamGroups st.score b0 rhythm items
       itemAt i = A.index items i
-      -- 符頭の向き (符尾の向き) を決める
-      groupUp g = rhythm || (sum (A.mapMaybe (map midOf <<< itemAt) g.idx) / toN (A.length g.idx)) < toN midLine
       beamOf = Map.fromFoldable (A.concat (A.mapWithIndex (\gi g -> map (\i -> Tuple i gi) g.idx) groups))
-      upOf i it = case Map.lookup i beamOf >>= A.index groups of
-        Just g -> groupUp g
-        Nothing -> fromMaybe (midOf it < toN midLine) it.stemUp
+      upOf i it = maybe (itemUp it) _.up (Map.lookup i beamOf >>= A.index groups)
     -- 符頭・休符を描く
     geos <- A.foldM
       ( \acc (Tuple i it) ->
@@ -953,7 +970,7 @@ drawItems c st v r items b0 b1 rhythm = case items of
       (A.mapWithIndex Tuple items)
     -- 連桁
     for_ groups \g ->
-      drawBeam c (A.mapMaybe (\i -> (\it geo -> { it, geo }) <$> itemAt i <*> Map.lookup i geos) g.idx) (groupUp g) g.tri
+      drawBeam c (A.mapMaybe (\i -> (\it geo -> { it, geo }) <$> itemAt i <*> Map.lookup i geos) g.idx) g.up g.tri
 
 -- | 符尾の太さと長さ (連桁でないとき)
 stemWidth :: Number
