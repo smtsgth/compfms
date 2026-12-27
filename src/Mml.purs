@@ -467,12 +467,17 @@ splitTracks text = run do
 -- |
 -- | 先頭から 1 回だけ読む。'[' に来たら、いま書きためている分を outer に積んで中へ入り、']' に来たら、
 -- | 中身を回数分並べて、積んでおいた外側の続きに足す (入れ子は、積む深さが増えるだけ)
+-- |
+-- | 例: "c [d [e]3 : f]2 g" は、2 つ目の '[' で outer が 2 段になる。1 つ目の ']' で "e e e" ができて d の続きに入り、
+-- | 2 つ目の ']' で "d e e e f d e e e" ができて c の続きに入る。最後に g を足して終わる
 expandLoops :: String -> String -> { out :: Either String String, errors :: Array String }
 expandLoops src track = go { i: 0, total: 0, cur: "", parts: [], outer: Nil, errors: [] }
   where
   -- 位置と長さは UTF-16 単位 (codeAt・SCU.slice と同じ数え方。下の Reader の説明を参照)
   len = SCU.length src
+  -- エラーの文に、どのトラックかを添える
   failed message = Txt.mml.trackError { track, message }
+  -- 状態を渡しながら自分を呼び直して進む (どの枝も最後が go なので、長い曲でも呼び出しは深くならない)
   go :: LoopState -> { out :: Either String String, errors :: Array String }
   go s
     | s.i >= len = case s.outer of
@@ -485,6 +490,7 @@ expandLoops src track = go { i: 0, total: 0, cur: "", parts: [], outer: Nil, err
           next = s { i = s.i + 1 }
           inLoop = not (null s.outer)
         in
+          -- 中へ入る: 外側の書きかけを積み、中身を空から書き始める
           if ch == cLBr then go (next { cur = "", parts = [], outer = { cur: s.cur, parts: s.parts } : s.outer })
           else if ch == cRBr then
             if inLoop then closed next
@@ -494,6 +500,7 @@ expandLoops src track = go { i: 0, total: 0, cur: "", parts: [], outer: Nil, err
           else if ch == cColon && inLoop then go (next { cur = "", parts = A.snoc s.parts s.cur })
           -- 特別な文字が出るまでまとめて写す
           else let j = scanPlain src s.i len inLoop in go (s { i = j, cur = s.cur <> SCU.slice s.i j src })
+  -- 閉じ忘れが何重にもあれば、go に戻るたびに 1 つずつ閉じる (エラーも 1 つずつ増える)。
   -- ループを 1 つ閉じて続ける。展開が大きすぎれば、そこでやめる
   closed s = case closeLoop src s of
     Just s' -> go s'
@@ -515,12 +522,15 @@ type LoopState =
 -- | 上限を超えたら Nothing
 closeLoop :: String -> LoopState -> Maybe LoopState
 closeLoop src s = case s.outer of
+  -- ループの外では呼ばれないので、ここには来ない (来ても何も変えない)
   Nil -> Just s
   up : outer ->
     let
+      -- 回数の数字の桁数。大きすぎて整数にできない数は、回数なしと同じ 2 回にする
       digits = countDigits src s.i
       count = if digits > 0 then fromMaybe 2 (Int.fromString (SCU.slice s.i (s.i + digits) src)) else 2
     in
+      -- 書きかけの cur が、最後の部分になる。並べた結果は外側の書きかけの続きに足し、外側の状態に戻る
       repeatBody (A.snoc s.parts s.cur) count s.total <#> \r ->
         s { i = s.i + digits, total = r.total, cur = up.cur <> r.text, parts = up.parts, outer = outer }
 
@@ -1091,11 +1101,13 @@ compile text = run do
   let sp = splitTracks text
   for_ sp.errors \e -> STA.push e errors
   tracks <- STA.new
+  -- トラックは書かれた順に割り当てるので、ボイスが足りないときに音が省かれるのは後ろのトラックから
   -- 次に割り当てるボイスの番号
   voiceR <- Ref.new 0
   for_ (A.zip sp.names sp.srcs) \(name /\ src) -> do
     r <- compileTrack name src tempos errors
     case r of
+      -- ループの展開が大きすぎたトラックは、丸ごと除く (ほかのトラックは鳴らす)
       Left e -> void $ STA.push e errors
       Right t -> do
         voice <- Ref.read voiceR
@@ -1123,6 +1135,7 @@ compile text = run do
     , segs
     }
   where
+  -- 同じ時刻のときの順番。小さい方が先
   order e = if e.on then 1.0 else 0.0
 
 -- | 読んだトラックに、同時発音数 (lanes) の分のボイスを voice 番から割り当てる。next は、次のトラックが使える番号。
@@ -1133,10 +1146,12 @@ fitVoices name voice t
   | name == rhythmName = { track: { name, rhythm: true, notes: t.notes, endTick: t.endTick, lanes: t.lanes, voice: -1 }, next: voice, error: Nothing }
   | otherwise =
       let
+        -- 実際に使えるボイスの数。残りがなければ 0 になり、音符はすべて省かれる (トラックの長さは残る)
         lanes = max 0 (min t.lanes (melodicVoices - voice))
         -- lane は和音の中の低い方からの番号なので、番号の大きい音 (上の音) が省かれる
         notes = if lanes < t.lanes then A.filter (\n -> n.lane < lanes) t.notes else t.notes
         error
+          -- 1 つも残っていないときと、一部だけ足りないときで、文を分ける
           | voice >= melodicVoices = Just Txt.mml.noVoices
           | lanes < t.lanes = Just Txt.mml.voicesTrimmed
           | otherwise = Nothing
@@ -1148,11 +1163,14 @@ fitVoices name voice t
 trackEvents :: (Number -> Number) -> Track -> Array Event
 trackEvents toSec t = t.notes >>= \n ->
   let
+    -- 鳴らす側。v はボイスの番号で、ドラムは打楽器ごと、メロディは「トラックの最初のボイス + 和音の中の番号」。
+    -- note と drum は、使わない方を -1 にする
     event =
       if n.drum >= 0 then
         { time: toSec n.tick, on: true, v: drumVoiceBase + drumVoice n.drum, note: -1, drum: n.drum, gain: n.gain, pan: centerPan, patch: 0, modDepth: 0, track: t.name }
       else
         { time: toSec n.tick, on: true, v: t.voice + n.lane, note: n.note, drum: -1, gain: n.gain, pan: n.pan, patch: n.patch, modDepth: n.modDepth, track: t.name }
   in
+    -- 離す側は、時刻が gate の分だけ後になるほかは同じ値を持つ (どの音を離すかは v で決まる)
     [ event, event { time = toSec (n.tick + n.gate), on = false, gain = 0.0 } ]
 

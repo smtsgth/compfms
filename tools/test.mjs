@@ -58,6 +58,7 @@ function testMml({ Mml, SM }) {
   const beats = (ticks) => Number((ticks / Mml.tpq).toFixed(3));
   const notes = (song) => song.tracks.flatMap((t) => t.notes)
     .map((n) => `${n.drum >= 0 ? 'D' + n.drum : n.note}@${beats(n.tick)}+${beats(n.gate)}`).join(' ');
+  // 例を足すときは、期待する音符を手で考えて書く (いまの出力を写すと、間違っていても気付けない)。
   // [説明, MML, 期待する音符, エラーの数 (省くと 0)]
   const cases = [
     ['音階とオクターブ', 'A q8 o4 l4 c d+ e- > c < b', '60@0+1 63@1+1 63@2+1 72@3+1 71@4+1'],
@@ -92,6 +93,7 @@ function testMml({ Mml, SM }) {
   // 演奏のイベント: 「時刻 (秒) と、+ 鳴らす / - 離す、ボイスの番号」
   const events = (mml) => Mml.compile(mml).events.map((e) => `${Number(e.time.toFixed(4))}${e.on ? '+' : '-'}${e.v}`).join(' ');
   const drums = Mml.compile('R B4').events[0].v; // ドラムのボイスは、メロディの後ろの決まった番号
+  // 同時に 9 音の和音を、n 個のトラック (A, B, C …) に 1 つずつ置いた曲
   const chords = (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(65 + i) + " 'cdefgab>cd'4").join('\n'); // 9 音ずつ
   const voices = Mml.compile(chords(26)); // R はリズムなので 25 トラック。25 × 9 音は、ボイスの数より多い
   const used = voices.events.filter((e) => e.on).map((e) => e.v);
@@ -106,6 +108,7 @@ function testMml({ Mml, SM }) {
 
   // 楽譜 → MML → 楽譜 で変わらないか (書き出した MML を、もう一度読んで書き出す)
   const again = (mml) => SM.exportMML(SM.importMML(mml).score)('題');
+  // 音色・音量・ゲート・テンポの変化、スラー、和音、リズムを一通り含む曲。1 回書き出した形をもう一度読み書きして比べる
   const long = "#meter 3/4\n#key -2\nA @5 v12 q6 l8 [c d e4 r8 c8&d8]3 'ceg'2. t90 v9 f2.\nR [B4 H8 H8 S4]4 t70 B2.";
   cases.push(['書き出した MML を読み直しても同じ', again(again(long)), again(long)]);
   cases.push(['書き出しても音符は同じ', notes(Mml.compile(again(long))), notes(Mml.compile(long))]);
@@ -120,6 +123,7 @@ function testSoundFont({ SF }) {
     getChannelData() { return this.data; }
   };
   const round = (x) => (typeof x === 'number' ? Number(x.toPrecision(6)) : x);
+  // つまみ (AudioParam) の代わり。value に入れた値と、時刻を決めて変える操作の [種類, 値, 時刻] を覚える
   const param = () => {
     const calls = [];
     const p = { value: null, calls };
@@ -127,6 +131,7 @@ function testSoundFont({ SF }) {
       p[m] = (...a) => calls.push([m.replace(/(Value)?(AtTime|ToValueAtTime)$|ScheduledValues$/g, ''), ...a.map(round)]);
     return p;
   };
+  // AudioContext の代わり。作った節を順に覚える。音は出さず、つなぎ方も記録しない
   const makeContext = () => {
     const made = [];
     const node = (kind) => () => {
@@ -142,16 +147,21 @@ function testSoundFont({ SF }) {
   // 楽器の指定 gens ([番号, 値] の並び。番号は SoundFont.purs の param) で 1 音鳴らし、できた節の並びを返す。
   // 音色 0 番、強さ 1、時刻 2 秒。波形は 48000 Hz・1000 サンプル・元の高さ 60 で、100〜900 がループ
   const play = (gens, { note = 60, modDepth = 0, off } = {}) => {
+    // Either の Right の中身は、purs-backend-es では _1、標準のコンパイラでは value0 に入る
     const parsed = SF.parse(tinySf2(gens))();
     const font = parsed._1 ?? parsed.value0;
     if (!font?.presets) return null;
     const ctx = makeContext();
     const player = SF.newPlayer(font)(false)();
+    // off を渡すと、その時刻 (秒) に離す
     const ev = { t: 2, on: true, v: 0, note, drum: -1, gain: 1, pan: 64, patch: 0, modDepth };
     SF.play(player)(ctx)({})(0)((e) => e.t)(off ? [ev, { ...ev, t: off, on: false }] : [ev])();
     const all = (kind) => ctx.made.filter((n) => n.kind === kind);
     return { source: all('BufferSource')[0], gains: all('Gain'), pan: all('StereoPanner')[0], filter: all('BiquadFilter')[0], lfos: all('Oscillator'), count: ctx.made.length };
   };
+  // 番号の意味: 0・1 始まりと終わりのずらし、54 ループの種類、33〜38 音量のエンベロープ (待つ・立ち上がり・保つ・減衰・
+  // サステイン・消音)、39 鍵で変わる保つ時間、8・9 フィルタの高さと共振、11 と 25〜29 フィルタのエンベロープ、
+  // 23・24・6 ビブラート (始まり・速さ・深さ)、21・22・13 音量の揺れ (同じ順)。時間は 0 が 1 秒、1200 で 2 秒
   const plain = play([]);
   const loop = play([[54, 1]]), offset = play([[0, 10], [1, -100], [54, 1]]);
   const env = play([[33, 0], [34, 1200], [35, 0], [36, 0], [37, 200]]);
@@ -187,6 +197,7 @@ function tinySf2(gens) {
   const text = (s, n) => { const b = Buffer.alloc(n); b.write(s); return b; };
   const u16 = (...xs) => { const b = Buffer.alloc(xs.length * 2); xs.forEach((x, i) => b.writeUInt16LE(x & 0xffff, i * 2)); return b; };
   const u32 = (...xs) => { const b = Buffer.alloc(xs.length * 4); xs.forEach((x, i) => b.writeUInt32LE(x, i * 4)); return b; };
+  // チャンク: 4 文字の名札、中身の大きさ、中身 (奇数なら 1 バイト足して偶数にそろえる)
   const chunk = (id, ...body) => { const b = Buffer.concat(body); return Buffer.concat([text(id, 4), u32(b.length), b, Buffer.alloc(b.length % 2)]); };
   const FRAMES = 1000;
   const file = chunk('RIFF', text('sfbk', 4),
@@ -224,8 +235,10 @@ async function testSongs(update) {
     return [];
   }
   const saved = JSON.parse(read(RECORD));
+  // 曲の中身が記録したときと同じものだけを比べる (中身が変われば、結果が変わるのは当たり前なので)
   const known = files.filter((f) => saved[f]?.[0] === now[f][0]);
   if (known.length < files.length) console.log(`記録のない曲: ${files.length - known.length} (npm run test:update で記録できます)`);
+  // どの出力が違ったかを名前で出す (期待は「違いなし」= 空の配列)
   const labels = ['曲の中身', '演奏データ', '楽譜を通した MML', 'MIDI', 'MusicXML'];
   return check('内蔵曲', known.map((f) => [f, labels.filter((_, i) => saved[f][i] !== now[f][i]), []]));
 }
@@ -233,9 +246,11 @@ async function testSongs(update) {
 // 割り当てられた曲の出力の要約値を求める (別のスレッドで動く)
 async function runSongs(files) {
   const { Mml, SM, Midi, MX, P } = await import(BUNDLE);
+  // 先頭の 10 文字 (40 ビット) だけ残す。変わったことに気付くには十分で、記録のファイルが小さくなる
   const hash = (x) => createHash('sha256').update(x).digest('hex').slice(0, 10);
   // 小数は、計算の順番で変わる最後の桁を丸めておく
   const json = (x) => JSON.stringify(x, (_, v) => (typeof v === 'number' ? Number(v.toPrecision(12)) : v));
+  // 音色番号 → MIDI の楽器番号 (アプリと同じく、音色の gm の値を使う)
   const gmOf = (i) => P.presetBank[i]?.gm ?? 0;
   const out = {};
   for (const f of files) {

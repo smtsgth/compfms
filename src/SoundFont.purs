@@ -515,41 +515,58 @@ bufferOf font id s start end =
 -- | 鳴らし方の指定 g と波形 s から、鍵 key を鳴らすための値をすべて決める (ここでは、まだ鳴らさない)。
 -- | start・end は波形のうち使う範囲 (サンプルの番号)、release は離したときの消音の時間 (秒)、params はそのほかのつまみ。
 -- | 規格の単位 (セント・0.1 dB・タイムセント) は、ここで秒・Hz・比に直す
+-- |
+-- | 音を出す操作を含まない計算だけの関数なので、値の決め方をここだけで追える (npm test もこの結果を確かめる)
 voiceOf :: EngineEvent -> Int -> Sample -> Gens -> { start :: Int, end :: Int, release :: Number, params :: VoiceParams }
 voiceOf ev key s g =
   let
+    -- 位置をずらす指定 (細かい方と大まかな方の合計。サンプル数)
     offset fine coarse = gen g fine + gen g coarse * coarseStep
+    -- 使う範囲。壊れた指定でも波形の外に出ず、少なくとも 1 サンプルは残るように抑える
     start = clamp s.start (s.end - 1) (s.start + offset param.startOffset param.startCoarse)
     end = clamp (start + 1) s.end (s.end + offset param.endOffset param.endCoarse)
     loopStart = s.loopStart + offset param.loopStartOffset param.loopStartCoarse
     loopEnd = s.loopEnd + offset param.loopEndOffset param.loopEndCoarse
     rate = sampleRateOf s
-    -- 1 と 3 はループする
+    -- ループの位置が使う範囲に収まっていないときは、ループさせずに鳴らす。
+    -- 種類 (sampleModes) は、1 と 3 がループする
     loop = gen g param.sampleModes `mod` 2 == 1 && loopStart >= start && loopEnd <= end && loopEnd > loopStart
+    -- 波形がそのままの高さになる鍵: 指定 → 波形の見出し → 中央のド の順に、使える値を探す
     root = if gen g param.rootKey >= 0 then gen g param.rootKey else if s.key <= maxNote then s.key else middleC
+    -- その鍵からのずれ (セント)。scaleTuning は隣の鍵との間隔で、普通は 100
     cents = Int.toNumber ((key - root) * gen g param.scaleTuning + gen g param.coarseTune * 100 + gen g param.fineTune + s.correction)
+    -- フィルタの高さ (8.176 Hz からのセント)
     fc = clamp minCutoff openCutoff (gen g param.filterFc)
     -- 高い音ほど短くする指定のある時間 (中央のドを基準に、1 鍵ごとに perKey の分だけ変える)
     keyScaled oper perKey = seconds (clamp noTime maxTime (gen g oper + (middleC - key) * gen g perKey))
+    -- 音量の下げ幅と、サステインまでの下げ幅 (dB。指定は 0.1 dB 単位)
     attenuation = attenuationFactor * Int.toNumber (clamp 0 maxAttenuation (gen g param.attenuation)) / 10.0
     sustainDb = Int.toNumber (clamp 0 1000 (gen g param.sustain)) / 10.0
+    -- 短すぎるとプツッと鳴り、長すぎると音がたまるので、範囲を決めておく
     release = clamp minRelease maxRelease (seconds (gen g param.release))
+    -- エンベロープでフィルタを動かす幅 (セント。負なら閉じる向き)
     envCents = depth param.modEnvToFc
     -- モジュレーションの sustain は、最大からの下がり (0.1% 単位)。decay は全部下がりきるまでの時間
     modDrop = Int.toNumber (clamp 0 1000 (gen g param.modSustain)) / 1000.0
+    -- 揺れや動きの深さの指定 (セント) を、範囲に収めて読む
     depth i = Int.toNumber (clamp (-maxDepth) maxDepth (gen g i))
+    -- LFO でフィルタを揺らす幅 (セント)
     lfoCutoff = depth param.modLfoToFc
     -- カットオフが開いたままで、動かないときは、フィルタを通さない
     filtered = fc < openCutoff || envCents < 0.0 || lfoCutoff /= 0.0
+    -- 8.176 Hz からのセント → Hz
     hertz c = centZeroHz * ratioOf (Int.toNumber c)
     -- 音量の揺れ (指定は 0.1 dB 単位)。大きくなりすぎないように ±24 dB までにする
     tremolo = Int.toNumber (clamp (-maxTremolo) maxTremolo (gen g param.modLfoToVolume)) / 10.0
     params =
       { speed: ratioOf cents
       , loop
+      -- 作る波形は start から始まるので、ループの位置もそこから数え、秒に直す
       , loopStart: Int.toNumber (loopStart - start) / rate
       , loopEnd: Int.toNumber (loopEnd - start) / rate
+      -- 指数で変わる指定には 0 が使えないので、無音でもごく小さい値にする
       , gain: max 1.0e-4 (ev.gain * outputLevel * amplitude attenuation)
+      -- 音色の定位 (-500〜500) と、MML の定位 (0〜127、中央 64) を足す
       , pan: clamp (-1.0) 1.0 (Int.toNumber (gen g param.pan) / 500.0 + Int.toNumber (ev.pan - centerPan) / 63.0)
       , delay: seconds (gen g param.delay)
       , attack: seconds (gen g param.attack)
@@ -557,10 +574,12 @@ voiceOf ev key s g =
       -- 規格の decay は 100 dB 下がる時間なので、サステインの大きさまでの分にする
       , decay: max minDecay (keyScaled param.decay param.keyToDecay * sustainDb / 100.0)
       , sustain: amplitude sustainDb
+      -- 0 は「フィルタを通さない」の印
       , cutoff: if filtered then hertz fc else 0.0
       -- 規格の Q は 0 で平ら、Web Audio の Q は -3.01 dB で平らなので、その分をずらす
       , q: Int.toNumber (gen g param.filterQ) / 10.0 - 3.01
       , envCents
+      -- フィルタのエンベロープが落ち着く位置と、そこまでの時間 (下がりきる時間のうち、下がる割合の分)
       , envSustain: envCents * (1.0 - modDrop)
       , envDelay: seconds (gen g param.modDelay)
       , envAttack: seconds (gen g param.modAttack)
@@ -583,6 +602,7 @@ voiceOf ev key s g =
 startRegion :: forall ctx node. Font -> ctx -> node -> EngineEvent -> Int -> Region -> Number -> Effect (Maybe Sounding)
 startRegion font ctx out ev key r t = for (A.index font.samples r.sample) \s -> do
   let v = voiceOf ev key s r.gens
+  -- 波形は、同じ範囲なら作ったものを使い回す
   buffer <- bufferOf font r.sample s v.start v.end
   voice <- startVoice ctx out buffer v.params t
   pure { voice, release: v.release }
