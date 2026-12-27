@@ -340,7 +340,7 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .trmsg.ok { color: var(--accent); }
 /* 本体: パートの一覧と設定 (.parts-col) と、楽譜 (.score-main)。
    一覧を閉じているとき (.collapsed) は、開くボタンだけを楽譜のすぐ上に置く (小節番号や五線に重ねない)。
-   開いたとき (.parts-open) は楽譜の左側に並べ、楽譜はその分だけ右にずれる */
+   開いたとき (.parts-open) は楽譜の左側に並べ、楽譜はその分だけ右にずれる。狭い画面では、楽譜の上に幅いっぱいで出す */
 .score-body { position: relative; }
 .score-body.parts-open { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; align-items: start; }
 .parts-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -499,7 +499,6 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
   .tracks { flex: 1; max-height: 160px; }
   .ops { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .score-body.parts-open { grid-template-columns: 1fr; }
-  .parts-col { align-items: start; }
   .pads { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
@@ -545,7 +544,7 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
   #scStatus { flex-basis: 100%; }
   #scInspToggle { min-height: 30px; }
   .parts-list { max-height: 150px; }
-  .score-main { order: -1; grid-template-columns: minmax(0, 1fr) 44px; grid-template-rows: auto 44px; gap: 4px; }
+  .score-main { grid-template-columns: minmax(0, 1fr) 44px; grid-template-rows: auto 44px; gap: 4px; }
   .score-scroll { height: calc(100vh - 170px); height: calc(100dvh - 170px); min-height: 260px; resize: none; }
   .score-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
   /* 鍵盤 */
