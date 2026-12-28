@@ -28,6 +28,44 @@ foreign import jsonStringify :: forall a. a -> String
 foreign import jsonStringifyPretty :: forall a. a -> String
 -- | 文字コードの配列 → 文字列
 foreign import fromCharCodes :: Array Int -> String
+-- | ブラウザの localStorage に、設定や編集中のものを保存するキーの一覧。
+-- | 名前を変えると、使っている人の保存済みの値が読めなくなるので、書き方がそろっていなくても変えない
+storageKeys
+  :: { song :: String, bank :: String, oldBank :: String, polyLimit :: String, soundSource :: String, sheetTitle :: String, sheetComposer :: String
+     , playlist :: String, playlists :: String, openLists :: String, listsShown :: String, reading :: String
+     , rollFps :: String, rollHeight :: String, keyHint :: String -> String
+     , keyLang :: String, partsOpen :: String, verticalMap :: String
+     }
+storageKeys =
+  -- 再生: 編集中の曲 (MML)、音色バンク、同時発音数の上限、音源 ("fm" か "sf")、楽譜に書く題名と作曲者名の表記
+  { song: "fme.song.v1"
+  , bank: "fme.bank.v3" -- 形式を変えたら版数を上げて、古い保存と混ざらないようにする
+  , oldBank: "fme.bank.v2" -- 拡張音色を入れる前の形式の保存
+  , polyLimit: "fmPolyLimit"
+  , soundSource: "fm.soundSource"
+  , sheetTitle: "fmsynth.sheetTitle"
+  , sheetComposer: "fmsynth.sheetComposer"
+  -- 曲選択: 作業中の曲リスト、名前を付けて保存した曲リスト、再生パネルで開いているリスト、リスト一覧の開閉、読みの表示
+  , playlist: "fmPlaylist"
+  , playlists: "fmPlaylists"
+  , openLists: "fmOpenLists"
+  , listsShown: "fmListsShown"
+  , reading: "fmShowYomi"
+  -- 鍵盤: ピアノロールの fps と高さ、キー表示の入切 (row は "upper" か "lower")
+  , rollFps: "fm.rollFps"
+  , rollHeight: "fm.rollHeight"
+  , keyHint: \row -> "fmKbdHint_" <> row
+  -- 楽譜: 調の名前の言語、パートの一覧の開閉、右の小地図の表示
+  , keyLang: "fmKeyLang"
+  , partsOpen: "fmPartsOpen"
+  , verticalMap: "fmVMap"
+  }
+
+-- | 最後の 1 回の結果を覚えておく関数にする (同じ文字列なら計算し直さない)
+foreign import memoLast :: forall b. (String -> b) -> String -> b
+-- | 配列ごとに結果を覚えておく関数にする (中身を比べず、同じ配列かどうかで見分ける)。
+-- | どちらも、引数を付けずに定義した値に使う (f = memoArray \\xs -> … 。引数を付けると、呼ぶたびに空から始まる)
+foreign import memoArray :: forall a b. (Array a -> b) -> Array a -> b
 -- | css/style.css の :root で定義した変数の値 (例: cssVar "--accent")。canvas に描く色はここから読む
 foreign import cssVar :: String -> String
 
@@ -130,6 +168,8 @@ type AppApi =
   , patchName :: Int -> Effect String
   -- | サンプル曲・ファイルを読み込んだとき
   , onSongLoaded :: Effect Unit -> Effect Unit
+  -- | 画面の更新のたびに (動いている間は毎フレーム) 呼ぶ処理を登録する
+  , onFrame :: Effect Unit -> Effect Unit
   }
 
 -- | 曲の長さの表示: 秒 → 「3:05」。1 時間以上なら「1:02:03」。0 (長さが分からない曲や空の曲) は何も出さない

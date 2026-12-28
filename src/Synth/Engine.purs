@@ -367,7 +367,7 @@ routing = table $ A.concatMap coeffs algorithms
   where
   -- 並びは modAt (受ける側ごとに、変調する側の順) のあとに outAt (出力)
   coeffs a =
-    (A.range 0 (opCount - 1) >>= \to -> A.range 0 (opCount - 2) <#> \from -> flag (A.elem (Tuple from to) a.edges))
+    (A.range 0 (opCount - 1) >>= \to -> A.range 0 (opCount - 2) <#> \from -> flag (A.elem { from, to } a.edges))
       <> (A.range 0 (opCount - 1) <#> \k -> flag (A.elem k a.carriers))
   flag on = if on then 1.0 else 0.0
 

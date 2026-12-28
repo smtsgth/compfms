@@ -4,12 +4,12 @@ module App (init) where
 
 import Prelude
 
-import App.Bank (preset, songKey)
+import App.Bank (preset)
 import App.Env (Env, HeldKey(..), getPatch, newEnv, showErrors)
 import App.Keyboard (setupKeyboard, updateKeyboardUI, voiceOff, voiceOn)
 import App.PatchEditor (initPatchPicker, setupPatchEditor)
 import App.Player (ensureAudio, exportWav, fmtTime, masterGain, play, renderSong, safeName, songTime, stop, updateAudioBadge, updatePlayerUI)
-import App.Visuals (Scope, drawScope, newScope)
+import App.Visuals (drawScope, newScope)
 import App.SongPicker as SP
 import Audio as Au
 import Data.Array as A
@@ -37,7 +37,7 @@ import Score.Print as Print
 import Songs (sampleSongs)
 import UiText as Txt
 import Synth.Types (melodicVoices)
-import Util (AppApi, fromCharCodes, jsonStringify, readSavedSong)
+import Util (AppApi, fromCharCodes, jsonStringify, readSavedSong, storageKeys)
 import Web.Dom as D
 
 -- | 曲の選択欄で「編集中の曲」を表す値 (曲の番号は 0 から)
@@ -48,19 +48,47 @@ editingValue = "-1"
 autoSaveDelayMs :: Int
 autoSaveDelayMs = 400
 
--- | 同時発音数の上限を保存する localStorage のキー
-polyLimitKey :: String
-polyLimitKey = "fmPolyLimit"
+-- | 何も動いていないときに、画面の変化を確かめる間隔 (ミリ秒)
+idleFrameMs :: Int
+idleFrameMs = 100
 
--- | 画面の更新ループ (requestAnimationFrame で毎フレーム呼ばれる)。
--- | 再生状態・鍵盤・オシロスコープを更新して、次のフレームを予約する
-frame :: Env -> Scope -> Effect Unit
-frame env sc = do
-  now <- Au.currentTime
-  updatePlayerUI env now
-  updateKeyboardUI env
-  drawScope sc
-  D.requestAnimationFrame \_ -> frame env sc
+-- | 画面の更新ループを始める。再生状態・鍵盤・オシロスコープと、楽譜の再生位置 (env.onFrame) を更新する。
+-- |
+-- | 動いている間 (isActive) は毎フレーム (requestAnimationFrame)、何も動いていなければ idleFrameMs ごとに休みながら回す。
+-- | 休んでいる間に再生や鍵盤が始まったら、env.wake ですぐに毎フレームの更新に戻る。
+-- | wake を呼び忘れても、遅れるのは最大 idleFrameMs だけで、更新が止まることはない
+startFrames :: Env -> Effect Unit
+startFrames env = do
+  sc <- newScope
+  -- 休んでいるときのタイマー (0 は、毎フレームの更新の途中)
+  resting <- Ref.new 0
+  let
+    next = D.requestAnimationFrame \_ -> do
+      now <- Au.currentTime
+      moving <- updatePlayerUI env now
+      updateKeyboardUI env
+      join (Ref.read env.onFrame)
+      sounding <- drawScope sc
+      active <- isActive env
+      if moving || sounding || active then next
+      else do
+        t <- D.setTimeout idleFrameMs (Ref.write 0 resting *> next)
+        Ref.write t resting
+    wake = do
+      t <- Ref.read resting
+      when (t /= 0) do
+        D.clearTimeout t
+        Ref.write 0 resting
+        next
+  Ref.write wake env.wake
+  next
+
+-- | 再生中か、鍵盤・パッド・試聴の音を押さえているか
+isActive :: Env -> Effect Boolean
+isActive env = do
+  playing <- Ref.read env.playing
+  held <- Ref.read env.held
+  pure (playing || not (Map.isEmpty held))
 
 -- | 編集中の曲 (MML テキスト) は localStorage に自動保存する。
 -- | 入力中に何度も書かないように、autoSaveDelayMs のあいだ次の呼び出しがなければ書く
@@ -70,7 +98,7 @@ saveSongSoon env = do
   t <- D.setTimeout autoSaveDelayMs do
     text <- D.getValue =<< D.qs "#mml"
     dirty <- Ref.read env.songDirty
-    void $ D.lsSet songKey (jsonStringify { text, dirty })
+    void $ D.lsSet storageKeys.song (jsonStringify { text, dirty })
   Ref.write t env.saveSongTimer
 
 -- | 曲が編集されたと記録する (編集中の印を付け、曲の選択を「編集中」に戻して、自動保存を予約する)
@@ -157,8 +185,7 @@ init = do
   setupCredits
   -- 画面の更新ループ
   updateAudioBadge
-  sc <- newScope
-  D.requestAnimationFrame \_ -> frame env sc
+  startFrames env
   pure (appApi env mml)
 
 -- | 「曲の出典」のダイアログ (中身は index.html に書いてある)
@@ -218,7 +245,7 @@ setupPlaylist env pk = do
 -- | 保存した内容が内蔵の曲と同じで、編集していなければ、その曲を選んだ状態にする
 restoreSong :: Env -> Ref.Ref (Array SP.LibSong) -> D.Element -> Effect Unit
 restoreSong env lib songSel = do
-  saved <- readSavedSong <<< fromMaybe "null" <<< toMaybe <$> D.lsGet songKey
+  saved <- readSavedSong <<< fromMaybe "null" <<< toMaybe <$> D.lsGet storageKeys.song
   if saved.ok && S.trim saved.text /= "" then do
     Ref.write saved.dirty env.songDirty
     let
@@ -256,7 +283,7 @@ setupSongSelect env lib songSel mml = do
 -- | 楽譜 (PDF / TeX) に書く題名と作曲者名の表記を選ぶ欄と、選んだ値を覚える localStorage のキー。
 -- | 値は "ja" (曲の一覧と同じ日本語)、"orig" (原題・原名)、"en" (英語)
 sheetNameSelects :: Array { sel :: String, key :: String }
-sheetNameSelects = [ { sel: "#sheetTitleLang", key: "fmsynth.sheetTitle" }, { sel: "#sheetComposerLang", key: "fmsynth.sheetComposer" } ]
+sheetNameSelects = [ { sel: "#sheetTitleLang", key: storageKeys.sheetTitle }, { sel: "#sheetComposerLang", key: storageKeys.sheetComposer } ]
 
 -- | 表記を選ぶ欄に、前回選んだ値を戻し、選び直したら覚える
 setupSheetNames :: Effect Unit
@@ -488,10 +515,6 @@ openFile env name bytes =
     Ref.write editingValue env.lastSel
     markEdited env
 
--- | 使っている音源 ("fm" か "sf") を localStorage に覚えるキー
-soundSourceKey :: String
-soundSourceKey = "fm.soundSource"
-
 -- | 音源の切り替え (FM 音源 / SoundFont) と、SoundFont ファイルを開く・保存を消す操作。
 -- | 開いたファイルはブラウザに保存して、次に開いたときに読み戻す (そのとき使っていた音源も戻す)
 setupSoundSource :: Effect Unit
@@ -510,7 +533,7 @@ setupSoundSource = do
       Au.setSoundFont font
       D.setValue select (maybe "fm" (const "sf") font)
     -- 使っている音源を覚えておき、次に開いたときに戻す
-    remember source = void $ D.lsSet soundSourceKey source
+    remember source = void $ D.lsSet storageKeys.soundSource source
     option label = D.setOptionText select "sf" label
     -- ファイルを開く。読めたら一覧に出して k。読めなければ理由を出して、表示を元に戻す。
     -- sampleFailed は、開いた後に波形を読めなかったとき (元のファイルが消されたなど) の知らせ
@@ -573,7 +596,7 @@ setupSoundSource = do
     count <- Ref.read opens
     when (count == 0) do
       register name file \font -> do
-        source <- toMaybe <$> D.lsGet soundSourceKey
+        source <- toMaybe <$> D.lsGet storageKeys.soundSource
         when (source == Just "sf") $ use (Just font)
 
 -- | 再生・停止・WAV 書き出し・音量のボタン、MML 欄のキー操作 (Ctrl+Enter 再生、Esc 停止、Tab 入力)、
@@ -608,7 +631,7 @@ setupPlayback env mml = do
   -- 右端はメロディのボイスの総数で、それより多くは鳴らないので「制限なし」と出す
   poly <- D.qs "#polyLimit"
   polyText <- D.qs "#polyLimitV"
-  D.rememberedSlider poly polyLimitKey \v ->
+  D.rememberedSlider poly storageKeys.polyLimit \v ->
     D.setText polyText (if v == show melodicVoices then Txt.player.polyUnlimited else v)
 
 -- ------------------------------------------------------------------ 楽譜エディタ向けの窓口
@@ -641,6 +664,7 @@ appApi env mml =
       preview env ms id p.note p.pan
   , patchName: \i -> maybe "?" _.name <$> getPatch env i
   , onSongLoaded: \f -> Ref.modify_ (_ `A.snoc` f) env.songLoaded
+  , onFrame: \f -> Ref.write f env.onFrame
   }
 
 -- | 試聴: ms ミリ秒だけ鳴らす。鍵盤と同じボイスを使う。

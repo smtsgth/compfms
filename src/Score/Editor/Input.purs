@@ -17,7 +17,7 @@ import Effect (Effect)
 import Effect.Ref as Ref
 import Mml as Mml
 import Score.Editor.Base (Env, Loc, St, View, clefOf, clefRef, curKeyOf, curLen, curPart, drumPos, eighth, extendEnd, findLast, getView, headOff, header, keyedOf, ls, modifyPart, posAt, posOfNote, selected, songEnd, staffH, tpq, whole, xOf, yOfPos)
-import Score.Editor.Draw (render, renderCursor)
+import Score.Editor.Draw (placePlayhead, render)
 import Score.Editor.Edit (afterLenChange, changed, copySel, deleteSelection, edit, flushExport, insertNote, paste, preview, pushUndo, redo, selectPart, setBaseLen, setCursorStyle, setMode, shiftSel, toggleChord, transposeSel, undo, updateStatus)
 import Score.Model as SM
 import Score.Model (Part, SNote)
@@ -720,14 +720,14 @@ playFrom env tick = do
   st <- Ref.read env.st
   env.api.play (SM.tickToSec st.score.tempos tick)
 
--- | 再生位置の表示を更新するループ (毎フレーム)。再生位置が動いたときだけカーソルを描き直し、「追従」がオンなら画面外へ出る前にスクロールする
-tickLoop :: Env -> Effect Unit
-tickLoop env = do
+-- | 再生位置の線を動かし、「追従」がオンなら、線が画面の外へ出る前にスクロールする (アプリ本体の更新ループから毎フレーム呼ばれる)
+followPlayback :: Env -> Effect Unit
+followPlayback env = do
   t <- env.api.songTime
   st <- Ref.read env.st
   old <- Ref.read env.playTick
   let nt = SM.secToTick st.score.tempos <$> t
-  -- 再生位置が動いたときだけ描き直す。止まっている間も、次の回の確認は続ける
+  -- 再生位置が動いたときだけ (止まっている間は何もしない)
   when (nt /= old) do
     Ref.write nt env.playTick
     follow <- D.getChecked =<< D.qs "#scFollow"
@@ -739,5 +739,4 @@ tickLoop env = do
       -- 再生位置が画面の右端に近づいたら、左寄りに来るまで送る
       let x = v.gutter + n * v.ppt
       when (x < v.sl + v.gutter || x > v.sl + v.w - followMargin) $ D.setScrollLeft env.scroller (x - v.gutter - followLead)
-    renderCursor env
-  D.requestAnimationFrame \_ -> tickLoop env
+    placePlayhead env

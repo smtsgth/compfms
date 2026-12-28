@@ -113,6 +113,8 @@ export const alert = (msg) => () => { window.alert(msg); };
 export const prompt = (msg) => (def) => () => window.prompt(msg, def);
 // 要素の大きさが変わったときに呼ぶ (ResizeObserver。毎フレーム測るより軽い)
 export const observeResize = (el) => (f) => () => { new ResizeObserver(() => f()).observe(el); };
+// 要素が画面に見えているか (スクロールで外れていないか) が変わったときに呼ぶ
+export const observeVisible = (el) => (f) => () => { new IntersectionObserver((es) => f(es[es.length - 1].isIntersecting)()).observe(el); };
 // window にグローバルの値を置く (開発・テスト用)
 export const setGlobal = (k) => (v) => () => { window[k] = v; };
 
@@ -228,7 +230,7 @@ export const translate = (c) => (x) => (y) => () => { c.translate(x, y); };
 export const scale = (c) => (x) => (y) => () => { c.scale(x, y); };
 // 座標変換を直接設定する (a, b, c, d, e, f)。高解像度画面では dpr 倍の拡大を設定する
 export const setTransform = (c) => (a) => (b) => (cc) => (d) => (e) => (f) => () => { c.setTransform(a, b, cc, d, e, f); };
-// 別のキャンバスの内容を貼り付ける (下地を溜めたキャンバスを、毎フレームそのまま描き戻すのに使う)
+// 別のキャンバスの内容を貼り付ける (全体図の下地を溜めたキャンバスを、描き戻すのに使う)
 export const drawCanvas = (c) => (src) => (x) => (y) => () => { c.drawImage(src, x, y); };
 // Path2D (作っておいた経路) で塗る・線を引く
 export const fillPath = (c) => (p) => () => { c.fill(p); };

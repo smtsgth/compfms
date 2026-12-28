@@ -16,7 +16,7 @@ import Mml as Mml
 import Presets (drumOf, instruments)
 import Score.Model as SM
 import Score.Model (Part, SNote, Score)
-import Util (AppApi, at, cssVar, divF, modP, toN, truncI)
+import Util (AppApi, at, cssVar, divF, memoArray, modP, toN, truncI)
 import Web.Dom as D
 
 -- | 1 四分音符のティック数 (Number 版)
@@ -106,7 +106,6 @@ colSel = cssVar "--score-sel" :: String
 colSelBg = cssVar "--score-sel-bg" :: String
 colCursor = cssVar "--score-cursor" :: String
 colCursorBg = cssVar "--score-cursor-bg" :: String
-colPlay = cssVar "--score-play" :: String
 colCurRow = cssVar "--score-cur-row" :: String
 colGhost = cssVar "--score-ghost" :: String
 colRest = cssVar "--score-rest" :: String
@@ -224,7 +223,7 @@ type Touch =
 
 -- | 小地図 1 つ (下の横の図と、右の縦の図)。
 -- | kind "h" 横 / "v" 縦、cv・ctx 見えている canvas、base・baseCtx 曲の中身だけを描いておく裏の canvas
--- | (スクロールや再生では、これを写して枠と線だけ描き直す)、dims 大きさと画面の倍率
+-- | (スクロールでは、これを写して枠だけ描き直す)、dims 大きさと画面の倍率
 type MapView =
   { kind :: String
   , cv :: D.Element
@@ -241,8 +240,8 @@ type MapView =
 -- |   lastExported 最後に書き戻した (または読んだ) MML。MML 欄が手で書き換えられたかを見分ける
 -- | 【表示】 canvas・ctx 楽譜を描く canvas、scroller スクロールする枠、inner その中身 (曲の長さに合わせた大きさ)、
 -- |   ppt 1 ティックの幅 (px。拡大率)、viewW・viewH 見えている範囲の大きさ、dpr 画面の倍率、
--- |   playTick 再生中の位置 (止まっていれば Nothing)、
--- |   renderQueued・cursorQueued 次のフレームで描き直す予約をしたか (何度頼まれても 1 フレームに 1 回だけ描く)
+-- |   playTick 再生中の位置 (止まっていれば Nothing)、playhead その位置の線、playArea 線を出す範囲、mapPlayhead 横の全体図の線、
+-- |   renderQueued 次のフレームで描き直す予約をしたか (何度頼まれても 1 フレームに 1 回だけ描く)
 -- | 【操作】 hover 置く位置の予告、rubber 範囲選択の枠、drag 音符のドラッグ、
 -- |   touches 触れている指の位置 (番号ごと)、touch 指の操作の状態
 -- | 【小地図】 maps 小地図、mapDirty 中身を描き直す必要があるか
@@ -257,9 +256,9 @@ type Env =
   , lastExported :: Ref.Ref String
   , canvas :: D.Element
   , ctx :: D.Ctx
-  -- 再生位置の線以外を描いておく裏の canvas (再生中は線だけ描き直す)
-  , base :: D.Element
-  , baseCtx :: D.Ctx
+  , playArea :: D.Element
+  , playhead :: D.Element
+  , mapPlayhead :: D.Element
   , scroller :: D.Element
   , inner :: D.Element
   , ppt :: Ref.Ref Number
@@ -270,7 +269,6 @@ type Env =
   , rubber :: Ref.Ref (Maybe Rubber)
   , playTick :: Ref.Ref (Maybe Number)
   , renderQueued :: Ref.Ref Boolean
-  , cursorQueued :: Ref.Ref Boolean
   , drag :: Ref.Ref (Maybe Drag)
   , touches :: Ref.Ref (Map.Map Int { x :: Number, y :: Number })
   , touch :: Ref.Ref (Maybe Touch)
@@ -342,9 +340,11 @@ clefOf p
   | p.rhythm = "perc"
   | p.clef == "treble" || p.clef == "bass" = p.clef
   | A.null p.notes = if p.patch >= bassFirst && p.patch < bassEnd then "bass" else "treble"
-  | otherwise =
-      let arr = A.sort (map _.note p.notes)
-      in if at 0 (A.length arr / 2) arr < clefSplit then "bass" else "treble"
+  | otherwise = if medianNote p.notes < clefSplit then "bass" else "treble"
+
+-- | 音の高さの中央値。並べ替えが要るので、音符の配列ごとに覚えておく (描くたびに何度も使うため)
+medianNote :: Array SNote -> Int
+medianNote = memoArray \notes -> let arr = A.sort (map _.note notes) in at 0 (A.length arr / 2) arr
 
 -- | 第 1 線の音 (全音階番号): G2 / E4
 clefRef :: String -> Int

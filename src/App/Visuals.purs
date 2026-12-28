@@ -37,6 +37,8 @@ type Scope =
   , drawn :: Ref { w :: Int, h :: Int }
   -- 前に描いたのが無音 (平らな線) か
   , flat :: Ref Boolean
+  -- 画面に見えているか (スクロールで外れている間は描かない)
+  , visible :: Ref Boolean
   }
 
 -- | 無音とみなす振幅
@@ -57,11 +59,13 @@ newScope = do
   css <- Ref.new { w, h }
   drawn <- Ref.new { w: 0, h: 0 }
   flat <- Ref.new false
+  visible <- Ref.new true
+  D.observeVisible cv \v -> Ref.write v visible
   D.observeResize cv do
     w' <- D.clientWidth cv
     h' <- D.clientHeight cv
     Ref.write { w: w', h: h' } css
-  pure { cv, g, css, drawn, flat }
+  pure { cv, g, css, drawn, flat, visible }
 
 -- | 配列の i 番目を読む (範囲外の確認なし。呼ぶ側が保証する)
 sampleAt :: Float32Array -> Int -> Number
@@ -76,9 +80,15 @@ peakOf b = do
     Ref.modify_ (max a) m
   Ref.read m
 
--- | 波形を 1 フレーム描く。音が無いとき (silence 未満) は線だけにして、無駄に描き直さない
-drawScope :: Scope -> Effect Unit
-drawScope sc = do
+-- | 波形を 1 フレーム描く。音が無いとき (silence 未満) は線だけにして、無駄に描き直さない。
+-- | 結果は、波形が動いているか (見えていないときは、描かずに false)
+drawScope :: Scope -> Effect Boolean
+drawScope sc = Ref.read sc.visible >>= case _ of
+  false -> pure false
+  true -> drawVisibleScope sc
+
+drawVisibleScope :: Scope -> Effect Boolean
+drawVisibleScope sc = do
   dpr <- D.devicePixelRatio
   css <- Ref.read sc.css
   old <- Ref.read sc.drawn
@@ -111,6 +121,7 @@ drawScope sc = do
     D.stroke g
     -- 音声がまだ始まっていなければ (mb が Nothing)、中央の線だけにする
     for_ mb (drawWave g w h (1.5 * dpr))
+  pure (not isFlat)
 
 -- | 波形の線を描く (w・h はキャンバスの大きさ、lineW は線の太さ。どれも画素)。
 -- | 左端が上向きにゼロを横切る所になるようにずらすと、波形が止まって見える

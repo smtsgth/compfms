@@ -25,7 +25,7 @@ import Effect.Ref as Ref
 import Mml as Mml
 import Presets (centerPan, drumFirst, drumKeys, maxNote)
 import Synth.Types (keyVoiceStart, numVoices)
-import Util (at, blackKeyShift, blackKeyWidth, clampI, isBlack, kbdColor, kbdHigh, kbdLow, noteName, numStr, toN)
+import Util (at, blackKeyShift, blackKeyWidth, clampI, isBlack, kbdColor, kbdHigh, kbdLow, noteName, numStr, storageKeys, toN)
 import Web.Dom as D
 import UiText as Txt
 
@@ -75,8 +75,8 @@ setupRollControls = do
   h <- D.clientHeight canvas
   when (h > 0.0) $ D.setValue height (show (Int.round h))
   -- 覚えた値がなければ applyHeight は呼ばれず、高さは CSS のまま (画面の幅を変えると、高さも変わる)
-  D.rememberedSlider fps "fm.rollFps" applyFps
-  D.rememberedSlider height "fm.rollHeight" applyHeight
+  D.rememberedSlider fps storageKeys.rollFps applyFps
+  D.rememberedSlider height storageKeys.rollHeight applyHeight
 
 -- | 鍵盤・パッド用のボイス (keyVoiceStart 以降) から、次に使うものを選ぶ。
 -- | 空いているボイスのうち一番長く使っていないものを選び、全部使用中なら一番古いものを奪う
@@ -108,6 +108,7 @@ voiceOn env key patch note pan = do
   unless (Map.member key h) do
     v <- allocVoice env
     Ref.modify_ (Map.insert key v) env.held
+    join (Ref.read env.wake) -- 休んでいる画面の更新を、すぐに始める (鍵を光らせるため)
     ensureAudio env do
       h2 <- Ref.read env.held
       -- 初期化を待つ間に離されていなければ鳴らす
@@ -358,14 +359,10 @@ updateKeyHints oct = do
   when loOn $ put false lowerRow
   when upOn $ put true upperRow
 
--- | キー表示の入切を保存する localStorage のキー (row は "upper" か "lower")
-hintKey :: String -> String
-hintKey row = "fmKbdHint_" <> row
-
 -- | キー表示の入切の設定を読む。保存されていなければ下段だけ表示する
 hintOn :: String -> Effect Boolean
 hintOn row = do
-  v <- toMaybe <$> D.lsGet (hintKey row)
+  v <- toMaybe <$> D.lsGet (storageKeys.keyHint row)
   pure case v of
     Just "1" -> true
     Just "0" -> false
@@ -377,6 +374,6 @@ setupKeyHintMode env = do
   -- どれか 1 つを選ぶ組ではなく、上段 (upper) と下段 (lower) を別々に入切する。押すたびに、覚えてある状態を反対にする
   D.onChoose "#kbdHintBtns button" "row" \row -> do
     cur <- hintOn row
-    void (D.lsSet (hintKey row) (if cur then "0" else "1"))
+    void (D.lsSet (storageKeys.keyHint row) (if cur then "0" else "1"))
     updateKeyHints =<< Ref.read env.kbdOctave
   updateKeyHints =<< Ref.read env.kbdOctave

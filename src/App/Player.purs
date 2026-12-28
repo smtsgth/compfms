@@ -14,6 +14,7 @@ import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe, isJust, isNothing, maybe)
 import Data.Nullable (toMaybe)
 import Data.Number as N
+import Data.Traversable (for)
 import Data.Tuple (Tuple(..))
 import Data.String as S
 import Data.String.Regex (replace) as Re
@@ -25,7 +26,7 @@ import Icons as Icons
 import Mml as Mml
 import Presets (Patch, bankSize, centerPan, drumFirst)
 import Synth.Types (melodicVoices, seqVoices)
-import Util (clampN, kbdHigh, kbdLow, noteName, toFixed, trackColor, truncI)
+import Util (clampN, kbdHigh, kbdLow, noteName, toFixed, toN, trackColor, truncI)
 import Web.Dom as D
 import UiText as Txt
 
@@ -193,6 +194,7 @@ begin env song fromSec first = do
   Ref.write first env.cursor
   Ref.write 0.0 env.loopOffset
   Ref.write true env.playing
+  join (Ref.read env.wake) -- 休んでいる画面の更新を、すぐに始める
   buildTrackMonitor env song
   -- すぐに 1 回予約し、あとは一定の間隔で少しずつ先の分を予約していく
   schedule env
@@ -337,17 +339,19 @@ buildTrackMonitor env song = do
 -- | 1. 鳴る時刻を過ぎたイベントをパートの状態に反映 (音名・メーター・鳴っている音)。
 -- | 2. 表示は変わったときだけ書き換える (毎フレーム書くとレイアウト計算が走って重いため)。
 -- | 3. 再生位置 (時間表示) とピアノロールを更新
-updatePlayerUI :: Env -> Number -> Effect Unit
+-- | 結果は、パートの表示がまだ動いているか (止めた後に、メーターが下がりきるまでなど)
+updatePlayerUI :: Env -> Number -> Effect Boolean
 updatePlayerUI env now = do
-  updateTrackRows env now
+  moving <- updateTrackRows env now
   updatePosition env now
+  pure moving
 
 -- | 鳴った時刻を過ぎたイベントを反映して、トラックの表示 (音色・音名・音量の棒) を更新する。毎フレーム呼ばれる。
 -- |
 -- | 音は先読みして早めに音源へ送るので、同じイベントを uiQueue にも入れておき、実際に鳴る時刻になってから画面に出す。
 -- | 流れは「applyEvent で状態に反映 → refreshRow で画面に出す値を計算 → 前と違う値だけを画面に書く」。
 -- | 前の 2 つは画面に触らない純粋な計算で、画面を書き換えるのはこの関数だけにしている
-updateTrackRows :: Env -> Number -> Effect Unit
+updateTrackRows :: Env -> Number -> Effect Boolean
 updateTrackRows env now = do
   queue <- Ref.read env.uiQueue
   rows <- Ref.read env.tracks
@@ -364,8 +368,10 @@ updateTrackRows env now = do
     when (new.ptext /= old.ptext) $ D.setText t.elPatch new.ptext
     when (new.iconKey /= old.iconKey) $ D.setHTML t.elIcon (if new.iconKey == "" then "" else Icons.svg new.iconKey 18)
     when (new.ntext /= old.ntext) $ D.setText t.elNote new.ntext
-    when (new.meter /= old.meter) $ D.setStyle t.elMeter "width" (show new.meter <> "%")
+    when (new.meter /= old.meter) $ D.setStyle t.elMeter "transform" ("scaleX(" <> show (toN new.meter / 100.0) <> ")")
     Ref.write new t.st
+  -- 残りのイベントか、下がりきっていないメーターがあれば、次のフレームも更新する
+  if A.null rest then A.any (\st -> st.meter > 0) <$> for rows (Ref.read <<< _.st) else pure true
 
 -- | 鳴った・止まったイベントを、パートの状態 (鳴っている音・音色・音の大きさ・音名) に反映する。
 -- |

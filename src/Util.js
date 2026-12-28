@@ -44,3 +44,20 @@ export const readSavedSong = (s) => {
   } catch (e) { /* 壊れたデータは無視 */ }
   return { ok: false, text: '', dirty: false };
 };
+// 計算の結果を覚えておき、同じ引数なら計算し直さない (PureScript の値は書き換わらないので、結果はいつも同じ)。
+// memoLast 最後の 1 回だけを覚える (引数は文字列)
+export const memoLast = (f) => {
+  let key, value, known = false;
+  return (x) => {
+    if (!known || x !== key) { value = f(x); key = x; known = true; }
+    return value;
+  };
+};
+// memoArray 配列そのもの (中身ではなく、同じ配列か) を目印に覚える。配列が使われなくなれば、結果も一緒に消える
+export const memoArray = (f) => {
+  const known = new WeakMap();
+  return (xs) => {
+    if (!known.has(xs)) known.set(xs, f(xs));
+    return known.get(xs);
+  };
+};

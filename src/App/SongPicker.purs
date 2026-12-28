@@ -23,7 +23,7 @@ import Data.Map as Map
 import Data.Nullable (toMaybe)
 import Data.Traversable (traverse)
 import Data.Tuple (Tuple(..))
-import Util (fmtLength, jsonStringify, jsonStringifyPretty)
+import Util (fmtLength, jsonStringify, jsonStringifyPretty, storageKeys)
 import Data.Foldable (for_, lookup, sum)
 import Data.Int as Int
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
@@ -117,14 +117,6 @@ songsByKey es = Map.fromFoldable (map (\e -> Tuple (keyOf e) e) (A.reverse es))
 known :: Songs -> Array String -> Array Entry
 known songs = A.mapMaybe (\k -> Map.lookup k songs)
 
--- | 作業中の曲リストの localStorage のキー
-storeKey :: String
-storeKey = "fmPlaylist"
-
--- | 再生パネルで開いている曲リストの localStorage のキー
-openStoreKey :: String
-openStoreKey = "fmOpenLists"
-
 -- | 保存されていた曲のキー (組、タブ、曲名) を、今の曲名のキーにする。曲名を直した曲の表は src/Songs/renamed.json
 currentKey :: String -> String
 currentKey key = A.foldl (\k song -> S.replace (Pattern ("\t" <> song.old)) (Replacement ("\t" <> song.new)) k) key renamedSongs
@@ -137,19 +129,15 @@ loadStrings key = do
 
 -- | 作業中の曲リストを保存する
 saveKeys :: Array String -> Effect Unit
-saveKeys ks = void (D.lsSet storeKey (jsonStringify ks))
+saveKeys ks = void (D.lsSet storageKeys.playlist (jsonStringify ks))
 
 -- | 名前を付けて保存した曲リスト
 type Saved = { name :: String, keys :: Array String }
 
--- | 名前を付けて保存した曲リストの localStorage のキー
-savedStoreKey :: String
-savedStoreKey = "fmPlaylists"
-
 -- | 名前付きの曲リストを読む (壊れた要素は飛ばす)
 loadSaved :: Effect (Array Saved)
 loadSaved = do
-  v <- D.lsGet savedStoreKey
+  v <- D.lsGet storageKeys.playlists
   pure (fromMaybe [] (toMaybe v >>= \s -> hush (jsonParser s) >>= J.toArray >>= traverse one))
   where
   one j = do
@@ -160,7 +148,7 @@ loadSaved = do
 
 -- | 名前付きの曲リストを保存する
 storeSaved :: Array Saved -> Effect Unit
-storeSaved xs = void (D.lsSet savedStoreKey (jsonStringify xs))
+storeSaved xs = void (D.lsSet storageKeys.playlists (jsonStringify xs))
 
 -- | ファイル名に使えない文字を除く
 fileSafe :: String -> String
@@ -280,10 +268,6 @@ advance pk auto playAfter delta = do
 
 -- ---------------------------------------------------------------- 再生パネルの曲リスト一覧
 
--- | 曲リスト一覧の開閉を覚える localStorage のキー
-listsShownKey :: String
-listsShownKey = "fmListsShown"
-
 -- | 曲リスト一覧の全体を、見出しを押して折り畳めるようにする (初めは開いておく)。
 -- | 一括出力の進み具合と中止のボタンは、折り畳んでも見えるように、外に置いてある
 -- |
@@ -293,7 +277,7 @@ setupListFolding :: Effect Unit
 setupListFolding = do
   toggle <- D.qs "#playListsToggle"
   host <- D.qs "#playLists"
-  D.foldable toggle listsShownKey true (D.setHidden host <<< not)
+  D.foldable toggle storageKeys.listsShown true (D.setHidden host <<< not)
 
 -- | 曲リスト一覧を描き直す: いまの曲リストと、名前を付けて保存した曲リスト。開いている一覧とスクロール位置は保つ。
 -- | 曲や曲リストが変わったとき、曲を読み込んだときに呼ぶ
@@ -348,7 +332,7 @@ listBlock pk { byKey, act, cur } name title keys = do
     opened <- not <<< A.elem name <$> Ref.read pk.openLists
     Ref.modify_ (\xs -> if opened then A.snoc xs name else A.filter (_ /= name) xs) pk.openLists
     -- どのリストを開いているかは、次にページを開いたときのために覚えておく
-    void <<< D.lsSet openStoreKey <<< jsonStringify =<< Ref.read pk.openLists
+    void <<< D.lsSet storageKeys.openLists <<< jsonStringify =<< Ref.read pk.openLists
     show' opened
   D.appendChild head toggle
   -- リスト全体の長さ (このアプリにある曲の合計)
@@ -499,10 +483,10 @@ newPicker :: D.Element -> Effect Picker
 newPicker sel = do
   -- 曲と曲リスト (App からも使う)
   entries <- Ref.new ([] :: Array Entry)
-  keys <- loadStrings storeKey >>= Ref.new <<< map currentKey
+  keys <- loadStrings storageKeys.playlist >>= Ref.new <<< map currentKey
   saved <- loadSaved >>= Ref.new
   active <- Ref.new ""
-  openLists <- loadStrings openStoreKey >>= Ref.new
+  openLists <- loadStrings storageKeys.openLists >>= Ref.new
   pending <- Ref.new false
   onExport <- Ref.new \_ _ _ -> pure unit
   let picker = { entries, keys, saved, active, openLists, pending, sel, onExport }
@@ -528,15 +512,11 @@ newPicker sel = do
   D.on sel "edited" \_ -> renderLists picker
   pure picker
 
--- | 読みの表示の入切を保存する localStorage のキー
-yomiKey :: String
-yomiKey = "fmShowYomi"
-
 -- | 読み (ひらがな) の表示の切り替え (ブラウザに保存。最初は表示)。隠すときはクラス noyomi を付ける (CSS)
 setupReadingToggle :: D.Element -> Effect Unit
 setupReadingToggle dlg = do
   yomi <- D.qs "#songYomi"
-  D.rememberedCheck yomi yomiKey true \on -> D.setClass dlg "noyomi" (not on)
+  D.rememberedCheck yomi storageKeys.reading true \on -> D.setClass dlg "noyomi" (not on)
 
 -- | 開く: 絞り込みを空にして、選んでいる曲のタブを出す。選んでいる曲が一覧に無ければ (編集中の曲など)、
 -- | 前に見ていたタブ (初めてなら先頭の作曲者)

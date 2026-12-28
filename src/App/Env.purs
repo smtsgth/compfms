@@ -3,7 +3,7 @@ module App.Env where
 
 import Prelude
 
-import App.Bank (jsBank, loadBank, preset, storageKey, stringifyBank)
+import App.Bank (jsBank, loadBank, preset, stringifyBank)
 import Data.Array as A
 import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe)
@@ -13,6 +13,7 @@ import Effect (Effect)
 import Effect.Ref as Ref
 import Mml as Mml
 import Presets (Patch)
+import Util (storageKeys)
 import Web.Dom as D
 
 -- | 「パートの鳴っている状態」の 1 行。
@@ -56,6 +57,7 @@ type PolyNote = { start :: Number, muted :: Boolean }
 -- |   stops 再生を止めた回数 (準備を待っている間に止められたかを見分ける)、
 -- |   loopOffset ループで進んだ分の秒数、timer 先読みのタイマー、uiQueue 音源に送ったが画面にはまだ出していないイベント、
 -- |   polyState 鳴っているメロディの音 (同時発音数の制限用)、tracks パートの表示の行
+-- | 【画面の更新】 wake 休んでいる更新ループをすぐに動かす、onFrame 毎フレーム一緒に呼ぶ処理 (楽譜の再生位置。どちらも App の startFrames を参照)
 -- | 【音色エディタ】 updaters 音色が変わったときに、画面の部品を合わせる関数
 -- | 【鍵盤】 held 鳴らしている音 → ボイス、voiceLastUse ボイス → 最後に使った順番、useCounter その順番を振る数、
 -- |   kbdOctave PC キー下段のオクターブ、keyEls ノート番号と鍵の要素、pcHeld 押している PC キー → 音、
@@ -79,6 +81,9 @@ type Env =
   -- 同時発音数の制限用: 鳴っているメロディのボイス → 発音の時刻と、奪われて消音済みか
   , polyState :: Ref.Ref (Map.Map Int PolyNote)
   , tracks :: Ref.Ref (Array TrackView)
+  -- 画面の更新
+  , wake :: Ref.Ref (Effect Unit)
+  , onFrame :: Ref.Ref (Effect Unit)
   -- 音色エディタ
   , updaters :: Ref.Ref (Array (Effect Unit))
   -- 鍵盤
@@ -126,6 +131,8 @@ newEnv = do
   timer <- Ref.new 0
   uiQueue <- Ref.new []
   polyState <- Ref.new Map.empty
+  wake <- Ref.new (pure unit)
+  onFrame <- Ref.new (pure unit)
   tracks <- Ref.new []
   -- 音色編集の表示を合わせる処理
   updaters <- Ref.new []
@@ -145,7 +152,7 @@ newEnv = do
   songLoaded <- Ref.new []
   onEnd <- Ref.new (pure unit)
   pure
-    { bank, curPatch, clipboard, saveTimer, song, playing, startTime, cursor, stops, loopOffset, timer, uiQueue, polyState, tracks, updaters
+    { bank, curPatch, clipboard, saveTimer, song, playing, startTime, cursor, stops, loopOffset, timer, uiQueue, polyState, tracks, wake, onFrame, updaters
     , held, voiceLastUse, useCounter, kbdOctave, keyEls, pcHeld, lastKeyState, previewSeq, songDirty, saveSongTimer, lastSel, songLoaded, onEnd
     }
 
@@ -171,7 +178,7 @@ saveBank env = do
   D.clearTimeout =<< Ref.read env.saveTimer
   t <- D.setTimeout saveDelayMs do
     b <- Ref.read env.bank
-    void $ D.lsSet storageKey (stringifyBank false (jsBank b))
+    void $ D.lsSet storageKeys.bank (stringifyBank false (jsBank b))
   Ref.write t env.saveTimer
 
 -- | MML のエラーを画面に出す (無ければ欄を隠す)

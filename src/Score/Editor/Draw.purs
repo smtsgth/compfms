@@ -21,10 +21,10 @@ import Effect (Effect, foreachE, forE)
 import Effect.Ref as Ref
 import Icons as Icons
 import Mml as Mml
-import Score.Editor.Base (Env, Hover, MapView, Rubber, Shape, St, View, barTicks, clefOf, clefRef, clefX, colBand, colBandLine, colBar, colBarNum, colBarNumPast, colBg, colChipText, colCurRow, colCursor, colCursorBg, colGhost, colGutter, colLabelBg, colLabelBgCur, colLabelEdge, colLabelEdgeCur, colLabelText, colLine, colLinePast, colMapBar, colMapBarMajor, colMapCur, colMapName, colMapNameBg, colMapSep, colMapShade, colMapStripe, colNote, colOther, colPlay, colRest, colRowSep, colSel, colSelBg, curKeyOf, curLen, digitsG, drumHeadOf, drumPos, drumPosMax, drumPosMin, fClef, flagG, flatG, flatPos, gClef, getView, glyphFontSpec, gutterOf, headBlack, headHalf, headOff, headShift, headWhole, header, keySigStep, keySigX, linePos, log2i, ls, meterX, midLine, monoFont, naturalG, noteLabel, restG, rowTop, shape3, shapesOf, sharpG, sharpPos, songEnd, staffBottom, staffH, staffLeft, staffLines, staffSpan, topLine, tpq, uiFont, whole, xOf, yOfPos)
+import Score.Editor.Base (Env, Hover, MapView, Rubber, Shape, St, View, barTicks, clefOf, clefRef, clefX, colBand, colBandLine, colBar, colBarNum, colBarNumPast, colBg, colChipText, colCurRow, colCursor, colCursorBg, colGhost, colGutter, colLabelBg, colLabelBgCur, colLabelEdge, colLabelEdgeCur, colLabelText, colLine, colLinePast, colMapBar, colMapBarMajor, colMapCur, colMapName, colMapNameBg, colMapSep, colMapShade, colMapStripe, colNote, colOther, colRest, colRowSep, colSel, colSelBg, curKeyOf, curLen, digitsG, drumHeadOf, drumPos, drumPosMax, drumPosMin, fClef, flagG, flatG, flatPos, gClef, getView, glyphFontSpec, gutterOf, headBlack, headHalf, headOff, headShift, headWhole, header, keySigStep, keySigX, linePos, log2i, ls, meterX, midLine, monoFont, naturalG, noteLabel, restG, rowTop, shape3, shapesOf, sharpG, sharpPos, songEnd, staffBottom, staffH, staffLeft, staffLines, staffSpan, topLine, tpq, uiFont, whole, xOf, yOfPos)
 import Score.Model as SM
 import Score.Model (Part, SNote, Score)
-import Util (at, clampI, clampN, cssVar, divF, fmtNum, modP, toN, trackColor, truncI)
+import Util (at, clampI, clampN, cssVar, divF, fmtNum, memoArray, modP, toN, trackColor, truncI)
 import Web.Dom as D
 import UiText as Txt
 
@@ -39,6 +39,22 @@ endMargin = 40.0
 -- | 楽譜の下端の余白
 bottomMargin :: Number
 bottomMargin = 12.0
+
+-- | 音符の列の中心から、符頭の左端の少し手前まで (px)。再生位置の線と、前の小節から続くタイの始まりに使う
+headLead :: Number
+headLead = 6.0
+
+-- | 見えている範囲の左右に、余分に描く幅 (px)。範囲のすぐ外の音符の、はみ出した部分も出すため
+drawMargin :: Number
+drawMargin = 20.0
+
+-- | テンポの表示を探す範囲を、描く範囲より左へ広げる量 (ティック)。文字が右へ伸びるので、始まりが外でも描く
+tempoLookBack :: Number
+tempoLookBack = 200.0
+
+-- | 全体図の「パートの一覧」で、音色のアイコンの大きさ (px)
+mapIconSize :: Number
+mapIconSize = 14.0
 
 -- | 入力位置の印 (カーソル) の上端 (行の上端から) と高さ
 cursorTop :: Number
@@ -79,7 +95,6 @@ fitCanvas env = do
     cw = max 1 (truncI (N.round (w * dpr)))
     ch = max 1 (truncI (N.round (h * dpr)))
   D.setCanvasSize env.canvas cw ch
-  D.setCanvasSize env.base cw ch
   D.setStyle env.canvas "width" (fmtNum w <> "px")
   D.setStyle env.canvas "height" (fmtNum h <> "px")
   updateSize env
@@ -95,54 +110,41 @@ render env = do
       Ref.write false env.renderQueued
       draw env
 
--- | 再生位置の線だけを描き直す (次のフレームで。全体の描き直しが待っていればそれに任せる)
-renderCursor :: Env -> Effect Unit
-renderCursor env = do
-  q <- Ref.read env.renderQueued
-  cq <- Ref.read env.cursorQueued
-  unless (q || cq) do
-    Ref.write true env.cursorQueued
-    D.requestAnimationFrame \_ -> do
-      Ref.write false env.cursorQueued
-      full <- Ref.read env.renderQueued
-      unless full $ present env
+-- | 再生位置の線を、いまの位置に動かす (止まっていれば隠す)。
+-- |
+-- | 線はキャンバスに描かず、楽譜と横の全体図の上に重ねた細い要素 (#scPlayhead・#scMapPlayhead) にしてある。
+-- | 再生中は毎フレーム動くが、transform を変えるだけなので、楽譜も全体図も描き直さずに済む
+placePlayhead :: Env -> Effect Unit
+placePlayhead env = do
+  tick <- Ref.read env.playTick
+  D.setHidden env.playhead (isNothing tick)
+  D.setHidden env.mapPlayhead (isNothing tick)
+  for_ tick \t -> do
+    v <- getView env
+    contentW <- D.offsetWidth env.inner
+    maps <- Ref.read env.maps
+    -- 線の左端。親の要素が左の帯 (gutter) の右から始まるので、その分を引く。帯より左に来た線は、親の外なので見えない
+    moveTo env.playhead (xOf v t + headOff - headLead - v.gutter)
+    for_ (A.find (\m -> m.kind == "h") maps) \m -> do
+      dims <- Ref.read m.dims
+      -- 拍の位置は、左の帯の分を足して、楽譜全体の中の位置に直してから縮める
+      moveTo env.mapPlayhead (((v.gutter + t * v.ppt) / contentW) * dims.w - 1.0)
+  where
+  moveTo el x = D.setStyle el "transform" ("translateX(" <> fmtNum x <> "px)")
 
--- | 裏の canvas を写し、その上に再生位置の線とミニマップを描く
-present :: Env -> Effect Unit
-present env = do
-  v <- getView env
-  pt <- Ref.read env.playTick
-  let c = env.ctx
-  -- 描いておいた下地 (base) を、画素のまま写す
-  D.setTransform c 1.0 0.0 0.0 1.0 0.0 0.0
-  D.clearRect c 0.0 0.0 (v.w * v.dpr + 1.0) (v.h * v.dpr + 1.0)
-  D.drawCanvas c env.base 0.0 0.0
-  D.setTransform c v.dpr 0.0 0.0 v.dpr 0.0 0.0
-  -- その上に、再生位置の縦線を重ねる (線だけが動く間は、下地を描き直さずに済む)
-  for_ pt \t -> do
-    D.save c
-    D.beginPath c
-    D.rectPath c v.gutter 0.0 (v.w - v.gutter) v.h
-    D.clip c
-    D.setFill c colPlay
-    D.fillRect c (xOf v t + headOff - 6.0) 0.0 2.0 v.h
-    D.restore c
-  drawMaps env
-
--- | 楽譜の下地 (五線・音符・小節線・調号など) を、見えている範囲だけ描く。
--- | 描いた結果は base キャンバスに溜め、カーソル・再生位置・選択の枠は renderCursor が上に重ねる
--- | (再生中は毎フレームカーソルだけ描き直せばよいので軽い)
+-- | 楽譜 (五線・音符・小節線・調号・入力位置・選択の枠) を、見えている範囲だけ描き、全体図と再生位置の線も合わせる。
+-- | 楽譜の編集・スクロール・拡大のときだけ呼ばれ、再生位置が動くだけのときは呼ばれない (placePlayhead を参照)
 draw :: Env -> Effect Unit
 draw env = do
   st <- Ref.read env.st
   v <- getView env
   rub <- Ref.read env.rubber
   let
-    c = env.baseCtx
+    c = env.ctx
     s = st.score
     bar = barTicks s
     -- 見えている範囲の時刻 (t0〜t1) と行 (firstRow〜lastRow)。この外は描かない
-    t0 = max 0.0 ((v.sl - 20.0) / v.ppt)
+    t0 = max 0.0 ((v.sl - drawMargin) / v.ppt)
     t1 = (v.sl + v.w) / v.ppt + 1.0
     end = songEnd s
     firstRow = max 0 (Int.floor ((v.sTop - header) / staffH))
@@ -169,7 +171,12 @@ draw env = do
   -- パート名 (五線の上。楽譜の側へはみ出してよい)
   clipped c 0.0 header v.w (v.h - header) do
     eachRow \r -> drawPartLabel env c st v r
-  present env
+  -- 再生位置の線の親を、左の帯の右から、見えている範囲の端までに合わせる (スクロールバーや帯には重ねない)
+  D.setStyle env.playArea "left" (fmtNum v.gutter <> "px")
+  D.setStyle env.playArea "width" (fmtNum (max 0.0 (v.w - v.gutter)) <> "px")
+  D.setStyle env.playArea "height" (fmtNum v.h <> "px")
+  drawMaps env
+  placePlayhead env
 
 -- | 矩形の範囲の中だけに f を描く (終わったら、切り抜きと描画の設定を元に戻す)
 clipped :: D.Ctx -> Number -> Number -> Number -> Number -> Effect Unit -> Effect Unit
@@ -219,7 +226,12 @@ drawTopBand c s v { bar, t0, t1, end } = do
     D.setTextBaseline c "middle"
     let
       bw = bar * v.ppt
-      every = if bw < 22.0 then 8 else if bw < 44.0 then 4 else if bw < 64.0 then 2 else 1
+      -- 番号を書く間隔 (小節)。小節の幅が狭いほど飛ばす
+      every
+        | bw < 22.0 = 8
+        | bw < 44.0 = 4
+        | bw < 64.0 = 2
+        | otherwise = 1
       b0 = Int.floor (t0 / bar)
       b1 = Int.ceil (t1 / bar)
     forE b0 (b1 + 1) \b -> when (toN b * bar < t1 && b `mod` every == 0) do
@@ -227,7 +239,7 @@ drawTopBand c s v { bar, t0, t1, end } = do
       D.fillText c (show (b + 1)) (xOf v (toN b * bar) + 4.0) (header / 2.0 + 1.0)
     D.setFill c colCursor
     D.setFont c (monoFont "bold 11px") -- 小数まで書いても 1 小節に収まりやすいように、小節番号より小さく
-    for_ s.tempos \tp -> unless (tp.tick < t0 - 200.0 || tp.tick > t1) do
+    for_ s.tempos \tp -> unless (tp.tick < t0 - tempoLookBack || tp.tick > t1) do
       -- 変わる位置に書く。小節番号に重ならないように、小節の頭の近くなら番号の右へ、
       -- 小節の終わりの近くなら次の小節線の手前へ寄せる。
       let
@@ -362,9 +374,13 @@ fitMap m = do
 pitchRange :: Part -> Tuple Int Int
 pitchRange p
   | p.rhythm || A.null p.notes = Tuple 0 1
-  | otherwise =
-      let ns = map _.note p.notes
-      in Tuple (fromMaybe 0 (minimum ns) - 1) (fromMaybe 0 (maximum ns) + 1)
+  | otherwise = noteRange p.notes
+
+-- | 一番低い音の 1 つ下と、一番高い音の 1 つ上 (音符の配列ごとに覚えておく)
+noteRange :: Array SNote -> Tuple Int Int
+noteRange = memoArray \notes ->
+  let ns = map _.note notes
+  in Tuple (fromMaybe 0 (minimum ns) - 1) (fromMaybe 0 (maximum ns) + 1)
 
 -- | パートの音を (x0..x1, y0..y1) の帯に小さく描く
 drawMiniNotes :: D.Ctx -> Part -> Number -> Number -> Number -> Number -> (Number -> Number) -> String -> Effect Unit
@@ -411,12 +427,6 @@ mapWideWidth = 80.0
 -- | 見えている範囲の枠の最小の大きさ (長い曲でも、見失わないように)
 mapMinWindow :: Number
 mapMinWindow = 6.0
-
--- | 全体図の下地を描く (横は全パートの音の並び、縦はパート名とアイコン)。音符の数だけ描くので、楽譜が変わったときだけ呼ぶ
-drawMapBases :: Env -> MapView -> MapView -> Effect Unit
-drawMapBases env mh mv = do
-  drawMapAcross env mh
-  drawMapDown env mv
 
 -- | 横の全体図の下地 (曲全体): 小節線と、パートごとの音の並び
 drawMapAcross :: Env -> MapView -> Effect Unit
@@ -497,8 +507,6 @@ drawMapDown env mv = do
   forWithIndex_ s.parts \r p -> do
     let y0 = vy (header + toN r * staffH)
     drawMapRow cv p noteX dv.w y0 (vy (header + toN (r + 1) * staffH))
-  -- 描き終えたので、次に楽譜が変わるまで描き直さない
-  Ref.write false env.mapDirty
 
 -- | 縦の全体図の 1 行 (y0〜y1、幅 w): 地の色、パートの色の帯、下の区切り線、音の並び、名前とアイコン。
 -- | noteX は時刻 → x (横は、いま楽譜に見えている範囲だけを描く)
@@ -532,17 +540,17 @@ drawMapRow cv p noteX w y0 y1 = do
     -- 地の色の大きさは、名前の幅から決める (アイコンがあれば、その分も広げる)
     tw <- D.measureText cv p.name
     D.setFill cv colMapNameBg
-    D.fillRect cv (mapLeft - 1.0) (ty - fs / 2.0 - 1.0) (min (w - 8.0) (tw + (if wide then 22.0 else 4.0))) (fs + 2.0)
+    D.fillRect cv (mapLeft - 1.0) (ty - fs / 2.0 - 1.0) (min (w - 8.0) (tw + (if wide then mapIconSize + 8.0 else 4.0))) (fs + 2.0)
     D.setFill cv colMapName
     D.fillText cv p.name mapLeft (ty + 0.5)
-    when wide $ Icons.draw cv (partIconKey p) (mapLeft + tw + 4.0) (ty - 7.0) 14.0
+    when wide $ Icons.draw cv (partIconKey p) (mapLeft + tw + 4.0) (ty - mapIconSize / 2.0) mapIconSize
 
 -- | 全体図 (横 = 曲全体の音の並び、縦 = パートの一覧) を更新する。
 -- |
 -- | 音の並びを毎回描くと重いので、2 段に分けている。
 -- |   下地 (base)  音の並びやパート名。画面には出ない別のキャンバスに描いておき、必要なときだけ描き直す
--- |   枠など       見えている範囲・選んでいるパート・再生位置。毎回、下地を写した上に重ねる
--- | 再生中もこの関数が繰り返し呼ばれるが、ふつうは下地を写すだけで済む
+-- |   枠など       見えている範囲・選んでいるパート。毎回、下地を写した上に重ねる
+-- | (再生位置の線は placePlayhead が動かす)
 drawMaps :: Env -> Effect Unit
 drawMaps env = do
   ms <- Ref.read env.maps
@@ -554,19 +562,24 @@ drawMaps env = do
       st <- Ref.read env.st
       v <- getView env
       cw <- D.clientWidth env.scroller
-      -- 下地を描き直すのは、楽譜か大きさが変わった (mapDirty) ときと、横の見え方が変わったとき。
-      -- 縦の図の下地は今見えている横の範囲の音だけを描くので、スクロール・拡大・幅の変化でも古くなる。
-      -- 前に描いたときの見え方を、キャンバスの data-vk に文字列で覚えておいて比べる
-      oldKey <- D.getData mv.cv "vk"
-      let newKey = show v.sl <> "," <> show v.ppt <> "," <> show cw
-      D.setData mv.cv "vk" newKey
-      when (dirty || oldKey /= newKey) $ drawMapBases env mh mv
-      playTick <- Ref.read env.playTick
       contentW <- D.offsetWidth env.inner
+      -- 下地を描き直すのは、楽譜か大きさが変わった (mapDirty) ときと、下地に描いた範囲が変わったとき。
+      --   横の図: 曲全体を描くので、拡大率か曲の長さが変わったときだけ (スクロールでは変わらない)
+      --   縦の図: 今見えている横の範囲の音だけを描くので、横のスクロール・拡大・幅の変化でも古くなる
+      -- 前に描いたときの範囲を、キャンバスの data-vk に文字列で覚えておいて比べる
+      let
+        refresh m key redraw = do
+          old <- D.getData m.cv "vk"
+          when (dirty || old /= key) do
+            D.setData m.cv "vk" key
+            redraw env m
+      refresh mh (show v.ppt <> "," <> show contentW) drawMapAcross
+      refresh mv (show v.sl <> "," <> show v.ppt <> "," <> show cw) drawMapDown
+      Ref.write false env.mapDirty
       contentH <- D.offsetHeight env.inner
       ch <- D.clientHeight env.scroller
       let sz = { contentW, contentH, cw, ch }
-      drawMapAcrossWindow mh dh st v sz playTick
+      drawMapAcrossWindow mh dh st v sz
       drawMapDownWindow mv dv st v sz
     _, _ -> pure unit
 
@@ -585,9 +598,9 @@ restoreMapBase m d = do
   D.drawCanvas m.ctx m.base 0.0 0.0
   D.setTransform m.ctx d.dpr 0.0 0.0 d.dpr 0.0 0.0
 
--- | 横の全体図 (曲全体の音の並び) に、見えている範囲の枠・パートの行・再生位置を重ねる
-drawMapAcrossWindow :: MapView -> MapDims -> St -> View -> ContentSize -> Maybe Number -> Effect Unit
-drawMapAcrossWindow m d st v sz playTick = do
+-- | 横の全体図 (曲全体の音の並び) に、見えている範囲の枠とパートの行を重ねる
+drawMapAcrossWindow :: MapView -> MapDims -> St -> View -> ContentSize -> Effect Unit
+drawMapAcrossWindow m d st v sz = do
   restoreMapBase m d
   let
     c = m.ctx
@@ -606,10 +619,6 @@ drawMapAcrossWindow m d st v sz playTick = do
   D.setFill c colSelBg
   D.fillRect c x0 (mapPad + toN firstRow * band) w (toN (lastRow - firstRow + 1) * band)
   mapWindowFrame c x0 0.0 w d.h
-  -- 再生位置の縦線 (太さ 2 px)。拍の位置は、左の余白 (gutter) を足して中身の中の px に直す
-  for_ playTick \t -> do
-    D.setFill c colPlay
-    D.fillRect c (((v.gutter + t * v.ppt) / sz.contentW) * d.w - 1.0) 0.0 2.0 d.h
 
 -- | 縦の全体図 (パートの一覧) に、選んでいるパートの色と、見えている範囲の枠を重ねる
 drawMapDownWindow :: MapView -> MapDims -> St -> View -> ContentSize -> Effect Unit
@@ -712,7 +721,7 @@ drawPartRow :: Env -> St -> View -> Int -> Number -> Number -> Number -> Number 
 drawPartRow env st v r t0 t1 bar end = for_ (A.index st.score.parts r) \p -> do
   hv <- Ref.read env.hover
   dr <- Ref.read env.drag
-  let c = env.baseCtx
+  let c = env.ctx
   drawStaff c st v r bar end
   drawBars env st v r p t0 t1 bar end
   drawEndLine c v r bar end
@@ -744,7 +753,7 @@ drawStaff c st v r bar end = do
 drawBars :: Env -> St -> View -> Int -> Part -> Number -> Number -> Number -> Number -> Effect Unit
 drawBars env st v r p t0 t1 bar end = do
   let
-    c = env.baseCtx
+    c = env.ctx
     sb = staffBottom v r
     isCur = r == st.cur
     k = curKeyOf st.score
@@ -1077,7 +1086,7 @@ drawChord c v r it up beamed b1 = do
   when it.tieOut do
     let x2 = maybe (xOf v b1 + 4.0) (\t -> xOf v t + headOff) it.tieTo
     foreachE hs0 \h -> tie c x x2 (yOfPos v r h.pos) h.color up
-  when it.tieIn $ foreachE hs0 \h -> tie c (xOf v (max 0.0 (it.t - 1.0)) - 6.0) x (yOfPos v r h.pos) h.color up
+  when it.tieIn $ foreachE hs0 \h -> tie c (xOf v (max 0.0 (it.t - 1.0)) - headLead) x (yOfPos v r h.pos) h.color up
   -- 符尾
   let
     stemX = if up then x + 3.9 else x - 4.3

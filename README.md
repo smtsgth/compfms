@@ -149,6 +149,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/Score/Print.purs` / `.js` | 楽譜の PDF・TeX 出力 (段組みと、MusiXTeX への変換)。JS は PDF ファイルの組み立て (画面と同じ描画の命令を PDF の命令に直す。記号用フォントを埋め込む) と、ZIP の書き出し |
 | `src/Presets.purs` / `.js` | 音色の型と定数、アルゴリズム (つなぎ方) の定義 |
 | `src/Presets.json` | プリセット音色 178 種の値 (並び順が音色番号) |
+| `src/Algorithms.json` | アルゴリズム 8 種のつなぎ方・出力するオペレータ・図での位置 (並び順が番号。オペレータは 1〜4) |
 | `src/Instruments.json` | 楽器の対応表。打楽器 (MML の文字・GM のドラム番号・五線上の位置・符頭) と、MusicXML を読むときの楽器名 → GM の番号、強弱記号 → ベロシティ |
 | `src/Songs.purs` / `.js` | 内蔵のサンプル曲の組み立て (全音色を順番に鳴らす 2 曲はここで作る) |
 | `src/Songs/` | 内蔵曲。1 曲 1 ファイルの `.mml` と、一覧 `index.json` (分類・曲名・読み・作曲者・長さ。この順に並ぶ) |

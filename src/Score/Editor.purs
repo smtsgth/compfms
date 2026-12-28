@@ -36,10 +36,10 @@ import Presets (extFirst, familySize)
 import Score.Editor.Base (Env, barTicks, curPart, eighth, findLast, getView, loadGlyphFont, melodicCount, modifyPart)
 import Score.Editor.Draw (fitCanvas, render, setupMap, updateSize)
 import Score.Editor.Edit (afterLenChange, changed, deleteSelection, edit, posText, pushUndo, redo, selectPart, setBaseLen, setMode, toggleChord, transposeScope, transposeSel, undo, updateStatus)
-import Score.Editor.Input (lastPitchBefore, onKeyDown, onPointerDown, onPointerMove, onPointerUp, playFrom, restInput, tickLoop)
+import Score.Editor.Input (followPlayback, lastPitchBefore, onKeyDown, onPointerDown, onPointerMove, onPointerUp, playFrom, restInput)
 import Score.Model as SM
 import Score.Model (Score)
-import Util (AppApi, clampI, clampN, fmtNum, parseNum, toN, truncI)
+import Util (AppApi, clampI, clampN, fmtNum, parseNum, storageKeys, toN, truncI)
 import Web.Dom as D
 import UiText as Txt
 
@@ -58,18 +58,6 @@ partLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 -- | A〜Z を使い切ったとき、何巡目まで番号を付けるか (2 巡目は A2、3 巡目は A3 …)
 maxNameRounds :: Int
 maxNameRounds = 10
-
--- | 調の名前の言語を保存する localStorage のキー
-keyLangKey :: String
-keyLangKey = "fmKeyLang"
-
--- | パートの一覧を開いているかを保存する localStorage のキー
-partsOpenKey :: String
-partsOpenKey = "fmPartsOpen"
-
--- | 右の小地図を出しているか (partsOpenKey と同じく "1" か "0")
-mapShownKey :: String
-mapShownKey = "fmVMap"
 
 -- | 小節数の上限
 maxBars :: Int
@@ -118,7 +106,7 @@ init api = do
   -- 記号のフォントは後から届くので、読めたら描き直す
   loadGlyphFont (Ref.write true env.mapDirty *> render env)
   fitCanvas env
-  D.requestAnimationFrame \_ -> tickLoop env
+  api.onFrame (followPlayback env)
   -- テスト用
   D.setScoreGlobal (_.score <$> Ref.read env.st)
 
@@ -127,8 +115,9 @@ newEnv :: AppApi -> Effect Env
 newEnv api = do
   canvas <- D.qs "#scCanvas"
   ctx <- D.getContext canvas
-  base <- D.newCanvas
-  baseCtx <- D.getContext base
+  playArea <- D.qs "#scPlayArea"
+  playhead <- D.qs "#scPlayhead"
+  mapPlayhead <- D.qs "#scMapPlayhead"
   scroller <- D.qs "#scScroll"
   inner <- D.qs "#scInner"
   -- 初めの状態: 空の楽譜、入力モード、8 分音符
@@ -151,7 +140,6 @@ newEnv api = do
   rubber <- Ref.new Nothing
   playTick <- Ref.new Nothing
   renderQueued <- Ref.new false
-  cursorQueued <- Ref.new false
   drag <- Ref.new Nothing
   touches <- Ref.new Map.empty
   touch <- Ref.new Nothing
@@ -159,8 +147,8 @@ newEnv api = do
   maps <- Ref.new []
   mapDirty <- Ref.new true
   pure
-    { api, st, undoStack, redoStack, clip, nextId, exportTimer, lastExported, canvas, ctx, base, baseCtx, scroller, inner, ppt, viewW, viewH, dpr
-    , hover, rubber, playTick, renderQueued, cursorQueued, drag, touches, touch, maps, mapDirty
+    { api, st, undoStack, redoStack, clip, nextId, exportTimer, lastExported, canvas, ctx, playArea, playhead, mapPlayhead, scroller, inner, ppt, viewW, viewH, dpr
+    , hover, rubber, playTick, renderQueued, drag, touches, touch, maps, mapDirty
     }
 
 -- | キャンバスと、それを入れたスクロール領域の操作を結び付ける
@@ -229,14 +217,14 @@ setupFolding = do
   body <- D.parentEl column
   toggle <- D.qs "#scInspToggle"
   arrow <- D.qs "#scInspArrow"
-  D.foldable toggle partsOpenKey false \open -> do
+  D.foldable toggle storageKeys.partsOpen false \open -> do
     D.setClass column "collapsed" (not open)
     D.setClass body "parts-open" open
     D.setText arrow (if open then "▾" else "▸")
   -- 楽譜の右の小地図。初めは出しておく
   main <- D.qs ".score-main"
   box <- D.qs "#scVMapOn"
-  D.rememberedCheck box mapShownKey true \on -> D.setClass main "no-vmap" (not on)
+  D.rememberedCheck box storageKeys.verticalMap true \on -> D.setClass main "no-vmap" (not on)
 
 -- | 楽譜の記号ボタンの下に、割り当てのキーを小さく表示する。
 -- | キーは、ボタンの説明 (title) のかっこの中から取る (「付点 (.)」なら「.」、「… (H で切り替え)」なら「H」)
@@ -351,7 +339,7 @@ setupKeySelect env = do
   ks <- D.qs "#scKey"
   langSel <- D.qs "#scKeyLang"
   -- 前に選んだ言語。まだなければ日本語
-  saved <- toMaybe <$> D.lsGet keyLangKey
+  saved <- toMaybe <$> D.lsGet storageKeys.keyLang
   D.setValue langSel (fromMaybe "ja" saved)
   let
     fillKeys = do
@@ -364,7 +352,7 @@ setupKeySelect env = do
   fillKeys
   D.on langSel "change" \_ -> do
     lang <- D.getValue langSel
-    void (D.lsSet keyLangKey lang)
+    void (D.lsSet storageKeys.keyLang lang)
     fillKeys
   D.on ks "change" \_ -> do
     -- 値は調号の数 (♯ は正、♭ は負)。言語の欄で変わるのは調の名前の表示だけで、この値は同じ

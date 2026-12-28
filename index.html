@@ -244,10 +244,14 @@
         <div class="score-main">
           <!-- スクロール領域。キーボード操作を受けるため tabindex=0 (フォーカスできる) にしてある -->
           <div id="scScroll" class="score-scroll" tabindex="0" aria-label="楽譜">
-            <div id="scInner" class="score-inner"><canvas id="scCanvas"></canvas></div>
+            <div id="scInner" class="score-inner">
+              <!-- 再生位置の線。楽譜を描き直さずに動かせるように、キャンバスとは別の要素にして上に重ねる -->
+              <div class="score-play"><div id="scPlayArea"><i id="scPlayhead" class="playhead" hidden></i></div></div>
+              <canvas id="scCanvas"></canvas>
+            </div>
           </div>
           <div class="score-map vmap" title="パートの一覧 (クリック・ドラッグで上下に移動)"><canvas id="scVMap"></canvas></div>
-          <div class="score-map hmap" title="曲全体 (クリック・ドラッグで左右に移動)"><canvas id="scHMap"></canvas></div>
+          <div class="score-map hmap" title="曲全体 (クリック・ドラッグで左右に移動)"><canvas id="scHMap"></canvas><i id="scMapPlayhead" class="playhead" hidden></i></div>
           <div class="score-map-corner"></div>
         </div>
       </div>

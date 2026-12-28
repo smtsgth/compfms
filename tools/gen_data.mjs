@@ -1,11 +1,12 @@
 // =====================================================================================================================
-// 分けて置いたデータ (内蔵曲・アイコン・プリセット音色・楽器の対応表・TeX のひな形・表示文字列) を、アプリに取り込める形にまとめるスクリプト
+// 分けて置いたデータ (内蔵曲・アイコン・プリセット音色・アルゴリズム・楽器の対応表・TeX のひな形・表示文字列) を、アプリに取り込める形にまとめるスクリプト
 // =====================================================================================================================
 //
-// 【何をするか】 npm run build の最初 (spago build の前) に実行し、次の 8 つを書き出す。
+// 【何をするか】 npm run build の最初 (spago build の前) に実行し、次の 9 つを書き出す。
 //   output-es/builtin-songs.js  src/Songs/index.json と src/Songs/*.mml をまとめたもの (src/Songs.js が取り込む)
 //   output-es/icons-data.js     src/Icons.json をまとめたもの (src/Icons.js が取り込む)
 //   output-es/presets-data.js   src/Presets.json をまとめたもの (src/Presets.js が取り込む)
+//   output-es/algorithms-data.js src/Algorithms.json をまとめたもの (src/Presets.js が取り込む)
 //   output-es/instruments-data.js  src/Instruments.json をまとめたもの (src/Presets.js が取り込む)
 //   output-es/tex-template.js   src/Score/sheet.tex から説明の行を除いたもの (src/Score/Print.js が取り込む)
 //   output-es/print-layout.js   src/Score/layout.json をまとめたもの (src/Score/Print.js が取り込む)
@@ -176,6 +177,26 @@ const patches = readJson('src/Presets.json');
 if (!Array.isArray(patches) || patches.length !== BANK_SIZE) fail(`src/Presets.json: 音色を ${BANK_SIZE} 個並べます (いまは ${patches.length} 個)`);
 // src/Presets.purs の Patch と同じ形にする。gm (MIDI 書き出しの楽器番号) は拡張音色だけ、note・pan はドラムだけに書くので、ほかは既定値を入れる
 write('output-es/presets-data.js', patches.map((p, id) => {
+
+// ---- アルゴリズム (オペレータのつなぎ方)。ファイルの中のオペレータの番号は 1〜4 で、アプリの中では 0〜3 にする
+const OPS = 4;
+const algorithms = readJson('src/Algorithms.json').map(({ edges, carriers, positions }, i) => {
+  const where = `src/Algorithms.json の ${i} 番`;
+  const isOp = (n) => Number.isInteger(n) && n >= 1 && n <= OPS;
+  if (!Array.isArray(edges) || !edges.every(([from, to]) => isOp(from) && isOp(to) && from < to)) {
+    fail(`${where}: "edges" は [変調する側, 変調される側] の並びで、変調する側を小さい番号にします`);
+  }
+  if (!Array.isArray(carriers) || carriers.length === 0 || !carriers.every(isOp)) fail(`${where}: "carriers" はオペレータの番号 (1〜${OPS}) の並びです`);
+  if (!Array.isArray(positions) || positions.length !== OPS || !positions.flat().every(Number.isFinite)) fail(`${where}: "positions" は [列, 行] を ${OPS} つ並べます`);
+  return {
+    edges: edges.map(([from, to]) => ({ from: from - 1, to: to - 1 })),
+    carriers: carriers.map((n) => n - 1),
+    positions: positions.map(([x, y]) => ({ x, y })),
+  };
+});
+// 音源は番号を (個数 - 1) でマスクする
+if (algorithms.length === 0 || (algorithms.length & (algorithms.length - 1)) !== 0) fail('src/Algorithms.json の数は 2 の累乗にします');
+write('output-es/algorithms-data.js', algorithms);
   const where = `src/Presets.json の @${id} (${p?.name})`;
   const drum = id >= DRUM_FIRST, ext = id >= EXT_FIRST && !drum;
   checkKeys(where, p, ['name', 'alg', 'fb', 'lfo', 'pitch', 'ops', ...(ext ? ['gm'] : []), ...(drum ? ['note', 'pan'] : [])]);

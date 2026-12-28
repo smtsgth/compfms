@@ -204,6 +204,8 @@ foreign import prompt :: String -> String -> Effect (Nullable String)
 foreign import alert :: String -> Effect Unit
 -- | 要素の大きさが変わるたびに呼ぶ
 foreign import observeResize :: Element -> Effect Unit -> Effect Unit
+-- | 要素が画面に見えているかが変わったときに呼ぶ
+foreign import observeVisible :: Element -> (Boolean -> Effect Unit) -> Effect Unit
 -- | window に値を置く (開発・テスト用)
 foreign import setGlobal :: forall a. String -> a -> Effect Unit
 

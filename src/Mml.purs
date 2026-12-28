@@ -70,7 +70,7 @@ import Data.Tuple (Tuple(..))
 import Data.Tuple.Nested ((/\))
 import Presets (centerPan, drumKeys, maxNote, maxPan)
 import Synth.Types as Types
-import Util (clampI, clampN, codeAt, fromCharCodes, parseNum, sortWithImpl, truncI, toN)
+import Util (clampI, clampN, codeAt, fromCharCodes, memoLast, parseNum, sortWithImpl, truncI, toN)
 import UiText as Txt
 
 -- | 1 四分音符あたりのティック数 (時間の最小単位)。48 なら 32 分音符 = 6 ティック、3 連符も割り切れる
@@ -1075,16 +1075,20 @@ secPerTick bpm = 60.0 / (bpm * toN tpq)
 
 -- | ティック → 秒。tick を含むテンポ区切りを探し、その区切りの開始秒に (経過ティック × 1 ティックの秒数) を足す
 toSecWith :: Array TempoSeg -> Number -> Number
-toSecWith segs tick =
-  let
-    seg = foldl (\acc s -> if s.tick <= tick then s else acc) (fromMaybe first (A.head segs)) (A.drop 1 (takeWhileTick segs))
-  in
-    seg.sec + (tick - seg.tick) * seg.spt
+toSecWith segs tick = seg.sec + (tick - seg.tick) * seg.spt
   where
   -- 区切りがないとき (makeTempoMap の結果では起きない) の代わり
   first = { tick: 0.0, sec: 0.0, spt: secPerTick defaultBpm, bpm: defaultBpm }
-  -- 区切りは時刻順なので、tick 以前のものだけ
-  takeWhileTick ss = A.takeWhile (\s -> s.tick <= tick) ss
+  -- tick 以前で最後の区切り。時刻順に並んでいるので、範囲を半分ずつ狭めて探す
+  -- (音符の数だけ呼ばれるので、テンポを細かく変える曲で、端から順に探すと遅い)
+  seg = fromMaybe first (A.index segs (go 0 (A.length segs)))
+  go lo hi
+    | hi - lo <= 1 = lo
+    | otherwise =
+        let mid = (lo + hi) / 2
+        in case A.index segs mid of
+          Just s | s.tick <= tick -> go mid hi
+          _ -> go lo mid
 
 -- | MML のテキストを曲にする (このモジュールの本体)。
 -- | 1. トラックに分ける (splitTracks)。
@@ -1093,8 +1097,13 @@ toSecWith segs tick =
 -- | 3. テンポの区切りで、ティックを秒に直す。
 -- | 4. 全トラックのイベントを時刻順に並べる。
 -- | エラーは例外にせず errors に溜め、読める所までは曲にして返す
+-- |
+-- | 曲を開くと、長さの表示・楽譜・再生が同じ MML を続けて読むので、最後の 1 曲の結果を覚えておいて使い回す
 compile :: String -> Song
-compile text = run do
+compile = memoLast compileText
+
+compileText :: String -> Song
+compileText text = run do
   errors <- STA.new
   tempos <- STA.new
   -- トラックの行に分け、トラックごとに読む。エラーは errors、テンポの指定は全トラックの分を tempos に集める

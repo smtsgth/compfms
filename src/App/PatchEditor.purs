@@ -197,34 +197,9 @@ selectPatch env i = do
   D.setValue sel (show c)
   refreshEditor env
 
--- | アルゴリズム図でのオペレータ 4 つの位置 (列, 行)。順番は Presets.algorithms と同じ (つなぎ方はそちらで決まる)
-algPositions :: Array (Array (Tuple Number Number))
-algPositions =
-  [ [ p 0 0, p 1 0, p 2 0, p 3 0 ]
-  , [ p 0 0, p 0 1, p 1 0.5, p 2 0.5 ]
-  , [ p 1 0, p 0 1, p 1 1, p 2 0.5 ]
-  , [ p 0 0, p 1 0, p 1 1, p 2 0.5 ]
-  , [ p 0 0, p 1 0, p 0 1, p 1 1 ]
-  , [ p 0 1, p 1 0, p 1 1, p 1 2 ]
-  , [ p 0 0, p 1 0, p 1 1, p 1 2 ]
-  , [ p 0 0, p 0 1, p 0 2, p 0 3 ]
-  ]
-  where
-  p :: forall a. ToNum a => Int -> a -> Tuple Number Number
-  p x y = Tuple (toN x) (toNum y)
-
 -- | アルゴリズム番号のキャリア (出力に直接つながるオペレータ)。図でキャリアを区別して描くのに使う
 carriersOf :: Int -> Array Int
 carriersOf alg = maybe [] _.carriers (A.index algorithms alg)
-
-class ToNum a where
-  toNum :: a -> Number
-
-instance ToNum Int where
-  toNum = toN
-
-instance ToNum Number where
-  toNum = identity
 
 -- | 選んでいる音色の図 (アルゴリズム図と、オペレータごとのエンベロープ図) を描く
 drawPatchVisuals :: Env -> Effect Unit
@@ -286,26 +261,26 @@ svgText cls x y text = "<text x=\"" <> fmtNum x <> "\" y=\"" <> fmtNum y <> "\" 
 
 -- | アルゴリズム図を SVG で描く。オペレータを箱、変調を矢印、キャリアは色を変え、フィードバック (FB) が 0 でなければ OP1 に自分への矢印と FB の値を添える。
 -- |
--- | 箱の並び (列と行) は algPositions、つなぎ方は algorithms の表にあり、ここではそれを px に直して線を引くだけ。
+-- | 箱の並び (列と行) とつなぎ方は algorithms の表にあり、ここではそれを px に直して線を引くだけ。
 -- | 左から右へ信号が流れ、キャリアの出力は右の縦線 (bus) にまとめて OUT へ出る。
 -- | SVG は後に書いたものほど手前に出るので、線 → フィードバック → 箱の順に書き、線の端を箱の下に隠す
 drawAlg :: D.Element -> Patch -> Effect Unit
 drawAlg svg patch = do
   let
-    pos = fromMaybe [] (A.index algPositions patch.alg)
+    pos = maybe [] _.positions (A.index algorithms patch.alg)
     carriers = carriersOf patch.alg
-    maxCol = fromMaybe 0.0 (maximum (map (\(Tuple x _) -> x) pos))
-    maxRow = fromMaybe 0.0 (maximum (map (\(Tuple _ y) -> y) pos))
+    maxCol = fromMaybe 0.0 (maximum (map _.x pos))
+    maxRow = fromMaybe 0.0 (maximum (map _.y pos))
     -- キャリアの出力をまとめる縦線の位置
     busX = algPadX + maxCol * algStepX + algBoxW + 18.0
     -- 箱の左上と、線をつなぐ高さ (箱の中央)
     box i = case A.index pos i of
-      Just (Tuple x y) -> { x: algPadX + x * algStepX, y: algPadY + y * algStepY }
+      Just { x, y } -> { x: algPadX + x * algStepX, y: algPadY + y * algStepY }
       Nothing -> { x: 0.0, y: 0.0 }
     middle i = (box i).y + algBoxH / 2.0
     right i = (box i).x + algBoxW
     -- 変調の矢印 (a が b を変調する)。同じ高さなら横に 1 本、違う高さなら b の少し手前で縦に折れる
-    edges = maybe [] _.edges (A.index algorithms patch.alg) <#> \(Tuple a b) ->
+    edges = maybe [] _.edges (A.index algorithms patch.alg) <#> \{ from: a, to: b } ->
       let
         x2 = (box b).x
         turn = if N.abs (middle a - middle b) < 0.5 then [] else [ H (x2 - 9.0), V (middle b) ]

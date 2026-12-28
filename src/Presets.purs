@@ -44,8 +44,6 @@ import Prelude
 import Data.Array as A
 import Data.Maybe (Maybe)
 import Data.String as S
-import Data.Tuple (Tuple)
-import Data.Tuple.Nested ((/\))
 
 -- | オペレータ 1 つの設定。
 -- | ar・dr・sr・rr 立ち上がり・最初の減衰・その後の減衰・離した後の減衰の速さ (大きいほど速い)、
@@ -127,24 +125,19 @@ familySize = 8
 opCount :: Int
 opCount = 4
 
--- | アルゴリズム (オペレータのつなぎ方)。OP1〜OP4 は 0〜3 の番号。
--- | edges は (変調する側, 変調される側) で、音源は番号の順に計算するので、変調する側のほうが小さい番号になる。
--- | carriers は音を出力するオペレータ (キャリア)
-type Algorithm = { edges :: Array (Tuple Int Int), carriers :: Array Int }
+-- | アルゴリズム (オペレータのつなぎ方と、音色エディタの図での並べ方)。OP1〜OP4 は 0〜3 の番号。
+-- | edges は変調する側 (from) と変調される側 (to)、carriers は音を出力するオペレータ (キャリア)、
+-- | positions は図の中の、OP1 から順の位置 (列 x と行 y)
+type Algorithm =
+  { edges :: Array { from :: Int, to :: Int }
+  , carriers :: Array Int
+  , positions :: Array { x :: Number, y :: Number }
+  }
 
--- | アルゴリズムの一覧 (音色の alg の番号の順)。
--- | 音源の係数表 (Synth.Engine の routing) と、音色エディタの図 (App.PatchEditor) はここから作る
-algorithms :: Array Algorithm
-algorithms =
-  [ { edges: [ 0 /\ 1, 1 /\ 2, 2 /\ 3 ], carriers: [ 3 ] } -- 0: 1→2→3→4
-  , { edges: [ 0 /\ 2, 1 /\ 2, 2 /\ 3 ], carriers: [ 3 ] } -- 1: (1+2)→3→4
-  , { edges: [ 1 /\ 2, 0 /\ 3, 2 /\ 3 ], carriers: [ 3 ] } -- 2: (1 + (2→3))→4
-  , { edges: [ 0 /\ 1, 1 /\ 3, 2 /\ 3 ], carriers: [ 3 ] } -- 3: ((1→2) + 3)→4
-  , { edges: [ 0 /\ 1, 2 /\ 3 ], carriers: [ 1, 3 ] } -- 4: (1→2) + (3→4)
-  , { edges: [ 0 /\ 1, 0 /\ 2, 0 /\ 3 ], carriers: [ 1, 2, 3 ] } -- 5: 1→(2, 3, 4)
-  , { edges: [ 0 /\ 1 ], carriers: [ 1, 2, 3 ] } -- 6: (1→2) + 3 + 4
-  , { edges: [], carriers: [ 0, 1, 2, 3 ] } -- 7: 1 + 2 + 3 + 4
-  ]
+-- | アルゴリズムの一覧 (音色の alg の番号の順)。値は src/Algorithms.json にある (そちらのオペレータの番号は 1〜4)。
+-- | 音源の係数表 (Synth.Engine の routing) と、音色エディタの図 (App.PatchEditor) はここから作る。
+-- | 音源は番号の順に計算するので、変調する側のほうが小さい番号になる (tools/gen_data.mjs が確かめる)
+foreign import algorithms :: Array Algorithm
 
 -- | アルゴリズムの数 (音源は番号を algCount - 1 でマスクするので、2 の累乗にする)
 algCount :: Int

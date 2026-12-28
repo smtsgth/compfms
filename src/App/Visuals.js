@@ -8,6 +8,9 @@ const SHADE_RANGE_DB = 28, SHADE_MIN = 0.22;
 const shadeOf = (gain) => SHADE_MIN + (1 - SHADE_MIN) * Math.max(0, Math.min(1, 1 + 20 * Math.log10(gain || 1e-6) / SHADE_RANGE_DB));
 const JUMP_SEC = 0.2; // これ以上進んでいたら、間引かずにすぐ描く
 const MIDI_NOTES = 128; // ノート番号の数
+// 標準の高さ (px)。この高さのときに baseWin 秒ぶんを表示する。css/style.css の .kbd-fall の height と合わせる (narrow はスマートフォンの幅)
+const ROLL_HEIGHT = { wide: 150, narrow: 110 };
+const narrow = window.matchMedia('(max-width: 700px)');
 
 let buckets = [];
 let dur = 0; // 曲の長さ (最後のイベントの時刻)
@@ -49,6 +52,7 @@ let sizeW = 0, sizeH = 0, ro = null, lastT = 0;
 let frameMs = 1000 / 15; // 描き直す間隔 (setRollFps で変える)
 let lastEl = -1, lastW = 0, lastH = 0, lastKey = '', frameId = 0, skip = 0;
 let xs = null, ws = null, blk = null;
+let redraw = () => {}; // 直前と同じ内容で描き直す (大きさが変わったとき・画面に戻ってきたとき)
 
 export const setRollFps = (fps) => () => { frameMs = 1000 / fps; };
 
@@ -56,16 +60,17 @@ export const setRollFps = (fps) => () => { frameMs = 1000 / fps; };
 // el: 再生位置 (秒)、baseWin: 高さが baseHeight のときに表示する秒数 (高くすると、そのぶん先まで見える)、total: 曲の長さ (ループ時は先頭も続けて描く)
 // 毎フレーム呼ばれるが、停止中・画面外・非表示・間引き (setRollFps の間隔) のときは何も描かない。
 export const drawRollImpl = (style) => (low) => (high) => (el) => (baseWin) => (loop) => (total) => () => {
+  redraw = drawRollImpl(style)(low)(high)(el)(baseWin)(loop)(total);
   if (!cvEl) {
     cvEl = document.getElementById('kbdFall'); onEl = document.getElementById('kbdFallOn');
     // 大きさは変わったときだけ測る (毎フレーム測るとレイアウト計算が走る)
     if (cvEl && window.ResizeObserver) {
-      ro = new ResizeObserver(() => { sizeW = cvEl.clientWidth; sizeH = cvEl.clientHeight; lastEl = -1; });
+      ro = new ResizeObserver(() => { sizeW = cvEl.clientWidth; sizeH = cvEl.clientHeight; lastEl = -1; redraw(); });
       ro.observe(cvEl);
     }
     // 画面に見えていないとき (スクロールで外れた・別タブ) は描かない
     if (cvEl && window.IntersectionObserver) {
-      io = new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; lastEl = -1; });
+      io = new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; lastEl = -1; redraw(); });
       io.observe(cvEl);
     }
   }
@@ -82,7 +87,7 @@ export const drawRollImpl = (style) => (low) => (high) => (el) => (baseWin) => (
   lastEl = el;
   const cw = sizeW || cv.clientWidth, ch = sizeH || cv.clientHeight;
   if (!cw || !ch) return;
-  const win = baseWin * ch / (window.matchMedia('(max-width: 700px)').matches ? 110 : 150);
+  const win = baseWin * ch / (narrow.matches ? ROLL_HEIGHT.narrow : ROLL_HEIGHT.wide);
   // 解像度は 1 倍までにして塗りつぶし量を抑える
   const pw = cw, ph = ch;
   if (cv.width !== pw) cv.width = pw;

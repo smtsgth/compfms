@@ -19,7 +19,7 @@ import Effect (Effect)
 import Foreign.Object as O
 import Presets (Op, Patch, algCount, bankSize, centerPan, defLfo, defPitch, drumFirst, extFirst, maxNote, maxPan, offOp, opCount, presetBank)
 import Synth.Types (dtCents, maxRate, sustainMax, sustainStepDb, totalLevelStepDb, zeroMulRatio)
-import Util (clampN, fmtNum, noteName, numStr, toN, truncI)
+import Util (clampN, fmtNum, noteName, numStr, storageKeys, toN, truncI)
 import Web.Dom as D
 import UiText as Txt
 
@@ -38,18 +38,6 @@ oldDrumCount = 12
 -- | 前の形式の音色の数 (メロディ 128 + ドラム 12 = 140)
 oldBankSize :: Int
 oldBankSize = extFirst + oldDrumCount
-
--- | 音色バンクを localStorage に保存するときのキー (形式を変えたら版数を上げて、古い保存と混ざらないようにする)
-storageKey :: String
-storageKey = "fme.bank.v3"
-
--- | 拡張音色を入れる前の形式の保存のキー
-oldStorageKey :: String
-oldStorageKey = "fme.bank.v2"
-
--- | 編集中の曲 (MML) を localStorage に保存するときのキー
-songKey :: String
-songKey = "fme.song.v1"
 
 -- | 音色番号がドラム (160 以降) か
 isDrum :: Int -> Boolean
@@ -258,11 +246,11 @@ readBank s = case parseBank s of
 -- | どちらも無ければ工場出荷時のまま。足りない分・壊れた値は preset と範囲内に直した値で埋める
 loadBank :: Effect (Array Patch)
 loadBank = do
-  s <- D.lsGet storageKey
+  s <- D.lsGet storageKeys.bank
   case readBank =<< toMaybe s of
     Just arr -> pure (bankFrom arr)
     Nothing -> do
-      o <- D.lsGet oldStorageKey
+      o <- D.lsGet storageKeys.oldBank
       pure case readBank =<< toMaybe o of
         Just arr -> bankFrom (migrateOld arr)
         Nothing -> presetBank
