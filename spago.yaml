@@ -1,5 +1,5 @@
 package:
-  name: fm-synth-player
+  name: compfms
   dependencies:
     - aff
     - argonaut-core

@@ -157,7 +157,7 @@ fileSafe s0 = S.trim (A.foldl (\s c -> S.replaceAll (Pattern c) (Replacement "_"
 -- | 曲リストを JSON のテキストにする (曲はグループ名・曲名・作曲者で書く)
 playlistJson :: String -> Songs -> Array String -> String
 playlistJson name byKey ks = jsonStringifyPretty
-  { app: "fm-synth-player"
+  { app: "compfms"
   , type: "playlist"
   , version: 1
   , name

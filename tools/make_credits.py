@@ -93,7 +93,7 @@ for k in counts:
     if k not in SOURCES:
         h.append(f'        <h3>{k} ({counts[k]} 曲)</h3>\n        <p>出典の権利を要確認。</p>')
 names = '、'.join(COMPOSERS.get(c, (c,))[0] for c in sorted(comp_counts, key=by_year))
-h.append(f'        <h3>作曲者</h3>\n        <p>{names}。(正式名称・生没年は <a href="https://github.com/smtsgth/fm-synth-player/blob/main/CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>)</p>')
+h.append(f'        <h3>作曲者</h3>\n        <p>{names}。(正式名称・生没年は <a href="https://github.com/smtsgth/compfms/blob/main/CREDITS.md" target="_blank" rel="noopener">CREDITS.md</a>)</p>')
 if originals:
     h.append(f'        <h3>本アプリのオリジナル曲 ({len(originals)} 曲)</h3>\n'
              '        <p>曲の一覧の「Acid Jazz」の曲は、このアプリ用に作ったオリジナル曲です (外部の曲の取り込みではありません)。</p>')

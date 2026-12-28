@@ -1,5 +1,5 @@
 {
-  "name": "fm-synth-player",
+  "name": "compfms",
   "private": true,
   "description": "compfms (PureScript)",
   "scripts": {
