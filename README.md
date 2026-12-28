@@ -150,6 +150,8 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/Presets.purs` / `.js` | 音色の型と定数、アルゴリズム (つなぎ方) の定義 |
 | `src/Presets.json` | プリセット音色 178 種の値 (並び順が音色番号) |
 | `src/Algorithms.json` | アルゴリズム 8 種のつなぎ方・出力するオペレータ・図での位置 (並び順が番号。オペレータは 1〜4) |
+| `src/Params.json` | 音色の各項目の範囲と刻み。つまみ、読み込みの検査、プリセットの検査が同じ表を使う |
+| `src/Keys.json` | PC キーの割り当て (鍵盤の下段・上段と、楽譜の音名入力) |
 | `src/Instruments.json` | 楽器の対応表。打楽器 (MML の文字・GM のドラム番号・五線上の位置・符頭) と、MusicXML を読むときの楽器名 → GM の番号、強弱記号 → ベロシティ |
 | `src/Songs.purs` / `.js` | 内蔵のサンプル曲の組み立て (全音色を順番に鳴らす 2 曲はここで作る) |
 | `src/Songs/` | 内蔵曲。1 曲 1 ファイルの `.mml` と、一覧 `index.json` (分類・曲名・読み・作曲者・長さ。この順に並ぶ) |
@@ -178,6 +180,7 @@ R l8 [BH H SH H BH BH SH H]2
 | プリセット音色 | `src/Presets.json` (項目は下の表)。「音色編集」の「JSON 書き出し」と同じ形式なので、アプリで作った音色のファイル (`fm-bank.json`) で置き換えてもよい | `npm run build` (値が範囲の外だと、ビルドがそこで止まる) |
 | 表示文字列 | `src/UiText.json` (画面ごとに分けてある。`{name}` のような部分には値が入る)。`index.html` に書いてある見出し・ボタン・ヘルプの文は `index.html` を直接直す | `npm run build` (キーや `{…}` の名前を書き間違えると、ビルドがそこで止まる)。`index.html` は再読み込みするだけ |
 | 色 | `css/style.css` の先頭の CSS 変数 | 再読み込みするだけ (ビルド不要) |
+| 音色の項目の範囲 / PC キーの割り当て | `src/Params.json` / `src/Keys.json` (キーは `KeyboardEvent.code` の名前) | `npm run build` |
 | 楽器のアイコン | `src/Icons.json` の `icons` (48×48 の枠の SVG パスを、書いた順に重ねて描く) | `npm run build` |
 | 釦のアイコン | `src/Icons.json` の `ui` (`size` は枠の一辺、`svg` は中身の図形。色は文字の色になる) | `npm run build` |
 | 打楽器の対応・楽器名 | `src/Instruments.json` | `npm run build` (番号の重なりや範囲の外は、ビルドがそこで止まって知らせる) |

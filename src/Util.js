@@ -22,8 +22,12 @@ export const parseFloatImpl = (s) => parseFloat(s);
 export const toFixedImpl = (d) => (x) => x.toFixed(d);
 // 有限の数か (NaN と ±∞ は偽)
 export const isFiniteNum = (x) => Number.isFinite(x);
-// 比較関数で並べ替えた新しい配列 (元の配列は変えない。JS の sort は安定なので、同順位は元の順を保つ)
-export const sortWithImpl = (cmp) => (xs) => xs.slice().sort((a, b) => cmp(a)(b));
+// 比較関数で並べ替えた配列 (元の配列は変えない。JS の sort は安定なので、同順位は元の順を保つ)。
+// もう並んでいれば元の配列をそのまま返すので、配列ごとに覚えた結果 (memoArray) も使い続けられる
+export const sortWithImpl = (cmp) => (xs) => {
+  for (let i = 1; i < xs.length; i++) if (cmp(xs[i - 1])(xs[i]) > 0) return xs.slice().sort((a, b) => cmp(a)(b));
+  return xs;
+};
 // JSON の文字列にする
 export const jsonStringify = (x) => JSON.stringify(x);
 // JSON を 2 文字インデントで読みやすく整形する

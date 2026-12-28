@@ -17,8 +17,8 @@ import Data.String.CodeUnits as SCU
 import Data.Tuple (Tuple(..))
 import Effect (Effect)
 import Foreign.Object as O
-import Presets (Op, Patch, algCount, bankSize, centerPan, defLfo, defPitch, drumFirst, extFirst, maxNote, maxPan, offOp, opCount, presetBank)
-import Synth.Types (dtCents, maxRate, sustainMax, sustainStepDb, totalLevelStepDb, zeroMulRatio)
+import Presets (Op, Patch, algCount, bankSize, centerPan, defLfo, defPitch, drumFirst, extFirst, offOp, opCount, paramRanges, presetBank)
+import Synth.Types (dtCents, sustainStepDb, totalLevelStepDb, zeroMulRatio)
 import Util (clampN, fmtNum, noteName, numStr, storageKeys, toN, truncI)
 import Web.Dom as D
 import UiText as Txt
@@ -49,57 +49,60 @@ isDrum id = id >= drumFirst
 type ParamDef =
   { key :: String, label :: String, min :: Number, max :: Number, step :: Number, unit :: Maybe String, tip :: String, drum :: Boolean, fmt :: Number -> String }
 
--- | パラメータ定義を作る (キー・ラベル・最小・最大・刻み・単位・説明)。ドラム専用でなく、表示は fmtNum (小数があれば最大 3 桁)
-pdef :: String -> String -> Number -> Number -> Number -> Maybe String -> String -> ParamDef
-pdef key label min max step unit tip = { key, label, min, max, step, unit, tip, drum: false, fmt: fmtNum }
+-- | パラメータ定義を作る (キー・ラベル・単位・説明)。範囲と刻みは src/Params.json から取る (キーがそろっていることは、ビルドで確かめている)。ドラム専用でなく、表示は fmtNum (小数があれば最大 3 桁)
+pdef :: String -> String -> Maybe String -> String -> ParamDef
+pdef key label unit tip =
+  { key, label, min: range.min, max: range.max, step: range.step, unit, tip, drum: false, fmt: fmtNum }
+  where
+  range = fromMaybe { min: 0.0, max: 0.0, step: 1.0 } (O.lookup key paramRanges)
 
 -- | オペレータごとのパラメータの一覧 (音色エディタの行になる)。AR/DR/SR/RR/SL/TL/KS/MUL/DT/波形/AM。
 -- | ここの範囲は、読み込んだ値を収めるときにも使う (sanitize)
 opParams :: Array ParamDef
 opParams =
-  [ pdef "ar" "AR" 0.0 maxRate 1.0 Nothing Txt.params.arTip
-  , pdef "dr" "DR" 0.0 maxRate 1.0 Nothing Txt.params.drTip
-  , pdef "sl" "SL" 0.0 (toN sustainMax) 1.0 Nothing (Txt.params.slTip { db: fmtNum sustainStepDb })
-  , pdef "sr" "SR" 0.0 maxRate 1.0 Nothing Txt.params.srTip
-  , pdef "rr" "RR" 0.0 15.0 1.0 Nothing Txt.params.rrTip
-  , pdef "tl" "TL" 0.0 127.0 1.0 Nothing (Txt.params.tlTip { db: fmtNum totalLevelStepDb })
-  , pdef "ks" "KS" 0.0 3.0 1.0 Nothing Txt.params.ksTip
-  , pdef "mul" "MUL" 0.0 15.0 1.0 Nothing (Txt.params.mulTip { ratio: fmtNum zeroMulRatio })
-  , pdef "dt" "DT" (-7.0) 7.0 1.0 Nothing (Txt.params.dtTip { cents: fmtNum dtCents })
+  [ pdef "ar" "AR" Nothing Txt.params.arTip
+  , pdef "dr" "DR" Nothing Txt.params.drTip
+  , pdef "sl" "SL" Nothing (Txt.params.slTip { db: fmtNum sustainStepDb })
+  , pdef "sr" "SR" Nothing Txt.params.srTip
+  , pdef "rr" "RR" Nothing Txt.params.rrTip
+  , pdef "tl" "TL" Nothing (Txt.params.tlTip { db: fmtNum totalLevelStepDb })
+  , pdef "ks" "KS" Nothing Txt.params.ksTip
+  , pdef "mul" "MUL" Nothing (Txt.params.mulTip { ratio: fmtNum zeroMulRatio })
+  , pdef "dt" "DT" Nothing (Txt.params.dtTip { cents: fmtNum dtCents })
   ]
 
 -- | 音色全体のパラメータ (FB・LFO・ピッチエンベロープ・ドラムの音程と定位。ALG は別の選択欄)。
 -- | 範囲は、読み込んだ値を収めるときにも使う (sanitize) ので、1 つずつ名前を付けてある
 fbDef :: ParamDef
-fbDef = pdef "fb" "FB" 0.0 7.0 1.0 Nothing Txt.params.fbTip
+fbDef = pdef "fb" "FB" Nothing Txt.params.fbTip
 
 -- | LFO (音の揺れ) の速さ (Hz)
 lfoFreqDef :: ParamDef
-lfoFreqDef = pdef "lfo.freq" Txt.params.lfoFreq 0.0 20.0 0.1 (Just "Hz") Txt.params.lfoFreqTip
+lfoFreqDef = pdef "lfo.freq" Txt.params.lfoFreq (Just "Hz") Txt.params.lfoFreqTip
 
 -- | LFO で音程を揺らす深さ (セント)。ビブラートになる
 lfoPmdDef :: ParamDef
-lfoPmdDef = pdef "lfo.pmd" Txt.params.vibrato 0.0 100.0 1.0 (Just "cent") Txt.params.vibratoTip
+lfoPmdDef = pdef "lfo.pmd" Txt.params.vibrato (Just "cent") Txt.params.vibratoTip
 
 -- | LFO で音量を揺らす深さ (dB)。AM を入れたオペレータだけに効き、キャリアならトレモロになる
 lfoAmdDef :: ParamDef
-lfoAmdDef = pdef "lfo.amd" Txt.params.tremolo 0.0 24.0 0.5 (Just "dB") Txt.params.tremoloTip
+lfoAmdDef = pdef "lfo.amd" Txt.params.tremolo (Just "dB") Txt.params.tremoloTip
 
 -- | ピッチエンベロープの始まりのずれ (半音)。鳴り始めの音程をここからずらし、だんだん元の音程に戻す
 pitchStartDef :: ParamDef
-pitchStartDef = pdef "pitch.start" Txt.params.pitchEg (-48.0) 48.0 1.0 (Just Txt.params.semitoneUnit) Txt.params.pitchEgTip
+pitchStartDef = pdef "pitch.start" Txt.params.pitchEg (Just Txt.params.semitoneUnit) Txt.params.pitchEgTip
 
 -- | ピッチエンベロープが元の音程に戻る速さ (時定数、秒)
 pitchTimeDef :: ParamDef
-pitchTimeDef = pdef "pitch.time" Txt.params.pitchTime 0.005 1.0 0.005 (Just Txt.params.secondUnit) Txt.params.pitchTimeTip
+pitchTimeDef = pdef "pitch.time" Txt.params.pitchTime (Just Txt.params.secondUnit) Txt.params.pitchTimeTip
 
 -- | ドラムを鳴らす音程 (MIDI のノート番号)。数値の横に音名も出す
 noteDef :: ParamDef
-noteDef = (pdef "note" Txt.params.note 0.0 (toN maxNote) 1.0 (Just "") Txt.params.noteTip) { drum = true, fmt = \v -> fmtNum v <> " " <> noteName (truncI v) }
+noteDef = (pdef "note" Txt.params.note (Just "") Txt.params.noteTip) { drum = true, fmt = \v -> fmtNum v <> " " <> noteName (truncI v) }
 
 -- | ドラムの定位 (0 左 〜 centerPan 中央 〜 maxPan 右)
 panDef :: ParamDef
-panDef = (pdef "pan" Txt.params.pan 0.0 (toN maxPan) 1.0 (Just "") (Txt.params.panTip { center: show centerPan })) { drum = true }
+panDef = (pdef "pan" Txt.params.pan (Just "") (Txt.params.panTip { center: show centerPan })) { drum = true }
 
 -- | 音色全体のパラメータの一覧 (音色エディタに並べる順)
 globalParams :: Array ParamDef

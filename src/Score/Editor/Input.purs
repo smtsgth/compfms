@@ -16,6 +16,7 @@ import Data.Tuple (Tuple(..))
 import Effect (Effect)
 import Effect.Ref as Ref
 import Mml as Mml
+import Presets (keyLayout)
 import Score.Editor.Base (Env, Loc, St, View, clefOf, clefRef, curKeyOf, curLen, curPart, drumPos, eighth, extendEnd, findLast, getView, headOff, header, keyedOf, ls, modifyPart, posAt, posOfNote, selected, songEnd, staffH, tpq, whole, xOf, yOfPos)
 import Score.Editor.Draw (placePlayhead, render)
 import Score.Editor.Edit (afterLenChange, changed, copySel, deleteSelection, edit, flushExport, insertNote, paste, preview, pushUndo, redo, selectPart, setBaseLen, setCursorStyle, setMode, shiftSel, toggleChord, transposeSel, undo, updateStatus)
@@ -469,7 +470,7 @@ tapAt env l =
 
 -- | キー (C〜B の英字) → 音名の番号 (C = 0 … B = 6)。音名キーで音を入力する
 letterKeys :: Map.Map String Int
-letterKeys = Map.fromFoldable [ Tuple "KeyC" 0, Tuple "KeyD" 1, Tuple "KeyE" 2, Tuple "KeyF" 3, Tuple "KeyG" 4, Tuple "KeyA" 5, Tuple "KeyB" 6 ]
+letterKeys = Map.fromFoldable (A.mapWithIndex (\i code -> Tuple code i) keyLayout.noteNames)
 
 -- | 数字キー 1〜6 の音長 (全音符〜32 分音符)
 keyLengths :: Array Number

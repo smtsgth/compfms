@@ -163,6 +163,9 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .panel-head h2 { margin: 0; font-size: 15px; color: var(--accent); }
 .transport, .patch-tools, .kbd-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* 横に並べる小さな部品の共通指定 (inline: ラベル + 入力、hint: 薄い補足、pos: 再生位置の表示) */
+/* 曲の欄。選択肢が 1000 を超えるので、幅を中身から決めさせると、開くたびに全部の文字の幅を測ることになる。
+   contain: size で中身を見ないようにして、代わりの大きさ (一番長い曲名が入る幅と、1 行の高さ) を書いておく */
+#songSelect { contain: size; contain-intrinsic-size: 565px 19px; }
 .inline { display: inline-flex; align-items: center; gap: 6px; }
 /* 入 / 切の釦 (中身はチェックボックス。見えなくしてあるが、Tab で移れて、Space で切り替わる)。入のときは塗りつぶす */
 .togglebtn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); color: var(--text); cursor: pointer; white-space: nowrap; position: relative; user-select: none; }

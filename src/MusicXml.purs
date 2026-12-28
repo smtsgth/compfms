@@ -230,16 +230,18 @@ mergeMarks a b =
   , fine: a.fine || b.fine
   }
 
--- | 読み取った小節 1 つ
-type Measure =
-  { len :: Number
-  , notes :: Array MNote
-  , dynamics :: Array { at :: Number, vel :: Number }
+-- | 小節ごとに集めるもの (読む途中の Reading と、読み終えた Measure の両方が持つ)
+type InMeasure r =
+  ( dynamics :: Array { at :: Number, vel :: Number } -- 強弱の指定 (音に当てはめるのは、パートを読み終えてから)
   , wedges :: Array Wedge
   , tempos :: Array { at :: Number, bpm :: Number }
   , marks :: Marks
   , dropped :: { grace :: Int, drums :: Int } -- 省いた音の数
-  }
+  | r
+  )
+
+-- | 読み取った小節 1 つ
+type Measure = { len :: Number, notes :: Array MNote | InMeasure () }
 
 -- | 読み取ったパート 1 つ
 type RPart =
@@ -268,13 +270,9 @@ type Reading =
   , chordAt :: Number -- 直前の音の始まり (和音の 2 つ目からの音を、ここに置く)
   , voiceEnds :: Map.Map String Number -- 声部 → 最後の音か休符の終わり
   , notes :: List MNote -- 読んだ音 (新しい順。配列の末尾に足すと、長い小節で遅いため)
-  , dynamics :: Array { at :: Number, vel :: Number } -- 強弱の指定 (音に当てはめるのは、パートを読み終えてから)
-  , wedges :: Array Wedge
-  , tempos :: Array { at :: Number, bpm :: Number }
-  , marks :: Marks
-  , dropped :: { grace :: Int, drums :: Int }
   , graces :: Array Grace -- まだ置いていない装飾音 (次の音を待っている)
   , stolen :: Number -- 今の音 (和音) の頭から、装飾音に使った長さ
+  | InMeasure ()
   }
 
 -- | 装飾音 1 つ (和音なら、同時に鳴る音をまとめて 1 つ)。at と len は置くときに決める

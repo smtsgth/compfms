@@ -157,16 +157,20 @@ compileSong env = do
   pure song { errors = song.errors <> errs }
 
 -- | from0 秒から再生を始める。
+-- | MML を読み直してエラーを表示し、音が 1 つでもあれば use に渡す (なければ、その旨も表示する)
+withPlayableSong :: Env -> (Mml.Song -> Effect Unit) -> Effect Unit
+withPlayableSong env use = do
+  song <- compileSong env
+  if A.null song.events then showErrors (song.errors <> [ Txt.player.noNotes ])
+  else showErrors song.errors *> use song
+
 -- | MML を読み直し、音声を準備し、再生を一度止めてから、先読みのタイマー (scheduleIntervalMs ごとの schedule) を動かす。
 -- | 曲の後ろへ飛んだときは先頭から。
 -- | SoundFont では、曲の初めの波形をファイルから読み終えるのを待って始める (待っている間に止めたり、別の曲を再生したりしたら、始めない)
 play :: Env -> Number -> Effect Unit
 play env from0 = do
   let from1 = if from0 > 0.0 then from0 else 0.0
-  song <- compileSong env
-  showErrors song.errors
-  if A.null song.events then showErrors (song.errors <> [ Txt.player.noNotes ])
-  else ensureAudio env do
+  withPlayableSong env \song -> ensureAudio env do
     -- 前の再生を止めてから、状態を作り直す。曲の長さを超える位置からの再生は、先頭からにする
     stop env
     -- 止めた回数を控えておき、準備ができたときに変わっていなければ始める。待っている間に停止や別の曲の再生があれば
@@ -464,10 +468,7 @@ renderSong env song onDone onError
 -- | 演奏中の曲を WAV ファイルにして保存する
 exportWav :: Env -> Effect Unit
 exportWav env = do
-  song <- compileSong env
-  showErrors song.errors
-  if A.null song.events then showErrors (song.errors <> [ Txt.player.noNotes ])
-  else do
+  withPlayableSong env \song -> do
     -- 書き出しには時間がかかるので、その間はボタンを押せなくして、文字も変えておく
     btn <- D.qs "#btnWav"
     done <- D.busy btn Txt.player.wavExporting

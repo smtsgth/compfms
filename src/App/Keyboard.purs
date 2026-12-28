@@ -16,14 +16,13 @@ import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Nullable (toMaybe)
 import Data.Number as N
-import Data.String as S
 import Data.String.CodeUnits as SCU
 import Data.Tuple (Tuple(..))
 import Icons as Icons
 import Effect (Effect, foreachE, forE)
 import Effect.Ref as Ref
 import Mml as Mml
-import Presets (centerPan, drumFirst, drumKeys, maxNote)
+import Presets (centerPan, drumFirst, drumKeys, keyLayout, maxNote)
 import Synth.Types (keyVoiceStart, numVoices)
 import Util (at, blackKeyShift, blackKeyWidth, clampI, isBlack, kbdColor, kbdHigh, kbdLow, noteName, numStr, storageKeys, toN)
 import Web.Dom as D
@@ -228,15 +227,15 @@ buildDrumPads env = do
 
 -- | PC キーの下段 (Z〜/ と、黒鍵になる 1 つ上の列) → 下段の最低音 (いまのオクターブの C) からの半音数。低い音から順に並べる
 lowerRow :: Array (Tuple String Int)
-lowerRow = semitonesFrom 0 "KeyZ KeyS KeyX KeyD KeyC KeyV KeyG KeyB KeyH KeyN KeyJ KeyM Comma KeyL Period Semicolon Slash"
+lowerRow = semitonesFrom 0 keyLayout.lower
 
 -- | 上段のキー (Q〜P と数字キー) → 下段の最低音からの半音数 (1 オクターブ上の鍵盤)
 upperRow :: Array (Tuple String Int)
-upperRow = semitonesFrom 12 "KeyQ Digit2 KeyW Digit3 KeyE KeyR Digit5 KeyT Digit6 KeyY Digit7 KeyU KeyI Digit9 KeyO Digit0 KeyP"
+upperRow = semitonesFrom 12 keyLayout.upper
 
--- | 空白で区切ったキー (KeyboardEvent.code) に、半音数を first から順に付ける
-semitonesFrom :: Int -> String -> Array (Tuple String Int)
-semitonesFrom first codes = A.mapWithIndex (\i code -> Tuple code (first + i)) (S.split (S.Pattern " ") codes)
+-- | キー (KeyboardEvent.code) の並びに、半音数を first から順に付ける
+semitonesFrom :: Int -> Array String -> Array (Tuple String Int)
+semitonesFrom first codes = A.mapWithIndex (\i code -> Tuple code (first + i)) codes
 
 -- | PC キーボードの割り当て (物理キー位置で判定するので配列に依存しない)
 keymap :: Map.Map String Int

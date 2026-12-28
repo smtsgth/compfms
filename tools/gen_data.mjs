@@ -1,12 +1,14 @@
 // =====================================================================================================================
-// 分けて置いたデータ (内蔵曲・アイコン・プリセット音色・アルゴリズム・楽器の対応表・TeX のひな形・表示文字列) を、アプリに取り込める形にまとめるスクリプト
+// 分けて置いたデータ (内蔵曲・アイコン・プリセット音色・アルゴリズム・音色の値の範囲・PC キーの割り当て・楽器の対応表・TeX のひな形・表示文字列) を、アプリに取り込める形にまとめるスクリプト
 // =====================================================================================================================
 //
-// 【何をするか】 npm run build の最初 (spago build の前) に実行し、次の 9 つを書き出す。
+// 【何をするか】 npm run build の最初 (spago build の前) に実行し、次の 11 個を書き出す。
 //   output-es/builtin-songs.js  src/Songs/index.json と src/Songs/*.mml をまとめたもの (src/Songs.js が取り込む)
-//   output-es/icons-data.js     src/Icons.json をまとめたもの (src/Icons.js が取り込む)
+//   output-es/icons-data.js     src/Icons.json に、絵の範囲を計算して付けたもの (src/Icons.js が取り込む)
 //   output-es/presets-data.js   src/Presets.json をまとめたもの (src/Presets.js が取り込む)
 //   output-es/algorithms-data.js src/Algorithms.json をまとめたもの (src/Presets.js が取り込む)
+//   output-es/params-data.js     src/Params.json (音色の値の範囲) をまとめたもの (src/Presets.js が取り込む)
+//   output-es/keys-data.js       src/Keys.json (PC キーの割り当て) をまとめたもの (src/Presets.js が取り込む)
 //   output-es/instruments-data.js  src/Instruments.json をまとめたもの (src/Presets.js が取り込む)
 //   output-es/tex-template.js   src/Score/sheet.tex から説明の行を除いたもの (src/Score/Print.js が取り込む)
 //   output-es/print-layout.js   src/Score/layout.json をまとめたもの (src/Score/Print.js が取り込む)
@@ -81,9 +83,81 @@ write('output-es/renamed-songs.js', readJson('src/Songs/renamed.json').map((r) =
 // ---- アイコン
 const data = readJson('src/Icons.json');
 const isLayer = (l) => typeof l.d === 'string' && typeof l.fill === 'string' && typeof l.stroke === 'string' && typeof l.w === 'number';
+const FRAME = 48; // 図形を描いた枠の一辺
+const LINE = 3.6; // 線の太さの倍率 w が 1 のときの太さ
+const MARGIN = 0.8; // 絵のまわりの余白 (両側の合計)
+// SVG のパス d を囲む長方形。使える命令は M L H V C S Q A Z (小文字も)。曲線は端が一番外に出る点を計算で求める
+const pathBounds = (d) => {
+  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  const add = (x, y) => { b.x0 = Math.min(b.x0, x); b.y0 = Math.min(b.y0, y); b.x1 = Math.max(b.x1, x); b.y1 = Math.max(b.y1, y); };
+  // 3 次のベジェ曲線。座標ごとに、傾きが 0 になる所 (2 次方程式の解) と両端を加える
+  const cubic = (...p) => {
+    const at = (a, t) => (1 - t) ** 3 * p[a] + 3 * (1 - t) ** 2 * t * p[a + 2] + 3 * (1 - t) * t * t * p[a + 4] + t ** 3 * p[a + 6];
+    const ts = [0, 1];
+    for (const a of [0, 1]) {
+      const A = -p[a] + 3 * p[a + 2] - 3 * p[a + 4] + p[a + 6], B = 2 * (p[a] - 2 * p[a + 2] + p[a + 4]), C = p[a + 2] - p[a];
+      if (Math.abs(A) < 1e-9) { if (Math.abs(B) > 1e-9) ts.push(-C / B); } else {
+        const D = B * B - 4 * A * C;
+        if (D >= 0) ts.push((-B + Math.sqrt(D)) / (2 * A), (-B - Math.sqrt(D)) / (2 * A));
+      }
+    }
+    for (const t of ts) if (t >= 0 && t <= 1) add(at(0, t), at(1, t));
+  };
+  // 円弧 (傾きなしの楕円)。中心と始まり・終わりの角度を求め、間に入る上下左右の端を加える (SVG の仕様の付録 B.2.4)
+  const arc = (x0, y0, rx, ry, large, sweep, x, y) => {
+    add(x0, y0); add(x, y);
+    if (!rx || !ry || (x0 === x && y0 === y)) return;
+    const dx = (x0 - x) / 2, dy = (y0 - y) / 2;
+    const k = Math.max(1, Math.sqrt((dx / rx) ** 2 + (dy / ry) ** 2)); // 届かない半径は広げる
+    rx *= k; ry *= k;
+    const q = (rx * dy) ** 2 + (ry * dx) ** 2;
+    const f = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, ((rx * ry) ** 2 - q) / q));
+    const cx1 = (f * rx * dy) / ry, cy1 = (-f * ry * dx) / rx;
+    const cx = cx1 + (x0 + x) / 2, cy = cy1 + (y0 + y) / 2, turn = 2 * Math.PI;
+    const from = Math.atan2((dy - cy1) / ry, (dx - cx1) / rx), to = Math.atan2((-dy - cy1) / ry, (-dx - cx1) / rx);
+    const norm = (a) => ((a % turn) + turn) % turn;
+    const span = sweep ? norm(to - from) : norm(from - to);
+    for (const [a, px, py] of [[0, cx + rx, cy], [Math.PI / 2, cx, cy + ry], [Math.PI, cx - rx, cy], [-Math.PI / 2, cx, cy - ry]]) {
+      if ((sweep ? norm(a - from) : norm(from - a)) < span) add(px, py);
+    }
+  };
+  let x = 0, y = 0, sx = 0, sy = 0, hx = 0, hy = 0, prev = '';
+  for (const [, c, rest] of d.matchAll(/([a-zA-Z])([^a-zA-Z]*)/g)) {
+    const v = (rest.match(/[-+]?(?:\d*\.\d+|\d+\.?)/g) ?? []).map(Number), C = c.toUpperCase(), rel = c !== C;
+    const size = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, A: 7, Z: 0 }[C];
+    if (size === undefined || (size ? v.length === 0 || v.length % size !== 0 : v.length !== 0)) fail(`src/Icons.json のパスを読めません: ${d}`);
+    for (let i = 0; i < Math.max(1, v.length); i += size || 1) {
+      const ox = rel ? x : 0, oy = rel ? y : 0, n = (k) => v[i + k] + (k % 2 ? oy : ox);
+      let ex = x, ey = y;
+      if (C === 'M' || C === 'L') { ex = n(0); ey = n(1); if (C === 'M' && i === 0) { sx = ex; sy = ey; } add(ex, ey); }
+      else if (C === 'H') { ex = v[i] + ox; add(ex, ey); }
+      else if (C === 'V') { ey = v[i] + oy; add(ex, ey); }
+      else if (C === 'C') { ex = n(4); ey = n(5); hx = n(2); hy = n(3); cubic(x, y, n(0), n(1), hx, hy, ex, ey); }
+      else if (C === 'S') { // 1 つ目の制御点は、前の曲線の制御点を折り返した所
+        const smooth = 'CS'.includes(prev) && prev;
+        ex = n(2); ey = n(3);
+        cubic(x, y, smooth ? 2 * x - hx : x, smooth ? 2 * y - hy : y, n(0), n(1), ex, ey);
+        hx = n(0); hy = n(1);
+      }
+      else if (C === 'Q') { ex = n(2); ey = n(3); cubic(x, y, x + (2 / 3) * (n(0) - x), y + (2 / 3) * (n(1) - y), ex + (2 / 3) * (n(0) - ex), ey + (2 / 3) * (n(1) - ey), ex, ey); }
+      else if (C === 'A') { ex = v[i + 5] + ox; ey = v[i + 6] + oy; arc(x, y, v[i], v[i + 1], v[i + 3], v[i + 4], ex, ey); }
+      else { ex = sx; ey = sy; }
+      x = ex; y = ey; prev = C;
+    }
+  }
+  return b;
+};
+// 全部の層 (線の太さ込み) を囲む正方形に、余白を足したもの。アプリはこの範囲を、アイコンの大きさいっぱいに広げて描く
+const iconBox = (layers) => {
+  const bs = layers.map((l) => ({ ...pathBounds(l.d), half: l.stroke ? (LINE * l.w) / 2 : 0 }));
+  const x0 = Math.min(...bs.map((b) => b.x0 - b.half)), y0 = Math.min(...bs.map((b) => b.y0 - b.half));
+  const x1 = Math.max(...bs.map((b) => b.x1 + b.half)), y1 = Math.max(...bs.map((b) => b.y1 + b.half));
+  const size = Math.max(x1 - x0, y1 - y0) + MARGIN;
+  return { x: (x0 + x1 - size) / 2, y: (y0 + y1 - size) / 2, size };
+};
 const icons = Object.entries(data.icons).map(([name, layers]) => {
   if (!layers.every(isLayer)) fail(`src/Icons.json の "${name}": 層には "d" "fill" "stroke" (文字列) と "w" (数) が必要です`);
-  return { name, layers };
+  return { name, layers, box: iconBox(layers) };
 });
 for (const key of ['family', 'gm', 'drums']) { // 対応表に書いた名前の図形があるか
   for (const name of data[key]) if (!data.icons[name]) fail(`src/Icons.json の "${key}" にある "${name}" の図形がありません`);
@@ -96,7 +170,7 @@ const uiIcons = Object.entries(data.ui).map(([name, { size, svg }]) => {
 for (const [, name] of readText('index.html').matchAll(/data-icon="([^"]*)"/g)) {
   if (!data.ui[name]) fail(`index.html の data-icon="${name}" が、src/Icons.json の "ui" にありません`);
 }
-write('output-es/icons-data.js', { icons, family: data.family, gm: data.gm, drums: data.drums, ui: uiIcons });
+write('output-es/icons-data.js', { icons, lineScale: LINE / FRAME, family: data.family, gm: data.gm, drums: data.drums, ui: uiIcons });
 
 // ---- 楽器の対応表
 // "drums" は並び順がドラム番号 (プリセット音色の @160〜 と同じ順)。ほかは MusicXML を読むときに使う
@@ -158,7 +232,7 @@ write('output-es/print-layout.js', layout);
 // 項目の範囲も音色エディタと同じにする (src/App/Bank.purs の opParams など)
 const EXT_FIRST = 128, DRUM_FIRST = 160, BANK_SIZE = DRUM_FIRST + drums.length; // Presets.extFirst・drumFirst・bankSize
 const MAX_NAME = 24; // App.Bank.maxNameLen
-const OP_RANGES = { ar: [0, 31], dr: [0, 31], sr: [0, 31], rr: [0, 15], sl: [0, 15], tl: [0, 127], ks: [0, 3], mul: [0, 15], dt: [-7, 7], wave: [0, 5] };
+const OP_KEYS = ['ar', 'dr', 'sr', 'rr', 'sl', 'tl', 'ks', 'mul', 'dt', 'wave'];
 // o が、ちょうど keys の項目だけを持つことを確かめる
 const checkKeys = (where, o, keys) => {
   if (typeof o !== 'object' || o === null || Array.isArray(o)) fail(`${where}: { … } の形にします`);
@@ -173,10 +247,49 @@ const number = (where, o, key, [min, max], decimal = false) => {
   }
   return v;
 };
+// 音色の値の範囲 (src/Params.json)。App.Bank のつまみと読み込みの検査も、同じ表を使う
+const PARAM_KEYS = ['ar', 'dr', 'sl', 'sr', 'rr', 'tl', 'ks', 'mul', 'dt', 'wave', 'alg', 'fb', 'lfo.freq', 'lfo.pmd', 'lfo.amd', 'pitch.start', 'pitch.time', 'note', 'pan'];
+const params = readJson('src/Params.json');
+checkKeys('src/Params.json', params, PARAM_KEYS);
+for (const [key, r] of Object.entries(params)) {
+  checkKeys(`src/Params.json の "${key}"`, r, ['min', 'max', 'step']);
+  if (!Object.values(r).every(Number.isFinite) || r.min >= r.max || r.step <= 0) fail(`src/Params.json の "${key}": min < max、step > 0 の数にします`);
+}
+write('output-es/params-data.js', params);
+// o の項目 key を、表の範囲で読む (prefix は、表での名前の頭。"lfo." など)。刻みが整数の項目は整数だけ
+const param = (where, o, key, prefix = '') => {
+  const { min, max, step } = params[prefix + key];
+  return number(where, o, key, [min, max], !Number.isInteger(step));
+};
 const patches = readJson('src/Presets.json');
 if (!Array.isArray(patches) || patches.length !== BANK_SIZE) fail(`src/Presets.json: 音色を ${BANK_SIZE} 個並べます (いまは ${patches.length} 個)`);
 // src/Presets.purs の Patch と同じ形にする。gm (MIDI 書き出しの楽器番号) は拡張音色だけ、note・pan はドラムだけに書くので、ほかは既定値を入れる
 write('output-es/presets-data.js', patches.map((p, id) => {
+  const where = `src/Presets.json の @${id} (${p?.name})`;
+  const drum = id >= DRUM_FIRST, ext = id >= EXT_FIRST && !drum;
+  checkKeys(where, p, ['name', 'alg', 'fb', 'lfo', 'pitch', 'ops', ...(ext ? ['gm'] : []), ...(drum ? ['note', 'pan'] : [])]);
+  checkKeys(`${where} の lfo`, p.lfo, ['freq', 'pmd', 'amd']);
+  checkKeys(`${where} の pitch`, p.pitch, ['start', 'time']);
+  if (typeof p.name !== 'string' || !p.name || p.name.length > MAX_NAME) fail(`${where}: "name" は 1〜${MAX_NAME} 文字にします`);
+  if (!Array.isArray(p.ops) || p.ops.length !== 4) fail(`${where}: "ops" にはオペレータを 4 つ並べます`);
+  return {
+    name: p.name,
+    alg: param(where, p, 'alg'),
+    fb: param(where, p, 'fb'),
+    lfo: { freq: param(where, p.lfo, 'freq', 'lfo.'), pmd: number(where, p.lfo, 'pmd', [params['lfo.pmd'].min, params['lfo.pmd'].max], true), amd: param(where, p.lfo, 'amd', 'lfo.') },
+    pitch: { start: param(where, p.pitch, 'start', 'pitch.'), time: param(where, p.pitch, 'time', 'pitch.') },
+    ops: p.ops.map((op, i) => {
+      const at = `${where} の OP${i + 1}`;
+      checkKeys(at, op, [...OP_KEYS, 'am']);
+      if (typeof op.am !== 'boolean') fail(`${at}: "am" は true か false にします`);
+      const v = Object.fromEntries(OP_KEYS.map((key) => [key, param(at, op, key)]));
+      return { ar: v.ar, dr: v.dr, sr: v.sr, rr: v.rr, sl: v.sl, tl: v.tl, ks: v.ks, mul: v.mul, dt: v.dt, am: op.am, wave: v.wave };
+    }),
+    gm: ext ? number(where, p, 'gm', [0, 127]) : -1,
+    note: drum ? param(where, p, 'note') : 60, // 中央のド (Presets.middleC)
+    pan: drum ? param(where, p, 'pan') : 64, // 中央 (Presets.centerPan)
+  };
+}));
 
 // ---- アルゴリズム (オペレータのつなぎ方)。ファイルの中のオペレータの番号は 1〜4 で、アプリの中では 0〜3 にする
 const OPS = 4;
@@ -197,31 +310,16 @@ const algorithms = readJson('src/Algorithms.json').map(({ edges, carriers, posit
 // 音源は番号を (個数 - 1) でマスクする
 if (algorithms.length === 0 || (algorithms.length & (algorithms.length - 1)) !== 0) fail('src/Algorithms.json の数は 2 の累乗にします');
 write('output-es/algorithms-data.js', algorithms);
-  const where = `src/Presets.json の @${id} (${p?.name})`;
-  const drum = id >= DRUM_FIRST, ext = id >= EXT_FIRST && !drum;
-  checkKeys(where, p, ['name', 'alg', 'fb', 'lfo', 'pitch', 'ops', ...(ext ? ['gm'] : []), ...(drum ? ['note', 'pan'] : [])]);
-  checkKeys(`${where} の lfo`, p.lfo, ['freq', 'pmd', 'amd']);
-  checkKeys(`${where} の pitch`, p.pitch, ['start', 'time']);
-  if (typeof p.name !== 'string' || !p.name || p.name.length > MAX_NAME) fail(`${where}: "name" は 1〜${MAX_NAME} 文字にします`);
-  if (!Array.isArray(p.ops) || p.ops.length !== 4) fail(`${where}: "ops" にはオペレータを 4 つ並べます`);
-  return {
-    name: p.name,
-    alg: number(where, p, 'alg', [0, 7]),
-    fb: number(where, p, 'fb', [0, 7]),
-    lfo: { freq: number(where, p.lfo, 'freq', [0, 20], true), pmd: number(where, p.lfo, 'pmd', [0, 100], true), amd: number(where, p.lfo, 'amd', [0, 24], true) },
-    pitch: { start: number(where, p.pitch, 'start', [-48, 48]), time: number(where, p.pitch, 'time', [0.005, 1], true) },
-    ops: p.ops.map((op, i) => {
-      const at = `${where} の OP${i + 1}`;
-      checkKeys(at, op, [...Object.keys(OP_RANGES), 'am']);
-      if (typeof op.am !== 'boolean') fail(`${at}: "am" は true か false にします`);
-      const v = Object.fromEntries(Object.entries(OP_RANGES).map(([key, range]) => [key, number(at, op, key, range)]));
-      return { ar: v.ar, dr: v.dr, sr: v.sr, rr: v.rr, sl: v.sl, tl: v.tl, ks: v.ks, mul: v.mul, dt: v.dt, am: op.am, wave: v.wave };
-    }),
-    gm: ext ? number(where, p, 'gm', [0, 127]) : -1,
-    note: drum ? number(where, p, 'note', [0, 127]) : 60, // 中央のド (Presets.middleC)
-    pan: drum ? number(where, p, 'pan', [0, 127]) : 64, // 中央 (Presets.centerPan)
-  };
-}));
+if (algorithms.length !== params.alg.max + 1) fail('src/Algorithms.json の数が、src/Params.json の "alg" の範囲と合いません');
+
+// ---- PC キーの割り当て (KeyboardEvent.code。同じ画面で使うキーが重なっていないか)
+const keys = readJson('src/Keys.json');
+checkKeys('src/Keys.json', keys, ['lower', 'upper', 'noteNames']);
+for (const [name, list] of Object.entries({ '鍵盤 (lower と upper)': [...keys.lower, ...keys.upper], noteNames: keys.noteNames })) {
+  if (!list.every((k) => typeof k === 'string' && k) || new Set(list).size !== list.length) fail(`src/Keys.json の ${name}: キーの名前が空か、重複しています`);
+}
+if (keys.noteNames.length !== 7) fail('src/Keys.json の "noteNames": ドからシまでの 7 つにします');
+write('output-es/keys-data.js', keys);
 
 // ---- 表示文字列
 // { "画面名": { "キー": "文字列" か ["文字列", …] } } を、画面名ごとのレコードにする。

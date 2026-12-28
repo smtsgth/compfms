@@ -17,51 +17,49 @@ module Icons
 import Prelude
 
 import Data.Array as A
-import Data.Foldable (foldl, for_)
-import Data.Maybe (fromMaybe, maybe)
+import Data.Foldable (for_)
+import Data.Map as Map
+import Data.Maybe (Maybe, fromMaybe, maybe)
 import Data.String as S
+import Data.Tuple (Tuple(..))
 import Effect (Effect)
 import Presets (drumFirst, extFirst, familySize)
 import Util (toFixed)
 import Web.Dom as D
 
--- | 重ねて描く図形 1 枚。d SVG パスの形、fill 塗りの色、stroke 線の色 (どちらも "" なら描かない)、w 線の太さの倍率 (sw に掛ける)
+-- | 重ねて描く図形 1 枚。d SVG パスの形、fill 塗りの色、stroke 線の色 (どちらも "" なら描かない)、w 線の太さの倍率
 type Layer = { d :: String, fill :: String, stroke :: String, w :: Number }
 
--- | パス (SVG の d) を囲む長方形 (実体は Icons.js)
-foreign import pathBBox :: String -> { x :: Number, y :: Number, width :: Number, height :: Number }
 -- | SVG の d → canvas に描ける Path2D。同じ文字列なら前に作ったものを返す
 foreign import cachedPath :: String -> D.Path2D
 
--- | 図形を描いた枠の一辺 (src/Icons.json の座標の範囲)
-frame :: Number
-frame = 48.0
-
--- | 線の太さの倍率 w が 1 のときの太さ (枠の座標で)
-sw :: Number
-sw = 3.6
-
 -- | 図形の一覧と、音色番号との対応表 (src/Icons.json を tools/gen_data.mjs がまとめたもの)
--- |   icons: アイコン名と、重ねて描く層 (SVG パスの d・塗り fill・線 stroke・線の太さの倍率 w。"" は描かない)
+-- |   icons: アイコン名と、重ねて描く層 (48×48 の枠で描いた SVG パスの d・塗り fill・線 stroke・線の太さの倍率 w。"" は描かない)
+-- |     box は絵の範囲。lineScale: 倍率 w が 1 の線の太さ (絵の範囲の一辺に対する割合)
 -- |   family: 音色の系統 (patchFamilies の順) → アイコン名
 -- |   gm: GM 104〜127 (民族楽器・パーカッシブ・効果音) の 1 音色ごとのアイコン名
 -- |   drums: ドラム音色 (160〜、Presets の並び順) ごとのアイコン名
 -- |   ui: 操作のアイコン (1 色の線の絵)。name 名前、size 枠の一辺、svg 中身の図形
 foreign import iconData
-  :: { icons :: Array { name :: String, layers :: Array Layer }
+  :: { icons :: Array Icon
+     , lineScale :: Number
      , family :: Array String
      , gm :: Array String
      , drums :: Array String
      , ui :: Array { name :: String, size :: Int, svg :: String }
      }
 
--- | アイコン名 → 重ねて描く層。48×48 の枠で描く
-icons :: Array { name :: String, layers :: Array Layer }
-icons = iconData.icons
+-- | 絵の範囲 (図形の座標での、正方形の左上と一辺)
+type Box = { x :: Number, y :: Number, size :: Number }
 
--- | アイコン名の一覧
-iconNames :: Array String
-iconNames = map _.name icons
+type Icon = { name :: String, layers :: Array Layer, box :: Box }
+
+-- | アイコン名 → 図形
+icons :: Map.Map String Icon
+icons = Map.fromFoldable (map (\i -> Tuple i.name i) iconData.icons)
+
+find :: String -> Maybe Icon
+find k = Map.lookup k icons
 
 -- | 音色の系統 (patchFamilies の順) → アイコン
 family :: Array String
@@ -69,7 +67,7 @@ family = iconData.family
 
 -- | 名前がアイコンの中にあればそのまま、無ければ "piano"
 keyOf :: String -> String
-keyOf k = if A.elem k iconNames then k else "piano"
+keyOf k = if Map.member k icons then k else "piano"
 
 -- | iconData.gm の先頭の音色番号 (GM の民族楽器から)
 gmKeysFirst :: Int
@@ -93,36 +91,16 @@ keyOfPatch p
 
 -- | アイコン名の層 (無ければ空)
 layersOf :: String -> Array Layer
-layersOf k = maybe [] _.layers (A.find (\i -> i.name == k) icons)
+layersOf k = maybe [] _.layers (find k)
 
--- | 絵の実際の範囲 (線の太さ込み) を測り、枠いっぱいに合わせる正方形の範囲を求める
-boxOf :: String -> { x :: Number, y :: Number, size :: Number }
-boxOf k =
-  let
-    -- 全部の層の範囲を合わせる。線は、太さの半分だけ外へはみ出す
-    r = foldl
-      ( \acc l ->
-          let
-            b = pathBBox l.d
-            half = if l.stroke /= "" then (sw * l.w) / 2.0 else 0.0
-          in
-            { x0: min acc.x0 (b.x - half), y0: min acc.y0 (b.y - half), x1: max acc.x1 (b.x + b.width + half), y1: max acc.y1 (b.y + b.height + half) }
-      )
-      { x0: inf, y0: inf, x1: -inf, y1: -inf }
-      (layersOf k)
-    -- 図形がなければ、枠全体とみなす
-    bb = if r.x1 > r.x0 && r.y1 > r.y0 then { x: r.x0, y: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0 } else { x: 0.0, y: 0.0, width: frame, height: frame }
-    -- 正方形にそろえ、まわりに少しだけ余白を足す
-    size = max bb.width bb.height + 0.8
-  in
-    { x: bb.x + bb.width / 2.0 - size / 2.0, y: bb.y + bb.height / 2.0 - size / 2.0, size }
-  where
-  inf = 1.0e9
+-- | 絵の範囲 (アイコンの大きさいっぱいに広げる正方形)。ビルドのときに計算してある
+boxOf :: String -> Box
+boxOf k = maybe { x: 0.0, y: 0.0, size: 1.0 } _.box (find k)
 
 -- | 線の太さは表示の大きさに対して一定 (枠いっぱいに拡大しても太くなりすぎない)
-body :: String -> { x :: Number, y :: Number, size :: Number } -> String
+body :: String -> Box -> String
 body k bx =
-  let unit = (sw * bx.size) / frame
+  let unit = iconData.lineScale * bx.size
   in S.joinWith "" $ layersOf k <#> \l ->
     "<path d=\"" <> l.d <> "\" fill=\"" <> (if l.fill == "" then "none" else l.fill) <> "\""
       <> (if l.stroke /= "" then " stroke=\"" <> l.stroke <> "\" stroke-width=\"" <> toFixed 3 (unit * l.w) <> "\" stroke-linecap=\"round\" stroke-linejoin=\"round\"" else "")
@@ -164,7 +142,7 @@ draw c k0 x y size = do
     bx = boxOf k
     s = size / bx.size
     -- 線の太さ。もとの枠 (frame) での太さを、範囲の大きさに合わせて縮める
-    u = (sw * bx.size) / frame
+    u = iconData.lineScale * bx.size
   D.save c
   -- 絵の範囲 (bx) が、(x, y) から size 四方にちょうど収まるように座標を移す
   D.translate c x y

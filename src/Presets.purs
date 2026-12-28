@@ -30,6 +30,8 @@ module Presets
   , algCount
   , Algorithm
   , algorithms
+  , paramRanges
+  , keyLayout
   , waveNoise
   , maxNote
   , maxPan
@@ -44,6 +46,7 @@ import Prelude
 import Data.Array as A
 import Data.Maybe (Maybe)
 import Data.String as S
+import Foreign.Object as O
 
 -- | オペレータ 1 つの設定。
 -- | ar・dr・sr・rr 立ち上がり・最初の減衰・その後の減衰・離した後の減衰の速さ (大きいほど速い)、
@@ -138,6 +141,14 @@ type Algorithm =
 -- | 音源の係数表 (Synth.Engine の routing) と、音色エディタの図 (App.PatchEditor) はここから作る。
 -- | 音源は番号の順に計算するので、変調する側のほうが小さい番号になる (tools/gen_data.mjs が確かめる)
 foreign import algorithms :: Array Algorithm
+
+-- | 音色の値の範囲と刻み。キーは音色エディタの項目の名前 (App.Bank の ParamDef の key) と、つまみのない alg・wave。
+-- | 値は src/Params.json にあり、つまみの範囲、読み込んだ音色の検査、プリセット音色の検査 (tools/gen_data.mjs) に使う
+foreign import paramRanges :: O.Object { min :: Number, max :: Number, step :: Number }
+
+-- | PC キーの割り当て (KeyboardEvent.code。値は src/Keys.json)。
+-- | lower・upper 鍵盤の下段と上段 (低い音から半音ずつ)、noteNames 楽譜の音符入力で使うドからシ
+foreign import keyLayout :: { lower :: Array String, upper :: Array String, noteNames :: Array String }
 
 -- | アルゴリズムの数 (音源は番号を algCount - 1 でマスクするので、2 の累乗にする)
 algCount :: Int
