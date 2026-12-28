@@ -60,6 +60,7 @@ newScope = do
   drawn <- Ref.new { w: 0, h: 0 }
   flat <- Ref.new false
   visible <- Ref.new true
+  -- 見えているかと大きさは、ブラウザから知らされたときにだけ書き換える
   D.observeVisible cv \v -> Ref.write v visible
   D.observeResize cv do
     w' <- D.clientWidth cv
@@ -87,6 +88,8 @@ drawScope sc = Ref.read sc.visible >>= case _ of
   false -> pure false
   true -> drawVisibleScope sc
 
+-- | 見えているときの drawScope。
+-- | 描き直すのは、音があるか、音が止まった直後 (平らな線を 1 回だけ描く) か、canvas の大きさが変わったときだけ
 drawVisibleScope :: Scope -> Effect Boolean
 drawVisibleScope sc = do
   dpr <- D.devicePixelRatio
@@ -99,6 +102,7 @@ drawVisibleScope sc = do
   -- 前のフレームも無音だったか (無音が続くあいだは、同じ線なので描き直さない)
   wasFlat <- Ref.read sc.flat
   let
+    -- wi・hi 実際の画素の大きさ (0 にはしない)、resized 前に描いたときから大きさが変わったか
     wi = max 1 (truncI (N.round (css.w * dpr)))
     hi = max 1 (truncI (N.round (css.h * dpr)))
     resized = wi /= old.w || hi /= old.h

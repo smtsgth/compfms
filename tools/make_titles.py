@@ -27,8 +27,10 @@ def key(text, lang):
     m = KEY.search(text)
     if not m: return ''
     acc, note, mode = m.groups()
+    # acc 変・嬰 (なければ空)、note 音名、major 長調か
     major = mode == '長'
     if lang == 'de':
+        # ドイツ語: 変は -es (ロ・ホ・イは B・Es・As と不規則)、嬰は -is。長調は大文字、短調は小文字で書く
         k = DE[note]
         if acc == '変': k = {'H': 'B', 'E': 'Es', 'A': 'As'}.get(k, k + 'es')
         if acc == '嬰': k += 'is'
@@ -37,10 +39,12 @@ def key(text, lang):
         return 'en ' + FR[note] + {'変': ' bémol', '嬰': ' dièse', '': ''}[acc] + (' majeur' if major else ' mineur')
     return 'in ' + EN[note] + {'変': '-flat', '嬰': '-sharp', '': ''}[acc] + (' major' if major else ' minor')
 
+# 英語の序数 (1st・2nd・3rd・4th。11〜13 は th)
 def ordinal(n): return f"{n}{'th' if n in (11, 12, 13) else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 def movement(n, lang):
     """楽章の番号 (de: 1. Satz、fr: 1er mouvement、en: 1st movement)"""
     return {'de': f'{n}. Satz', 'fr': f"{n}{'er' if n == 1 else 'e'} mouvement", 'en': f'{ordinal(n)} movement'}[lang]
+# 空の部分を除いて、「, 」か空白でつなぐ
 def join(*xs): return ', '.join(x for x in xs if x)
 def spaced(*xs): return ' '.join(x for x in xs if x)
 def after(text, word):
@@ -54,14 +58,17 @@ CHORALES = TITLES['bachChorales']
 # インヴェンション (1〜15 番) と平均律 (1〜24 番) の調
 WTC_KEYS, INVENTION_KEYS = (TITLES['bachKeys'][k].split() for k in ('wtc', 'invention'))
 
+# バッハの曲の (原題, 英語)。id の形で、コラール・インヴェンションとシンフォニア / 平均律 / ゴルトベルク / オルガン曲 に分ける
 def bach(id, name):
     if m := re.match(r'bach-bwv(\d+)(-pan)?$', id):
         n = int(m[1])
         if n < 500: return (f'{CHORALES[str(n)]}, BWV {n}', f'Chorale “{CHORALES[str(n)]}”, BWV {n}')
+        # インヴェンションは BWV 772〜786、シンフォニアは BWV 787〜801 で、どちらも 1〜15 番
         i, word = (n - 771, 'Inventio') if n <= 786 else (n - 786, 'Sinfonia')
         k = INVENTION_KEYS[i - 1] + '調'
         return (f'{word} {i} {key(k, "de")}, BWV {n}', f'{"Invention" if n <= 786 else "Sinfonia"} No. {i} {key(k, "en")}, BWV {n}')
     if m := re.match(r'bach-wtc(\d)-(\d+)-(prelude|fugue)', id):
+        # i 番号、k 調 (番号から決まる)、bwv 曲名に書かれた作品番号
         i, k, bwv = int(m[2]), WTC_KEYS[int(m[2]) - 1] + '調', re.search(r'BWV \d+', name)[0]
         de, en = ('Präludium', 'Prelude') if m[3] == 'prelude' else ('Fuge', 'Fugue')
         roman = 'I' * int(m[1])
@@ -91,24 +98,29 @@ def fr_to_en(op): return op.replace('œuvre posthume', 'posthumous').replace('op
 
 def title(id, name):
     """曲の id (ファイル名) と日本語の曲名から (原題, 英語) を決める。決められなければ None"""
+    # 表にある曲はそのまま。ほかは id の形を上から順に調べ、番号・調・楽章を当てはめて題を作る
     if id in PIECES: return PIECES[id]
     if m := re.match(r'mozart-k331-1-var(\d)', id):
         return (f'Klaviersonate Nr. 11 A-Dur KV 331, 1. Satz: Variation {m[1]}', f'Piano Sonata No. 11 in A major, K. 331, 1st movement: Variation {m[1]}')
     if id.startswith('bach-'): return bach(id, name)
+    # モーツァルトのピアノソナタ。K. 525 は id の形が同じだがソナタではないので、下の series の表で決める
     if m := re.match(r'mozart-k(\d+)-s\d', id):
         if m[1] != '525':
             n, mv = after(name, '番'), after(name, '楽章')
             more = ': Alla Turca' if id == 'mozart-k331-s3' else ''
             return (join(f'Klaviersonate Nr. {n} {key(name, "de")} KV {m[1]}', movement(mv, 'de')) + more, join(f'Piano Sonata No. {n} {key(name, "en")}, K. {m[1]}', movement(mv, 'en')) + (': Turkish March' if more else ''))
     if m := re.match(r'schubert-d(899|935)-(\d)', id):
+        # 即興曲集は、D 番号のほかに作品番号でも知られているので、両方を書く
         op = {'899': 90, '935': 142}[m[1]]
         return (f'Impromptu {key(name, "de")} D {m[1]} Nr. {m[2]} (op. {op} Nr. {m[2]})', f'Impromptu {key(name, "en")}, D {m[1]} No. {m[2]} (Op. {op} No. {m[2]})')
     if m := re.match(r'mendelssohn-(op(\d+)-(\d))$', id):
+        # book 何巻目か (0 から)、own 作曲者の題 (ない曲が多い)、nick 英語の通称
         book = SONGS_WITHOUT_WORDS['books'].index(int(m[2]))
         own = SONGS_WITHOUT_WORDS['ownTitles'].get(m[1])
         nick = SONGS_WITHOUT_WORDS['nicknames'][book * 6 + int(m[3]) - 1]
         return (spaced(f'Lieder ohne Worte op. {m[2]} Nr. {m[3]} {key(name, "de")}', own and f'„{own}“'), f'Songs Without Words, Op. {m[2]} No. {m[3]} {key(name, "en")} “{nick}”')
     if m := re.match(r'chopin-waltz-(\d+)', id):
+        # own は「Grande valse」などの元の題。なければ、ただの「ワルツ」にする
         waltz = WALTZES[int(m[1]) - 1]
         op, own, nick = waltz['opus'], waltz.get('title'), waltz.get('nickname')
         return (join(f'{own or "Valse"} {key(name, "fr")}', op), spaced(join(f'{own or "Waltz"} {key(name, "en")}', fr_to_en(op)), nick and f'“{nick}”'))
@@ -117,10 +129,12 @@ def title(id, name):
         return (f'Étude {key(name, "fr")}, op. {m[1]} n° {n}', spaced(f'Étude {key(name, "en")}, Op. {m[1]} No. {n}', nick and f'“{nick}”'))
     if m := re.match(r'chopin-3ne-(\d)', id):
         return (f'Trois nouvelles études : n° {m[1]} {key(name, "fr")}', f'Three New Études: No. {m[1]} {key(name, "en")}')
+    # 曲集: 「前半の題 + その番号の曲の題」。null の曲は None が返る
     for k, cycle in CYCLES.items():
         if (m := re.match(re.escape(k) + r'(\d+)$', id)):
             piece = cycle['pieces'][int(m[1]) - 1]
             return piece and tuple((head.replace('{n}', m[1].lstrip('0')) + t).strip() for head, t in zip((cycle['original'], cycle['english']), piece))
+    # 楽章に分かれた作品: 作品の題の後ろに、曲名から読んだ楽章の番号を付ける
     for lang, works in SERIES:
         for k, (a, b) in works.items():
             if id.startswith(k):

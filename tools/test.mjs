@@ -34,11 +34,13 @@ async function main() {
   // output-es のモジュールは .txt (字形データ) も読むので、アプリと同じ esbuild で 1 つにまとめてから読み込む
   const { build } = await import('esbuild');
   const names = { Mml: 'Mml', SM: 'Score.Model', Midi: 'Midi', MX: 'MusicXml', SF: 'SoundFont', P: 'Presets', Songs: 'Songs', Util: 'Util' };
+  // names の短い名前で各モジュールを export する入り口を作り、1 つのファイル (BUNDLE) にまとめる
   await build({
     stdin: { contents: Object.entries(names).map(([k, m]) => `export * as ${k} from './output-es/${m}/index.js';`).join('\n'), resolveDir: root },
     bundle: true, format: 'esm', loader: { '.txt': 'text', '.wasm': 'binary' }, outfile: BUNDLE, logLevel: 'error',
   });
   const app = await import(BUNDLE);
+  // テストは 3 つ: MML の決まり、SoundFont、全曲。--update を付けると、全曲の記録を今の結果で書き直す
   const failures = [...testMml(app), ...await testSoundFont(app), ...await testSongs(app, process.argv.includes('--update'))];
   for (const f of failures) console.log('NG  ' + f);
   console.log(failures.length ? `NG: ${failures.length} 件が違います` : 'OK: すべて一致');
@@ -47,6 +49,7 @@ async function main() {
 
 // 名前付きの比較をまとめて行い、違ったものの説明を返す
 function check(title, results) {
+  // results は [名前, 結果, 期待する値] の並び。配列も比べられるように、JSON の文字列にして比べる
   const bad = results.filter(([, actual, expected]) => JSON.stringify(actual) !== JSON.stringify(expected));
   console.log(`${title}: ${results.length - bad.length} / ${results.length}`);
   return bad.map(([name, actual, expected]) => `${title}「${name}」\n      期待 ${JSON.stringify(expected)}\n      結果 ${JSON.stringify(actual)}`);

@@ -286,6 +286,7 @@ renderLists pk = do
   host <- D.qs "#playLists"
   -- 作り直すとスクロール位置が消えるので、先に覚えておき、最後に戻す
   scrolls <- D.qsa "#playLists .plsongs" >>= traverse \el -> Tuple <$> D.getData el "list" <*> D.scrollTop el
+  -- es 全部の曲、ks 今の曲リストの曲、sv 名前を付けて保存したリスト、act 順に再生する対象のリストの名前、cur 選んでいる曲
   es <- Ref.read pk.entries
   ks <- Ref.read pk.keys
   sv <- Ref.read pk.saved
@@ -297,11 +298,13 @@ renderLists pk = do
     block name title keys = do
       box <- listBlock pk { byKey, act, cur } name title keys
       D.appendChild host box
+  -- 今の曲リスト (名前は "") を先頭に、保存したリストを続けて並べる
   D.setHTML host ""
   if A.null ks && A.null sv then emptyNote host Txt.songPicker.listsEmpty
   else do
     block "" (Txt.songPicker.currentList { count: count ks }) ks
     for_ sv \s -> block s.name (Txt.songPicker.savedListOption { name: s.name, count: count s.keys }) s.keys
+  -- 作り直した一覧を、覚えておいた位置までスクロールし直す (名前で対応させる)
   D.qsa "#playLists .plsongs" >>= \els -> for_ els \el -> do
     name <- D.getData el "list"
     for_ (lookup name scrolls) (D.setScrollTop el)
@@ -649,6 +652,7 @@ renderSongs ui { ks, cur, q } shown = do
 songRow :: Dialog -> Array String -> String -> Entry -> String -> Effect Unit
 songRow ui ks cur e label = do
   row <- D.element "div" "songrow"
+  -- 曲名の釦。選択欄の値を変えて change を起こすと、選択欄から選んだときと同じ処理で読み込まれる
   b <- D.element "button" "song"
   D.setClass b "cur" (e.value == cur)
   songLabel b e label false
@@ -657,6 +661,7 @@ songRow ui ks cur e label = do
     D.dispatch ui.picker.sel "change"
     D.setHidden ui.dlg true
   D.appendChild row b
+  -- 曲リストに入れる・外す釦。押すたびに、今の曲リスト (arr) から作り直す
   let inList = A.elem (keyOf e) ks
   ab <- miniButton (if inList then "✓" else "＋") (if inList then Txt.songPicker.removeFromPlaylist else Txt.songPicker.addToPlaylist)
     (changeKeys ui (\arr -> if inList then A.filter (_ /= keyOf e) arr else A.snoc arr (keyOf e)))
@@ -817,11 +822,13 @@ playlistRow :: Dialog -> View -> Int -> String -> Effect Unit
 playlistRow ui { byKey, ks, cur } i k = do
   row <- D.element "div" "songrow"
   D.setClass row "plrow" true
+  -- 何曲目か
   num <- D.element "span" "num"
   D.setText num (show (i + 1))
   D.appendChild row num
   grip <- dragGrip ui row i
   D.appendChild row grip
+  -- 曲名の釦。こちらは「すべての曲」と違い、押すと、その曲から順に再生を始める
   b <- D.element "button" "song"
   case Map.lookup k byKey of
     Just e -> do

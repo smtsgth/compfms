@@ -237,12 +237,16 @@ keyName k = fromMaybe "" (A.index Txt.names.keysJa (k + 7))
 detectKey :: Array Part -> Int
 detectKey parts =
   let
+    -- w 12 の音 (ド=0) ごとに、鳴っている長さの合計。リズムのパートは数えない
     w = foldl (\acc n -> fromMaybe acc (A.modifyAt (modP n.note 12) (_ + n.len) acc)) (A.replicate 12 0.0)
       (A.concatMap (\p -> if p.rhythm then [] else p.notes) parts)
     total = sum w
+    -- 調 k (♯の数。♭は負) の音階に入らない音の長さ (out) を求め、今までで一番少なければ乗り換える。
+    -- わずかな差 (全体の 1 % 以内) では乗り換えないので、先に調べる、調号の少ない調が残る
     pick st k =
       let
         ka = keyAccs k
+        -- 調号を付けた 7 つの音
         inScale = map (\l -> modP (ix naturalPC l + ix ka l + 12) 12) (A.range 0 6)
         out = sum (A.mapWithIndex (\pc x -> if A.elem pc inScale then 0.0 else x) w)
       in

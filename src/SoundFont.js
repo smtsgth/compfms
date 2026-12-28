@@ -155,6 +155,7 @@ export const startVoice = (ctx) => (out) => (buffer) => (p) => (t) => () => {
   // 離した後の消え方は、途中で離しても計算し直さずに済むように、別の音量の節 (release) を重ねる
   const env = ctx.createGain();
   const g = env.gain;
+  // 各段階の始まりの時刻。最後の指数の変化は 0 までは下げられないので、サステインの大きさは、渡す側で 0 より大きくしてある
   const attackStart = t + p.delay;
   const holdStart = attackStart + p.attack;
   const decayStart = holdStart + p.hold;
@@ -185,9 +186,11 @@ export const startVoice = (ctx) => (out) => (buffer) => (p) => (t) => () => {
     osc.connect(amount);
     amount.connect(param);
   };
+  // SoundFont の LFO は 2 つ: 音程だけを揺らすビブラート用と、音程・明るさ・音量に使える mod。使う揺れがあるときだけ作る
   if (p.vibPitch !== 0) send(lfo(p.vibFreq, p.vibDelay), p.vibPitch, source.detune);
   const mod = p.lfoPitch !== 0 || p.lfoCutoff !== 0 || p.lfoVolume !== 0 ? lfo(p.lfoFreq, p.lfoDelay) : null;
   if (mod) send(mod, p.lfoPitch, source.detune);
+  // ローパスフィルタ (cutoff が 0 なら使わない)。カットオフの上限は、サンプリング周波数の半分
   if (p.cutoff > 0) {
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
@@ -241,6 +244,7 @@ export const releaseVoice = (voice) => (t) => (seconds) => () => {
   const at = Math.max(t, voice.start);
   // もう消え始めている音は、そのままにする。まだ先の消音は、取り消して早い方にする
   if (at >= voice.end || at >= voice.releaseAt) return;
+  // 予定していた消音を取り消し、at から seconds 秒で 1/1000 (-60 dB) まで下げる
   voice.release.cancelScheduledValues(0);
   voice.release.setValueAtTime(1, at);
   voice.release.exponentialRampToValueAtTime(0.001, at + seconds);
@@ -249,6 +253,7 @@ export const releaseVoice = (voice) => (t) => (seconds) => () => {
   voice.source.stop(voice.end);
   stopAll(voice.lfos, voice.end);
 };
+// 余韻なしで、今すぐ止める。onended を外しておくのは、止めた後の片付けがもう一度走らないようにするため
 export const killVoice = (voice) => () => {
   voice.end = 0;
   voice.source.onended = null;
@@ -256,6 +261,7 @@ export const killVoice = (voice) => () => {
   voice.source.disconnect();
   stopAll(voice.lfos);
 };
+// 鳴り始めと鳴り終わりの時刻 (終わりは消音で変わるので、読むたびに調べる)
 export const voiceStart = (voice) => voice.start;
 export const voiceEnd = (voice) => () => voice.end;
 
@@ -273,6 +279,8 @@ const DB = 'fm-synth-player', STORE = 'soundfont', KEY = 'current';
 const withStore = (mode, run, ok, ng) => {
   const failed = (e) => ng(String((e && (e.message || e.name)) || e));
   try {
+    // DB を開く → 置き場所がなければ作る (初めてのとき) → 操作を 1 つ頼む → 書き込みまで終わったら閉じて知らせる。
+    // 操作が成功しても、容量不足などで後から取り消されることがあるので、成功は oncomplete で判断する
     const open = indexedDB.open(DB, 1);
     open.onupgradeneeded = () => open.result.createObjectStore(STORE);
     open.onerror = () => failed(open.error);

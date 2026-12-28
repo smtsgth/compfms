@@ -296,6 +296,7 @@ encodePatch drum p = jsonObj $
     <> (if drum then [ Tuple "note" (jsonInt p.note), Tuple "pan" (jsonInt p.pan) ] else [])
     <> (if p.gm >= 0 then [ Tuple "gm" (jsonInt p.gm) ] else [])
   where
+  -- オペレータ 1 つ。項目の名前は src/Presets.json と同じなので、書き出した JSON をそのままプリセットにも使える
   op q = jsonObj
     [ Tuple "ar" (jsonInt q.ar), Tuple "dr" (jsonInt q.dr), Tuple "sl" (jsonInt q.sl), Tuple "sr" (jsonInt q.sr), Tuple "rr" (jsonInt q.rr)
     , Tuple "tl" (jsonInt q.tl), Tuple "ks" (jsonInt q.ks), Tuple "mul" (jsonInt q.mul), Tuple "dt" (jsonInt q.dt)
@@ -360,6 +361,7 @@ loosePatch json =
         , wave: f "wave"
         }
   in
+    -- ここでは値を取り出すだけ。無い項目や数でない値を直す・範囲に収めるのは、呼ぶ側 (sanitize) の仕事
     { name: maybe "" nameOf (jsonField "name" p)
     , alg: jsonNum (jsonField "alg" p)
     , fb: jsonNum (jsonField "fb" p)

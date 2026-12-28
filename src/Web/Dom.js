@@ -79,6 +79,7 @@ export const evKey = (e) => e.key || '';
 export const evCode = (e) => e.code || '';
 export const evCtrl = (e) => !!(e.ctrlKey || e.metaKey);
 export const evShift = (e) => !!e.shiftKey;
+// 座標やボタンなど、イベントの種類によって無い値は、0 やマウスとみなす
 export const evAlt = (e) => !!e.altKey;
 export const evRepeat = (e) => !!e.repeat;
 export const evX = (e) => e.clientX ?? 0;
@@ -89,6 +90,7 @@ export const evPointerType = (e) => e.pointerType || 'mouse';
 export const evDeltaX = (e) => e.deltaX ?? 0;
 export const evDeltaY = (e) => e.deltaY ?? 0;
 export const evTarget = (e) => e.target;
+// 選んだファイルは配列に似た別の型 (FileList) なので、PureScript で扱える配列にする
 export const evFiles = (e) => Array.from((e.target && e.target.files) || []);
 // ポインタを要素に捕まえる (指やマウスが要素の外へ出ても、離すまでイベントを受け取る)。捕まえられない状況でも例外にしない
 export const setPointerCapture = (el) => (id) => () => { try { el.setPointerCapture(id); } catch (_) { /* 無視 */ } };

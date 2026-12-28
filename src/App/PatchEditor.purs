@@ -111,11 +111,13 @@ operatorColumn env i = do
     <> "<label class=\"togglebtn am\" title=\"" <> Txt.patchEditor.amTip <> "\"><input type=\"checkbox\">" <> Icons.uiIcon "tremolo" <> "AM</label></div>"
     <> "<canvas class=\"env\"></canvas>"
     <> "<label class=\"prow wave\" title=\"" <> Txt.patchEditor.waveTip <> "\"><span class=\"plabel\">" <> Txt.patchEditor.wave <> "</span><select></select></label>")
+  -- 波形の選択欄。選択肢の値は、波形の番号 (Synth.Engine の並び)
   waveSel <- fromMaybe col <<< toMaybe <$> D.qsIn col ".wave select"
   forWithIndex_ Txt.names.waves \k w -> D.addOption waveSel w (show k)
   -- modOp この列のオペレータを書き換える、opOf 音色からこの列のオペレータを取り出す
   let modOp f = modifyCur env \p -> p { ops = fromMaybe p.ops (A.modifyAt i f p.ops) }
   let opOf p = fromMaybe offOp (A.index p.ops i)
+  -- 操作 → 音色を書き換えて音にも反映する。下の addUpdater は逆向きで、音色が替わったときに画面の値を合わせる
   D.on waveSel "change" \_ -> do
     wave <- D.getInt 0 waveSel
     modOp (_ { wave = wave })
@@ -123,9 +125,11 @@ operatorColumn env i = do
   addUpdater env do
     p <- curPatchOf env
     D.setValue waveSel (show (opOf p).wave)
+  -- つまみの行を、表 (opParams) の順に並べる。渡すのは、値の読み方と、値を書き込む方法
   for_ opParams \def ->
     D.appendChild col =<< paramRow env def (\_ p -> Just (getOp def.key (opOf p)))
       (\v p -> p { ops = fromMaybe p.ops (A.modifyAt i (setOp def.key (truncI v)) p.ops) })
+  -- AM (LFO でこのオペレータの音量を揺らす) の釦
   am <- fromMaybe col <<< toMaybe <$> D.qsIn col ".am input"
   D.on am "change" \_ -> do
     c <- D.getChecked am
@@ -560,6 +564,7 @@ bindPatchClipboard env = do
     for_ clip \c -> do
       i <- Ref.read env.curPatch
       p <- curPatchOf env
+      -- c 写しておいた音色、p 今の音色、base 貼り付け先の番号のプリセット
       let base = preset i
       modifyCur env \_ -> c
         { gm = base.gm
@@ -567,6 +572,7 @@ bindPatchClipboard env = do
         , pan = if isDrum i then p.pan else base.pan
         }
       afterReplace
+  -- 今の音色だけを、プリセットに戻す
   D.on' "#btnResetPatch" "click" do
     i <- Ref.read env.curPatch
     modifyCur env \_ -> preset i

@@ -679,6 +679,7 @@ render eng v outL outR s e = do
     o4 = opAt v 3
   -- 状態をローカル変数へ。名前の数字はオペレータの番号で、ph 位相、en エンベロープの減衰量、sg 段階、
   -- np・nv ノイズの位相と値、a・u・l いまの段階での 1 サンプルごとの足す量・掛ける量・終わりの値
+  -- 同じ並びが 4 回続くのは、オペレータごとにわざと書き並べてあるため (配列や繰り返しにすると、毎サンプルの読み書きが遅くなる)
   ph1 <- Ref.new =<< rd st (o1 + oPhase)
   en1 <- Ref.new =<< rd st (o1 + oEnv)
   sg10 <- rd st (o1 + oStage)
@@ -742,6 +743,7 @@ render eng v outL outR s e = do
     addTo outL i (out * gL)
     addTo outR i (out * gR)
   -- 状態を書き戻す
+  -- 次の区間の続きから計算できるように、サンプルループで動いた値だけを書く (a・u・l は、段階から求め直せるので要らない)
   wr st (o1 + oPhase) =<< Ref.read ph1
   wr st (o1 + oEnv) =<< Ref.read en1
   wr st (o1 + oStage) =<< Ref.read sg1
@@ -831,12 +833,15 @@ opSample eng k ph en sg np nv sAdd sMul sLim md y = do
   mul <- Ref.read sMul
   lim <- Ref.read sLim
   let
+    -- x 次の減衰量 (dB)、done 今の段階の終点に着いたか (アタックは小さくなる向き、ほかは大きくなる向き)、
+    -- e1 終点で止めた減衰量、att 音量 (TL) とトレモロ (AM) も足した、このサンプルの減衰量
     x = e0 + add - (e0 + 1.0) * mul
     done = if g0 == stAttack then x <= lim else x >= lim
     e1 = if done then lim else x
     att = e1 + k.tlDb + k.amA
   Ref.write e1 en
   when done do
+    -- 段階を進め、次の段階の係数に入れ替える
     let g1 = nextStage g0
     Ref.write g1 sg
     Ref.write (stageAdd k g1) sAdd

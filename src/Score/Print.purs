@@ -140,6 +140,7 @@ type Layout =
   , tex :: { a4Parts :: Int, normalSizeParts :: Int }
   }
 
+-- | 紙面の設定の値。形と範囲は、ビルドのときに tools/gen_data.mjs が確かめてある
 foreign import layout :: Layout
 
 -- | 余白を除いた紙の幅 (pt)

@@ -12,6 +12,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { compile, tpq } from '../output-es/Mml/index.js';
 
+// --tolerance とその値を取り除いた残りが、直す曲のファイル
 const args = process.argv.slice(2);
 const at = args.indexOf('--tolerance');
 const tolerance = at >= 0 ? Number(args.splice(at, 2)[1]) : 0.03;
@@ -26,12 +27,14 @@ const isBody = (line) => !/^\s*[;#]/.test(line);
 
 /** 残す折れ点の番号。points は [{ tick, time }] (位置の順) */
 function keptPoints(points) {
+  // i から、引ける所まで遠くへ直線を引き、着いた点を残して、そこからまた引く
   const kept = [0];
   for (let i = 0; i < points.length - 1; ) {
     let best = i + 1;
     let low = -Infinity; // i から引いてよい直線の傾き (1 tick あたりの秒) の範囲。進むほど狭まる
     let high = Infinity;
     for (let j = i + 1; j < points.length && low <= high; j++) {
+      // 点 j へまっすぐ引ける (傾きが範囲に入る) なら候補にし、j から許すずれの分だけ、次の点への傾きの範囲を狭める
       const ticks = points[j].tick - points[i].tick;
       const slope = (points[j].time - points[i].time) / ticks;
       if (slope >= low && slope <= high) best = j;
@@ -62,6 +65,7 @@ function commandOrder(text, count) {
     .filter((i) => i >= 0 && i < count);
 }
 
+// 曲 1 つのテンポを整理した MML を返す (直す所がなければ同じもの)
 function simplify(text) {
   const song = compile(text);
   const commands = text.split('\n').filter(isBody).join('\n').match(tempoCommand)?.length ?? 0;
@@ -72,6 +76,7 @@ function simplify(text) {
   const order = commandOrder(text, commands);
   if (tempos[0].tick !== 0 || new Set(order).size !== commands) throw new Error('テンポの指定の位置を決められません');
 
+  // テンポが変わる点の時刻 (秒) を、前の点から順に求める
   const points = [{ tick: 0, time: 0 }];
   const secondsAt = (i, tick) => points[i].time + (tick - tempos[i].tick) * 60 / (tpq * tempos[i].bpm);
   for (let i = 1; i < tempos.length; i++) points.push({ tick: tempos[i].tick, time: secondsAt(i - 1, tempos[i].tick) });
@@ -84,6 +89,7 @@ function simplify(text) {
   let now = 0; // 小数 2 桁に丸めたずれがたまらないように、実際の時刻から次の点までのテンポを決める
   let last = null;
   for (let k = 0; k + 1 < kept.length; k++) {
+    // 残した点から次の点までを、1 つのテンポで進む。前と同じ値になったら、指定は書かない
     const ticks = points[kept[k + 1]].tick - points[kept[k]].tick;
     const bpm = Math.round(ticks * 60 / (tpq * (points[kept[k + 1]].time - now)) * 100) / 100;
     if (bpm !== last) bpmOf.set(order[kept[k]], bpm);
@@ -93,6 +99,7 @@ function simplify(text) {
   return rewriteTempos(text, (i) => bpmOf.get(i));
 }
 
+// 1 曲ずつ書き換える。直せない曲は、理由を出して元のまま残す
 for (const file of args) {
   const before = readFileSync(file, 'utf8');
   try {

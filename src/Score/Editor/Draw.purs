@@ -88,12 +88,14 @@ fitCanvas env = do
   dpr <- D.devicePixelRatio
   w <- D.clientWidth env.scroller
   h <- D.clientHeight env.scroller
+  -- 描くときに毎回測らなくて済むように、倍率と表示領域の大きさを覚えておく
   Ref.write dpr env.dpr
   Ref.write w env.viewW
   Ref.write h env.viewH
   let
     cw = max 1 (truncI (N.round (w * dpr)))
     ch = max 1 (truncI (N.round (h * dpr)))
+  -- canvas の画素数を変えると中身が消えるので、最後に描き直す
   D.setCanvasSize env.canvas cw ch
   D.setStyle env.canvas "width" (fmtNum w <> "px")
   D.setStyle env.canvas "height" (fmtNum h <> "px")
@@ -331,6 +333,7 @@ setupMap env id kind = do
         ih <- D.offsetHeight env.inner
         ch <- D.clientHeight env.scroller
         D.setScrollTop env.scroller (f * ih - ch / 2.0)
+  -- 押した所へ移り、指やマウスを離すまで、動かした分も追いかける (地図の外へ出てもよい)
   D.on cv "pointerdown" \e -> when (D.evButton e == 0) do
     D.preventDefault e
     D.setPointerCapture cv (D.evPointerId e)
@@ -934,6 +937,8 @@ tiedItems heads color s e over = (foldl step { i: 0, t: s, items: [] } shapes).i
   -- 長さを、書ける音符の形に大きい順に分けたもの
   shapes = shapesOf (e - s)
   lastIndex = A.length shapes - 1
+  -- 音符の形 1 つ分を加える。i 何個目か、t 次の音符の始まり。
+  -- 臨時記号は最初の音符だけに付け、間はタイでつなぐ (小節の前後にもはみ出していれば、その向きにもつなぐ)
   step acc sh =
     let
       first = acc.i == 0
@@ -1061,6 +1066,8 @@ stemLen = 3.5 * ls
 drawChord :: D.Ctx -> View -> Int -> Item -> Boolean -> Boolean -> Number -> Effect Geo
 drawChord c v r it up beamed b1 = do
   let
+    -- hs0 低い順の符頭、dxs 2 度で隣り合う符頭を左右によける量、hollow 白抜きか (全音符・2 分音符)、
+    -- maxDx・leftMost よけた符頭の右端と左端 (付点と臨時記号を、その外側に置く)
     x = xOf v it.t + headOff
     sh = it.sh
     hs0 = if A.length it.heads < 2 then it.heads else A.sortWith _.pos it.heads -- 単音 (大半) は並べ替えない
@@ -1073,6 +1080,7 @@ drawChord c v r it up beamed b1 = do
     hollow = sh.typ <= 2
     maxDx = max 0.0 (fromMaybe 0.0 (maximum dxs))
     leftMost = min 0.0 (fromMaybe 0.0 (minimum dxs))
+  -- 加線 → 符頭 → 付点 → 臨時記号の順。付点は、線の上の音なら、線に重ならないように上の間へずらす
   ledger c v x r minPos maxPos colBar (A.any (_ > 0.0) dxs) (A.any (_ < 0.0) dxs)
   foreachE hs \{ h, dx } -> do
     let y = yOfPos v r h.pos

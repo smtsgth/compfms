@@ -13,6 +13,7 @@ const Midi = await import(root + '/output-es/Midi/index.js');
 const SM = await import(root + '/output-es/Score.Model/index.js');
 
 const args = process.argv.slice(2);
+// --reset のような印と、--credit "文言" のような値つきの指定を読む。残り (--credit の値を除く) が 3 つの引数
 const flag = (name) => args.includes(name);
 const option = (name, d) => (args.includes(name) ? args[args.indexOf(name) + 1] : d);
 const [listFile, src, dst] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1] === '--credit'));
@@ -25,11 +26,13 @@ const maxBytes = 400000; // これより大きい MML は読み込みに耐え�
 
 fs.mkdirSync(dst, { recursive: true });
 const indexPath = path.join(dst, 'index.json');
+// 今ある一覧に足していく。--reset のときと、まだ無いときは、空から始める
 const index = !flag('--reset') && fs.existsSync(indexPath) ? JSON.parse(fs.readFileSync(indexPath, 'utf8')) : [];
 const seen = new Set();
 for (const m of JSON.parse(fs.readFileSync(listFile, 'utf8'))) {
   if (seen.has(m.id)) continue; // 同じ id は最初の 1 つだけ
   seen.add(m.id);
+  // アプリの MIDI 読み込みに渡し (32 パートまで)、できた楽譜を MML にする。読めない曲は NG と出して次へ
   const bytes = Array.from(fs.readFileSync(path.join(src, m.file || m.id + '.mid')));
   const r = Midi.toScore(bytes)({ maxParts: 32, keepLeadingRest: false });
   if (r.tag !== 'Right') { console.log('NG', m.id, JSON.stringify(r).slice(0, 80)); continue; }
@@ -37,6 +40,7 @@ for (const m of JSON.parse(fs.readFileSync(listFile, 'utf8'))) {
   const mml = SM.exportMML(r._1.score)(credit ? `${m.name} (${credit})` : m.name);
   if (Buffer.byteLength(mml) > maxBytes) { console.log('skip (too large)', m.id); continue; }
   fs.writeFileSync(path.join(dst, m.id + '.mml'), mml);
+  // 同じファイルの曲がもう一覧にあれば、その場所で書き換える (読みや長さなど、ほかの項目は残す)
   const entry = { group: m.group, name: m.name, file: m.id + '.mml' };
   const k = index.findIndex((e) => e.file === entry.file);
   if (k >= 0) index[k] = { ...index[k], ...entry }; else index.push(entry);

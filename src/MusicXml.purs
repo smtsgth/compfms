@@ -500,6 +500,7 @@ readSound when' st x =
     m = st.marks
   in
     st
+      -- テンポと強弱は、時刻 (when') を付けて足していく。繰り返しの印 (marks) は、小節に 1 つでもあればオンのまま
       { tempos = case attrNum "tempo" x of
           Just bpm | bpm > 0.0 -> A.snoc st.tempos { at: when', bpm }
           _ -> st.tempos
@@ -591,6 +592,8 @@ readGrace insts st0 x =
     mark k = grace >>= attr k
     -- 和音の装飾音は、直前の装飾音に音を足す
     add p =
+      -- 時刻と長さは 0 にしておき、本体の音が決まってから割り振る。long は書かれた長さ、
+      -- early は前の音の後ろに入れるか (斜線つきと後打音は、書かれた長さを使わず短く弾く)
       let n = noteAt x p 0.0 0.0 (any (_ == voice) (Map.values st.slurs))
       in case A.unsnoc st.graces of
         Just { init, last } | has "chord" x -> A.snoc init last { notes = A.snoc last.notes n }
@@ -603,6 +606,7 @@ readGrace insts st0 x =
   in
     case pitchOf insts st.transpose x of
       Just p -> st { graces = add p }
+      -- 対応する音のない打楽器は、省いた数に数える
       Nothing -> st { dropped = st.dropped { drums = st.dropped.drums + 1 } }
   where
   voice = voiceNumber x
@@ -843,12 +847,15 @@ levelAt rs t = case rs of
 ornamentOf :: Reading -> Pitch -> Number -> Xml -> Maybe Ornament
 ornamentOf st p start x = A.head (A.mapMaybe one marks)
   where
+  -- 1 つの音に記号がいくつか付いていても、使うのは最初の 1 つ
   marks = A.concatMap allKids (A.concatMap (kids "ornaments") (kids "notations" x))
   accidentals = A.filter (\m -> nameOf m == "accidental-mark") marks
   one m = case nameOf m of
     "trill-mark"
       | p.drum >= 0 -> Just (Tremolo { unit: tpq / 8.0, fast: true, side: 0 })
       | otherwise -> Just (Trill { upper: near 1, fromUpper: attr "start-note" m == Just "upper" })
+    -- モルデントは 主な音 → 隣 → 主な音 (mordent が下、inverted が上)。ターンは隣の 2 つの音を回る (first が先)。
+    -- late は、音を伸ばしてから後ろで回るもの。ドラムには高さがないので、どれも使わない
     "mordent" | p.drum < 0 -> Just (Mordent (near (-1)))
     "inverted-mordent" | p.drum < 0 -> Just (Mordent (near 1))
     "turn" | p.drum < 0 -> Just (Turn { first: near 1, second: near (-1), late: false })
@@ -857,6 +864,7 @@ ornamentOf st p start x = A.head (A.mapMaybe one marks)
     "delayed-inverted-turn" | p.drum < 0 -> Just (Turn { first: near (-1), second: near 1, late: true })
     "tremolo" ->
       let
+        -- 斜線の数 (lines) と、2 つの音を交互に弾くトレモロの、どちら側か (side。1 始め、2 終わり、0 は 1 つの音の連打)
         written = fromMaybe 3 (Int.fromString (textOf m))
         lines = if written < 1 then 3 else min 5 written -- 0 本は「拍に合わせない、速い連打」
         side = case attr "type" m of
@@ -922,6 +930,7 @@ expandOrnament bpmAt n = case n.m.ornament of
   Just o -> case o of
     Trill t ->
       let
+        -- unit 1 音の長さ、fromUpper なら上の音から始める
         unit = fit 3.0
         -- 最後は主な音で終わる。余りは最後の音に足す
         total = truncI (n.len / unit)
@@ -929,10 +938,12 @@ expandOrnament bpmAt n = case n.m.ornament of
         isUpper i = (modP i 2 == 1) /= t.fromUpper
       in
         if unit < 1.0 || count < 2 then [ n ] else sequence unit (map (\i -> if isUpper i then t.upper else 0) (A.range 0 (count - 1)))
+    -- 3 音の短い動き。最後の主な音が、残りを伸ばす
     Mordent d -> let unit = fit 4.0 in if unit < 1.0 then [ n ] else sequence unit [ 0, d, 0 ]
     Turn t ->
       let
         unit = fit (if t.late then 8.0 else 4.0)
+        -- hold 回り始めるまで主な音を伸ばす長さ (late のとき)、turn 4 つの音の、主な音からの高さの差
         hold = n.len - unit * 4.0
         turn = [ t.first, 0, t.second, 0 ]
       in
@@ -943,6 +954,7 @@ expandOrnament bpmAt n = case n.m.ornament of
       | t.side == 0 ->
           let
             unit = if t.fast then max t.unit quick else t.unit
+            -- 同じ音の連打。割り切れないときは、最後の 1 つを短くする
             count = truncI (N.ceil (n.len / unit))
           in if count < 2 then [ n ] else map (\i -> let off = unit * toN i in piece off (min unit (n.len - off)) 0) (A.range 0 (count - 1))
       | otherwise ->
@@ -950,15 +962,19 @@ expandOrnament bpmAt n = case n.m.ornament of
           let
             unit = if t.fast then max t.unit quick else t.unit
             count = truncI (n.len / unit) -- 1 つの音を弾く回数
+            -- 1 つ目の音は 0・2・4… 番目、2 つ目の音は 1・3・5… 番目に弾く。
+            -- 2 つ目の音は、書かれた時刻が後ろの半分なので、長さの分だけ前へ戻して始める
             from = if t.side == 1 then 0.0 else unit - n.len
           in if count < 1 then [ n ] else map (\i -> piece (from + unit * 2.0 * toN i) unit 0) (A.range 0 (count - 1))
   where
+  -- 「速く」弾くときの 1 音の長さ。細かい順に調べて、そのテンポで短くなりすぎない最初のもの
   quick = fromMaybe 24.0 (A.find (\u -> u * 60.0 / (bpmAt n.tick * tpq) >= ornamentMinSec) ornamentUnits)
   -- 音を count 個以上に分けられる長さ
   fit count = min quick (N.floor (n.len / count))
   -- unit ごとに高さを変えて並べ、最後の音は終わりまで伸ばす
   sequence unit ds = A.mapWithIndex (\i d -> let off = unit * toN i in piece off (if i == A.length ds - 1 then n.len - off else unit) d) ds
   piece off len d =
+    -- 元の音の始まりから off 後に、長さ len・高さの差 d の音を作る。強さは、位置に応じて始めと終わりの間を取る
     let v = n.m.vel + (n.m.velEnd - n.m.vel) * clampN 0.0 1.0 (off / n.len)
     in { tick: n.tick + off, len, m: n.m { note = if n.m.drum >= 0 then n.m.note else clampI SM.noteMin SM.noteMax (n.m.note + d), vel = v, ornament = Nothing } }
 
@@ -1185,6 +1201,8 @@ buildScore opts title parts =
     endTick = max bar (N.ceil (N.round timeline.t / bar) * bar)
     -- パートごとの音量の設定は、一番大きいパートを基準にした割合で使う
     loudest = foldl (\m p -> foldl (\v i -> max v i.volume) m p.insts) 1.0 parts
+    -- performed 繰り返しと装飾記号を実際の音に展開し、音階の音とドラムに分けたもの (パートごと)。
+    -- lanes 重なる音を分けた、1 本ずつの旋律。kept アプリのパート数に収めたもの。allParts ドラムは全パートの分を 1 本 (R) にまとめる
     performed = map (\p -> let all = A.concatMap (expandOrnament bpmAt) (performPart played p) in { p, melodic: A.filter (\n -> n.m.drum < 0) all, drums: A.filter (\n -> n.m.drum >= 0) all }) parts
     lanes = A.concatMap (\x -> map (\l -> map (toQNote loudest x.p l.staff) l.notes) (lanesOf x.p.shared x.melodic)) performed
     kept = limitLanes opts.maxParts lanes
@@ -1193,6 +1211,7 @@ buildScore opts title parts =
     allParts = melParts <> (if A.null hits then [] else [ rhythmPart hits ])
     -- 演奏の順のテンポを、範囲と小数 2 桁に収めてから、曲の終わりより後ろのものと、値の変わらないものを除く
     clean = squash (shiftTempos 0.0 endTick (map (\t -> t { bpm = Mml.clampBpm (N.round (t.bpm * 100.0) / 100.0) }) (playedTempos columns played pickup)))
+    -- bpmAt 時刻 t で効いているテンポ、sumOf 省いたものの数を全パート・全小節で合計する、warn 1 つ以上あれば知らせる文
     bpmAt t = foldl (\b x -> if x.tick <= t then x.bpm else b) Mml.defaultBpm clean
     sumOf f = foldl (\m p -> foldl (\n x -> n + f x.dropped) m p.measures) 0 parts
     warn n message = if n > 0 then [ message { count: show n } ] else []

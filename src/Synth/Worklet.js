@@ -28,6 +28,7 @@
 const loadWasm = (bytes, sizes) => {
   if (!bytes || typeof WebAssembly === 'undefined') return null;
   const imports = { env: { 'Math.pow': Math.pow, 'Math.exp': Math.exp, abort() { throw new Error('wasm abort'); } } };
+  // 速い順に試す。SIMD に対応しないブラウザでは、1 つ目のコンパイルが例外になるので、次へ進む
   for (const [kind, b] of [['wasm-simd', bytes.simd], ['wasm', bytes.scalar]]) {
     if (!b) continue;
     try {
@@ -64,12 +65,14 @@ export const defineProcessor = (name) => (sizes) => (make) => () => {
   registerProcessor(name, class extends AudioWorkletProcessor {
     constructor(options) {
       super();
+      // 初期値 → 音源 → 処理 (this.h) の順に用意し、メッセージの受け取りを始める
       const po = (options && options.processorOptions) || {};
       const wasm = loadWasm(po.wasm, sizes);
       this.h = make(sampleRate)({ patches: po.patches || [], events: po.events || [], wasm })();
       this.port.onmessage = (e) => { if (e.data) this.h.onMessage(e.data)(); };
       this.port.postMessage({ engine: wasm ? wasm.kind : 'js' });
     }
+    // currentFrame は、ワークレットに用意されている、始まりからのサンプル数。予約した発音の時刻と比べるのに使う
     process(inputs, outputs) {
       const out = outputs[0];
       if (out[0]) this.h.process(out[0], out[1] || out[0], currentFrame);

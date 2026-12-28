@@ -47,14 +47,17 @@ for (const piece of PIECES) {
   };
   // 同時に鳴り始めた音ごとに、その時刻の区間の編成に従って割り振る。全部が低い音なら、旋律も低音の楽器に任せる
   for (const g of groups) {
+    // この時刻に当てはまる区間は、始まり (from) がこの時刻以前のもののうち最後のもの
     const sec = g[0].tick * secPerTick;
     const { melody, inner, bass: low } = piece.sections.findLast((s) => s.from <= sec);
+    // 低い順に並べ、上端を旋律 (top)、低い下端を低音 (bottom) にする。1 音だけのときは旋律とみなす
     const sorted = [...g].sort((a, b) => a.note - b.note);
     const top = sorted[sorted.length - 1];
     const bottom = sorted[0];
     const hasBass = bottom.note < BASS_BELOW && bottom !== top;
     if (top.note < BASS_BELOW) for (const name of low) give(name, top, 0);
     else for (const name of melody) give(name, top, 1);
+    // 旋律以外: 低音は低音の楽器に、内声は inner に割り当て、高い内声にはハープも重ねる
     for (const n of sorted.slice(0, -1)) {
       if (hasBass && n === bottom) { for (const name of low) give(name, n, name === 'bass' ? -1 : 0); }
       else { give(inner, n, inner === 'horn' ? -2 : -1); if (n.note >= HARP_FROM) give('harp', n, -1); }
@@ -66,12 +69,14 @@ for (const piece of PIECES) {
   for (const [name, list] of [...played].sort((a, b) => Object.keys(I).indexOf(a[0]) - Object.keys(I).indexOf(b[0]))) {
     const it = I[name];
     list.sort((a, b) => a.tick - b.tick || a.note - b.note);
+    // 同じ時刻の音を 1 つの和音にまとめる (同じ高さの音は 1 つでよい)
     const chords = [];
     for (const n of list) {
       const c = chords[chords.length - 1];
       if (c && c.tick === n.tick) { if (!c.notes.some((m) => m.note === n.note)) c.notes.push(n); }
       else chords.push({ tick: n.tick, notes: [n] });
     }
+    // 和音を順に、前の和音が鳴り終わっているパート (lane) へ置く。和音の長さは、一番長い音に合わせる
     const lanes = [];
     for (const c of chords) {
       c.len = Math.max(...c.notes.map((n) => n.len));
@@ -91,6 +96,7 @@ for (const piece of PIECES) {
       lane.chords.push(c);
       lane.end = c.tick + c.len;
     }
+    // 楽譜のパートの形 (Score.Model の Part) にする。-1 は「パートの設定のまま」の意味
     for (const lane of lanes) {
       const partName = LETTERS[parts.length];
       if (!partName) throw new Error('パートが多すぎる');
@@ -105,6 +111,7 @@ for (const piece of PIECES) {
       });
     }
   }
+  // 拍子と調はピアノ版の楽譜から、テンポと長さは演奏の解析結果から取る
   const score = { meter: base.meter, key: base.key, tempos: song.tempos, endTick: song.endTick, parts };
   const title = `クープランの墓 管弦楽版 第 ${piece.no} 曲 ${piece.name} (chiptune.app の MIDI より)`;
   const header = `; ピアノ版 (ravel-tombeau-${piece.src}.mml) から tools/orchestrate_tombeau.mjs で編成した。ラヴェルの総譜の写しではない\n` +

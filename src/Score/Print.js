@@ -141,9 +141,11 @@ const infoString = (s) => '<FEFF' + Array.from({ length: s.length }, (_, i) => s
 
 // PDF ファイルを組み立てる。PDF は、番号の付いた部品 (オブジェクト) を並べ、最後に各部品の位置の表 (xref) を付けたもの
 const buildPdf = async (meta, ctx) => {
+  // chunks 書いたバイト列、offsets 部品の番号 → ファイルの先頭からの位置、size ここまでの大きさ
   const chunks = [], offsets = [];
   let size = 0;
   const write = (data) => { const u8 = typeof data === 'string' ? latin1(data) : data; chunks.push(u8); size += u8.length; };
+  // object は辞書だけの部品、stream は中身 (描く命令・画像・フォント) を圧縮して持つ部品
   const object = (id, body) => { offsets[id] = size; write(`${id} 0 obj\n${body}\nendobj\n`); };
   const stream = async (id, dict, data) => {
     const packed = await pipe(data, new CompressionStream('deflate'));
@@ -155,6 +157,7 @@ const buildPdf = async (meta, ctx) => {
   let next = 1;
   const id = () => next++;
   write('%PDF-1.5\n%\xe2\xe3\xcf\xd3\n'); // 2 行目は、バイナリを含むファイルだと分かるようにする決まりの印
+  // まだ書いていない部品も番号で指せるので、全体の目次 (catalog) やページの一覧 (pages) の番号は先に決め、中身は最後に書く
   const catalog = id(), pages = id(), info = id(), resources = id();
   const fonts = BASE_FONTS.map((name, i) => {
     const n = id();
@@ -164,6 +167,7 @@ const buildPdf = async (meta, ctx) => {
   // 音楽記号: 使った記号に 33 から順に番号を付け、フォントの中の字形の名前 (uniE050 など) と結び付ける
   const glyphs = [...ctx.glyphs].sort(), codes = new Map(glyphs.map((c, i) => [c, 33 + i]));
   if (glyphs.length) {
+    // フォントは 3 つの部品からなる: 字形のデータ (file)、書体の寸法 (desc)、文字の番号・幅・字形の対応 (font)
     const file = id(), desc = id(), font = id();
     await stream(file, '/Subtype /Type1C', await glyphFont());
     object(desc, `<< /Type /FontDescriptor /FontName /FMGLYP+ScoreGlyphs /Flags 4 /FontBBox [-1000 -2000 3000 3000] /ItalicAngle 0 /Ascent 2000 /Descent -2000 /CapHeight 1000 /StemV 80 /FontFile3 ${file} 0 R >>`);
@@ -172,6 +176,7 @@ const buildPdf = async (meta, ctx) => {
       + ` /Encoding << /Type /Encoding /Differences [33 ${glyphs.map((c) => '/uni' + c.charCodeAt(0).toString(16).toUpperCase()).join(' ')}] >> >>`);
     fonts.push(`/FG ${font} 0 R`);
   }
+  // 基本の書体で書けない文字の絵。白黒 1 ビットの型紙 (ImageMask) として入れ、描くときの塗りの色で刷る
   const images = [];
   for (const im of ctx.images.values()) {
     const n = id();
@@ -179,6 +184,8 @@ const buildPdf = async (meta, ctx) => {
     images.push(`/${im.id} ${n} 0 R`);
   }
   object(resources, `<< /Font << ${fonts.join(' ')} >> /XObject << ${images.join(' ')} >> >>`);
+  // ページ。描く命令のうち、文字は {font, at, glyph, text} で持っていて、音楽記号の番号が決まった今、命令に直す。
+  // 音楽記号は番号の 16 進 <…>、ふつうの文字は (…) で書く
   const kids = [];
   for (const page of ctx.pages) {
     const body = page.map((c) => typeof c === 'string' ? c
@@ -191,6 +198,7 @@ const buildPdf = async (meta, ctx) => {
   object(pages, `<< /Type /Pages /Count ${kids.length} /Kids [${kids.join(' ')}] >>`);
   object(catalog, `<< /Type /Catalog /Pages ${pages} 0 R >>`);
   object(info, `<< /Title ${infoString(meta.title)} /Author ${infoString(meta.composer)} /Producer (compfms) >>`);
+  // 部品の位置の表。1 行はちょうど 20 バイトと決まっている。最後の startxref は、この表の位置
   const xref = size;
   write(`xref\n0 ${next}\n0000000000 65535 f \n`);
   for (let i = 1; i < next; i++) write(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
@@ -224,6 +232,7 @@ const zip = async (files, compress) => {
     for (const [v, n] of pairs) for (let i = 0; i < n; i++) out.push(Math.floor(v / 256 ** i) & 255);
     return new Uint8Array(out);
   };
+  // 日時は MS-DOS の形 (秒は 2 秒単位、年は 1980 年から) で、2 バイトずつに詰める
   const now = new Date();
   const time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1;
   const date = now.getFullYear() - 1980 << 9 | now.getMonth() + 1 << 5 | now.getDate();
@@ -233,10 +242,12 @@ const zip = async (files, compress) => {
     const raw = new Uint8Array(await blob.arrayBuffer());
     const data = compress ? await pipe(raw, new CompressionStream('deflate-raw')) : blob;
     const size = compress ? data.length : blob.size, path = new TextEncoder().encode(name);
+    // 見出し (0x04034b50) と目次 (0x02014b50) に共通の項目。圧縮しないときは Blob のまま並べ、メモリに写しを増やさない
     const common = [[20, 2], [0x800, 2], [compress ? 8 : 0, 2], [time, 2], [date, 2], [crc32(raw), 4], [size, 4], [raw.length, 4], [path.length, 2], [0, 2]];
     const entry = words([0x02014b50, 4], [20, 2], ...common, [0, 2], [0, 2], [0, 2], [0, 4], [at, 4]);
     body.push(words([0x04034b50, 4], ...common), path, data);
     index.push(entry, path);
+    // 30 は見出しの決まった部分の長さ。at は次のファイルの見出しの位置で、目次に書く
     at += 30 + path.length + size;
     indexSize += entry.length + path.length;
     if (at + indexSize > ZIP_LIMIT) throw new Error('4 GB');
@@ -250,5 +261,6 @@ export const zipImpl = (files) => (compress) => (onDone) => (onError) => () => {
 // ================================================================== TeX
 // ひな形 (src/Score/sheet.tex) に値を入れる。1 回でまとめて置き換えるので、曲名などに {{…}} があっても、もう一度置き換わることはない
 export const texDocument = (values) => (russian) => texTemplate
+  // ロシア語の題があるときだけ要る行 ({{#russian}} 〜 {{/russian}}) を、残すか消す
   .replace(/\{\{#russian\}\}\n([\s\S]*?)\{\{\/russian\}\}\n/, (_, lines) => (russian ? lines : ''))
   .replace(/\{\{(\w+)\}\}/g, (_, name) => values[name]);

@@ -84,6 +84,7 @@ function startJs(sc) {
 function startWasm(eng) {
   const inst = new WebAssembly.Instance(mod, { env: { 'Math.pow': Math.pow, 'Math.exp': Math.exp, abort() { throw new Error('abort'); } } });
   const x = inst.exports, mem = x.memory.buffer;
+  // x.〜.value は、メモリの上のその配列の始まりの位置。順に: ボイスの状態、dB → 振幅の表、アルゴリズムの係数、波形の表、乱数の種
   new Float64Array(mem, x.ST.value, eng.st.length).set(eng.st);
   new Float64Array(mem, x.EXP.value, J.expTab.length).set(J.expTab);
   new Float64Array(mem, x.ROUT.value, J.routing.length).set(J.routing);

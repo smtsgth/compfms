@@ -57,12 +57,14 @@ def main(check):
     idx = json.load(open('songs/index.json'))
     if check:
         plain = lambda s: re.sub(r'[ 「」・、()]', '', s) # 空白や記号だけの違いは出さない
+        # 今の読みと、表から作り直した読みを比べて、違うものを出すだけ (書き換えない)
         for e in idx:
             if e['composer'] == ORIGINAL: continue # tools/compose_acid_jazz.mjs が書いた読み
             made = lib_reading(e['group'], e['name'])
             if KANJI.search(e.get('reading', '')): print('漢字が残っている:', e['name'], '|', e['reading'])
             if plain(e.get('reading', '')) != plain(made): print('表から作った読みと違う:', e['name'], '|', e.get('reading'), '|', made)
         return
+    # 読みか作曲者のない曲にだけ書き足す (手で直した読みは変えない)。unknown は、読みに漢字が残った曲
     added, unknown = 0, []
     for e in idx:
         if e.get('reading') and e.get('composer'): continue
@@ -72,6 +74,7 @@ def main(check):
             e['reading'] = lib_reading(e['group'], e['name'])
             if KANJI.search(e['reading']): unknown.append(e)
         print(e['composer'], '|', e['name'], '|', e['reading'])
+    # 1 曲でも読めない言葉があれば、一覧は書き換えずに終わる
     if unknown:
         sys.exit('漢字の読みが表にない曲があるので、書かずに終わります。言葉を足してください:\n' + '\n'.join(f"{e['name']} | {e['reading']}" for e in unknown))
     if added: open('songs/index.json', 'w').write(json.dumps(idx, separators=(',', ':'), ensure_ascii=False))

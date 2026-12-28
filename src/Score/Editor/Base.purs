@@ -533,9 +533,11 @@ flagG typ up = case typ of
 digitsG :: Int -> String
 digitsG n = go n ""
   where
+  -- 下の桁から順に、文字列の前へ足していく (12 → "2" → "12")
   go k acc
     | k < 10 = glyph k <> acc
     | otherwise = go (k / 10) (glyph (k `mod` 10) <> acc)
+  -- 数字 1 つの字形。音楽記号の文字の規格 (SMuFL) で、拍子の数字は U+E080 から順に並ぶ
   glyph d = case d of
     0 -> "\xE080"
     1 -> "\xE081"

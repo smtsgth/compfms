@@ -93,6 +93,7 @@ function prep(v: i32, dt: f64): void {
   const lfoFreq = rd(b + 11);
   const pmd = rd(b + 12);
   const amd = rd(b + 13);
+  // 深さがどちらも 0 なら、LFO は計算しない (位相も進めない)
   const lfoOn: bool = lfoFreq > 0.0 && (pmd > 0.0 || amd > 0.0);
   let l = 0.0;
   if (lfoOn) {
@@ -100,6 +101,7 @@ function prep(v: i32, dt: f64): void {
     wr(b + 10, ph - floor<f64>(ph));
     l = lfoSine(ph);
   }
+  // ピッチエンベロープ。開始値が 0 なら、指数の計算を省く
   let peg = 1.0;
   const pegStart = rd(b + 14);
   if (pegStart != 0.0) {
@@ -585,6 +587,7 @@ function render2(va: i32, vb: i32, s: i32, e: i32): void {
   let y4: v128 = f64x2.splat(0.0);
   // アルゴリズムの係数 (ボイスごとに違うアルゴリズムでもよいので、レーンごとに読む)。
   // 読み方・意味は render と同じ: m の添字は「変調を受けるオペレータ」「与えるオペレータ」、w は出力に足すか
+  // 名前の終わりの a・b と、f64x2 の 1 つ目・2 つ目は、組にした 2 つのボイスに当たる。<< 3 は要素の番号をバイト数にする (f64 = 8 バイト)
   const ra = ROUT + ((<i32>rd(ba + 6) * 16) << 3);
   const rb = ROUT + ((<i32>rd(bb + 6) * 16) << 3);
   const fbs = f64x2(rd(ba + 7) * 0.5, rd(bb + 7) * 0.5);

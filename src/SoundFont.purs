@@ -169,19 +169,24 @@ drumBank = 128
 
 -- | 指定の項目 (generator) の番号。SoundFont 2.04 の規格で決まっている値で、使うものだけを挙げる
 param ::
+  -- 波形の範囲・繰り返し方
   { startOffset :: Int, endOffset :: Int, loopStartOffset :: Int, loopEndOffset :: Int, startCoarse :: Int, endCoarse :: Int, loopStartCoarse :: Int, loopEndCoarse :: Int
   , sampleModes :: Int
+  -- フィルタ (明るさ) と、それを動かすエンベロープ・LFO
   , filterFc :: Int, filterQ :: Int
   , modEnvToFc :: Int
   , modDelay :: Int, modAttack :: Int, modHold :: Int, modDecay :: Int, modSustain :: Int
   , keyToModHold :: Int, keyToModDecay :: Int
   , modLfoToPitch :: Int, vibLfoToPitch :: Int, modLfoToFc :: Int, modLfoToVolume :: Int
   , modLfoDelay :: Int, modLfoFreq :: Int, vibLfoDelay :: Int, vibLfoFreq :: Int
+  -- 定位・音量と、音量のエンベロープ (keyTo〜 は、高い音ほど短くする度合い)
   , pan :: Int, attenuation :: Int
   , delay :: Int, attack :: Int, hold :: Int, decay :: Int, sustain :: Int, release :: Int
   , keyToHold :: Int, keyToDecay :: Int
+  -- 音程 (半音・セント・鍵盤 1 つあたりの差) と、波形の元の高さ
   , coarseTune :: Int, fineTune :: Int, scaleTuning :: Int
   , rootKey :: Int
+  -- 使う鍵盤と強さの範囲、同時に鳴らない組 (ハイハットの開閉など)、つながる楽器と波形の番号
   , keyRange :: Int, velRange :: Int
   , exclusive :: Int
   , instrument :: Int, sampleId :: Int

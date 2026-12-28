@@ -270,16 +270,22 @@ cSpace = toCharCode ' '
 -- | 空白として読み飛ばす文字: タブ、改行、復帰、垂直タブ、改ページ、改行しない空白 (U+00A0)、全角の空白 (U+3000)
 cTab :: Int
 cTab = toCharCode '\t'
+-- | 改行 (LF)
 cLF :: Int
 cLF = toCharCode '\n'
+-- | 復帰 (CR。Windows の改行は CR と LF の 2 文字)
 cCR :: Int
 cCR = toCharCode '\r'
+-- | 垂直タブ
 cVTab :: Int
 cVTab = toCharCode '\x0B'
+-- | 改ページ
 cFF :: Int
 cFF = toCharCode '\x0C'
+-- | 改行しない空白 (U+00A0)。Web ページから写した文字に混ざることがある
 cNbsp :: Int
 cNbsp = toCharCode '\xA0'
+-- | 全角の空白 (U+3000)
 cIdeoSpace :: Int
 cIdeoSpace = toCharCode '\x3000'
 -- | 小節の区切り (読みやすくするためのもので、読み飛ばす)
@@ -342,22 +348,28 @@ c9 = toCharCode '9'
 -- | 英大文字 (リズムトラックの打楽器とトラック名) の範囲
 cUpperA :: Int
 cUpperA = toCharCode 'A'
+-- | 英大文字の範囲の終わり
 cUpperZ :: Int
 cUpperZ = toCharCode 'Z'
 -- | ここから cG までが音名 (b は「シ」)
 cA :: Int
 cA = toCharCode 'a'
--- | 音名の文字 (b c d e f g)
+-- | シ
 cB :: Int
 cB = toCharCode 'b'
+-- | ド
 cC :: Int
 cC = toCharCode 'c'
+-- | レ
 cD :: Int
 cD = toCharCode 'd'
+-- | ミ
 cE :: Int
 cE = toCharCode 'e'
+-- | ファ
 cF :: Int
 cF = toCharCode 'f'
+-- | ソ
 cG :: Int
 cG = toCharCode 'g'
 -- | 移調
@@ -440,6 +452,7 @@ splitTracks text = run do
     else do
       lastName <- Ref.read lastRef
       let
+        -- nb 行頭の「A 」などから読んだトラック名と、残りの部分。名前がない行は、直前のトラックの続き (最初の行なら A)
         nb = case Re.match reHead line of
           Just m | Just (Just n) <- NEA.index m 1 -> { name: n, body: fromMaybe "" (join (NEA.index m 2)) }
           _ -> { name: fromMaybe "A" lastName, body: line }
@@ -450,6 +463,7 @@ splitTracks text = run do
           ss <- STA.freeze srcs
           _ <- STA.poke k (fromMaybe "" (A.index ss k) <> " " <> nb.body) srcs
           void $ Ref.write (Just nb.name) lastRef
+        -- 初めての名前なら、トラックを加える。多すぎるトラックは、知らせて読み飛ばす (ドラムの R は数に入れない)
         Nothing ->
           if nb.name /= rhythmName && A.length (A.filter (_ /= rhythmName) ns) >= maxTracks then
             void $ STA.push (Txt.mml.tooManyTracks { line: show (li + 1), max: show maxTracks, name: nb.name }) errors
@@ -974,6 +988,7 @@ readRest rd len = do
 readDrums :: forall r. Reader r -> ST r Unit
 readDrums rd = do
   hits <- Ref.new []
+  -- 大文字が続く間、打楽器を集める。知らない文字は知らせて飛ばし、同じ打楽器を 2 度書いても 1 つにする
   while ((\j -> j < rd.end && isUpper (codeAt j rd.src)) <$> Ref.read rd.pos) do
     ch <- peek rd
     let k = drumIndexCode ch
@@ -985,6 +1000,7 @@ readDrums rd = do
   vol <- Ref.read rd.vol
   tick <- Ref.read rd.tick
   hs <- Ref.read hits
+  -- 集めた打楽器を、全部同じ時刻に置く (音量 0 なら置かずに、時間だけ進める)
   when (vol > 0) $ for_ hs \k ->
     pushNote rd { tick, gate: dur, len: dur, note: -1, drum: k, gain: volToGain vol, vol, patch: 0, pan: centerPan, modDepth: 0, legato: false, lane: 0 }
   void $ Ref.write (tick + dur) rd.tick
@@ -1102,6 +1118,7 @@ toSecWith segs tick = seg.sec + (tick - seg.tick) * seg.spt
 compile :: String -> Song
 compile = memoLast compileText
 
+-- | compile の本体 (結果を覚えておく仕組みを除いたもの)
 compileText :: String -> Song
 compileText text = run do
   errors <- STA.new

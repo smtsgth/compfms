@@ -56,6 +56,7 @@ strings = [instrument.Violin, instrument.Violin, instrument.Viola, instrument.Vi
 manifest = []  # midi_to_mml.mjs に渡す一覧 (書き出せた曲だけ)
 for id_, group, name, path, mode in jobs:
     try:
+        # パートに分かれていない楽譜は、全体を 1 つのパートとみなす
         s = converter.parse(path)
         parts = list(s.parts) if hasattr(s, 'parts') and len(s.parts) else [s]
         # 楽譜の先頭に楽器を入れると、MIDI の音色番号として書き出される
@@ -65,11 +66,13 @@ for id_, group, name, path, mode in jobs:
         elif mode == 'piano':
             for p in parts:
                 p.insert(0, instrument.Piano())
+        # 弦楽四重奏は上から順に割り当てる。4 パートでない曲と keep は、楽譜に書かれた楽器のまま
         elif mode == 'strings':
             if len(parts) == 4:
                 for p, I in zip(parts, strings):
                     p.insert(0, I())
         s.write('midi', fp=os.path.join(out, id_ + '.mid'))
+        # 書き出しまで終わった曲だけを、一覧に載せる
         manifest.append({'id': id_, 'group': group, 'name': name})
         print('ok', id_, len(parts), flush=True)
     except Exception as e:

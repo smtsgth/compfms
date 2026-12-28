@@ -35,6 +35,7 @@ def source_of(e):
         return m.group(1)
     return '不明'
 
+# 集計: groups (出典, グループ) → 曲、comp_counts 作曲者 → 曲数、group_comp グループ → 作曲者、counts 出典 → 曲数
 groups = collections.defaultdict(list)
 comp_counts = collections.Counter()
 group_comp = {}
@@ -46,6 +47,7 @@ for e in index:
     comp_counts[e['composer']] += 1
     group_comp[e['group']] = e['composer']
 
+# CREDITS.md の行 (o) を、上から順に組み立てる: 前書き、出典の表、作曲者の表、曲ごとの一覧
 o = ['# 外部から取り込んだ曲の出典\n',
      f'`songs/` の外部から取り込んだ曲 (全 {len(index)} 曲) の出典と権利についての一覧です。'
      'このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。\n',
@@ -53,12 +55,14 @@ o = ['# 外部から取り込んだ曲の出典\n',
      '## 出典\n', '| 出典 | 曲数 | 内容 | ライセンス・権利 |', '|---|---|---|---|']
 for k, (title, desc, url, rights) in SOURCES.items():
     o.append(f'| {("[" + title + "](" + url + ")") if url else title} | {counts[k]} | {desc} | {rights} |')
+# SOURCES にない出典 (新しく取り込んだ曲など) も、抜け落ちないように「要確認」で載せる
 for k in counts:
     if k not in SOURCES:
         o.append(f'| {k} | {counts[k]} | | (要確認) |')
 o += [f'| 本アプリのオリジナル曲 (songs/) | {len(originals)} | `songs/aj-*.mml` の acid jazz (`tools/compose_acid_jazz.mjs` で作曲) | このプロジェクトで作ったオリジナル曲 |',
       '| 本アプリ内蔵曲 | | `src/Songs/` の内蔵曲 | このプロジェクトで作ったオリジナル曲と、音色の確認用の曲 (全 128 音色めぐりなど) |\n',
       '## 作曲者\n', '原語名と生没年は米国議会図書館 (Library of Congress) の典拠データ (id.loc.gov) と照合済み (ハイドンは同データでは Joseph Haydn、本表は通称の Franz Joseph Haydn。宮城道雄は日本語版ウィキペディア、パッヘルベルは Mutopia Project の表記、ペツォールトは VIAF、ピアポントは IMSLP で確認)。生没年は Mutopia Project の作曲者表記とも一致する。日本語表記は本プロジェクトでの表記。\n', '| 作曲者 | 正式名称 | 生没年 | 曲数 |', '|---|---|---|---|']
+# 作曲者は生没年の順。年の分からない人は最後にする
 def by_year(c):
     return COMPOSERS.get(c, ('', '', '9999'))[2]
 for c, n in sorted(comp_counts.items(), key=lambda kv: by_year(kv[0])):
@@ -71,6 +75,7 @@ def song_table(title, es):
     o.append('| 曲名 | ファイル |\n|---|---|')
     o.extend(f"| {e['name']} | `songs/{e['file']}` |" for e in es)
     o.append('')
+# 外部の曲を出典・グループの順に、その後にオリジナル曲を、一覧での順のまま
 for (s, g), es in sorted(groups.items()):
     song_table(f'{g} — {formal(group_comp[g])} / {s}', es)
 for g in dict.fromkeys(e['group'] for e in originals):
@@ -78,6 +83,7 @@ for g in dict.fromkeys(e['group'] for e in originals):
 open(os.path.join(root, 'CREDITS.md'), 'w', encoding='utf8').write('\n'.join(o))
 
 # 画面のダイアログ (index.html の目印の間)
+# h は HTML の行。曲のない出典は載せない
 h = []
 for k, (title, desc, url, rights) in SOURCES.items():
     if counts[k]:
@@ -91,6 +97,7 @@ h.append(f'        <h3>作曲者</h3>\n        <p>{names}。(正式名称・生�
 if originals:
     h.append(f'        <h3>本アプリのオリジナル曲 ({len(originals)} 曲)</h3>\n'
              '        <p>曲の一覧の「Acid Jazz」の曲は、このアプリ用に作ったオリジナル曲です (外部の曲の取り込みではありません)。</p>')
+# 目印の間だけを入れ替える。置き換える文字列の中の逆スラッシュが特別扱いされないように、関数で渡す。変わらなければ書かない
 block = '<!--credits:start-->\n' + '\n'.join(h) + '\n        <!--credits:end-->'
 p = os.path.join(root, 'index.html')
 html = open(p, encoding='utf8').read()

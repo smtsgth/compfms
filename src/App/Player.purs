@@ -264,9 +264,13 @@ limitVoices
   -> { state :: Map.Map Int PolyNote, out :: Array { t :: Number, ev :: Mml.Event } }
 limitVoices lim st0 batch = A.foldl step { state: st0, out: [] } batch
   where
+  -- 設定が 0 以下でも、1 音は鳴らせるようにする
   lim' = max 1 lim
   step acc b
+    -- 1. ドラム: 数えずに、そのまま通す
     | b.ev.drum >= 0 = acc { out = A.snoc acc.out b }
+    -- 2. 発音: 同じボイスの前の音は、この音で置き換わるので先に除く (st1)。
+    --    残りが上限に達していれば、下回るまで古い音から消音を送り (cut)、奪われた印 (muted) を付けて記録に残す
     | b.ev.on =
         let
           st1 = Map.delete b.ev.v acc.state
@@ -277,10 +281,13 @@ limitVoices lim st0 batch = A.foldl step { state: st0, out: [] } batch
           r2 = cut { state: st1, out: acc.out }
         in
           { state: Map.insert b.ev.v { start: b.t, muted: false } r2.state, out: A.snoc r2.out b }
+    -- 3. 消音: もう奪われた音なら、消音は送り済みなので出さない。そうでなければ、そのまま通す。どちらも記録から除く
     | otherwise = case Map.lookup b.ev.v acc.state of
         Just n | n.muted -> acc { state = Map.delete b.ev.v acc.state }
         _ -> { state: Map.delete b.ev.v acc.state, out: A.snoc acc.out b }
+  -- 鳴っている音の数 (奪われた音は数えない)
   countLive m = A.length (A.filter (\n -> not n.muted) (A.fromFoldable (Map.values m)))
+  -- 鳴っている音のうち、一番前に鳴り始めたもの (同じ時刻なら、ボイスの番号の小さい方)
   oldest m = A.foldl (\best (Tuple v n) -> if n.muted then best else case best of
       Just x | x.note.start <= n.start -> best
       _ -> Just { v, note: n }) Nothing (Map.toUnfoldable m :: Array (Tuple Int PolyNote))
@@ -328,6 +335,7 @@ buildTrackMonitor env song = do
     D.setHTML row ("<span class=\"tname\" style=\"background:" <> color <> "\">" <> t.name <> "</span>"
       <> "<span class=\"ticon\"></span><span class=\"tpatch\"></span><span class=\"tnote mono\">-</span><span class=\"tmeter\"><i></i></span>")
     D.appendChild box row
+    -- q 行の中の要素を探す (必ずあるので、見つからないときの row は使われない)
     let q s = fromMaybe row <<< toMaybe <$> D.qsIn row s
     elPatch <- q ".tpatch"
     elIcon <- q ".ticon"
@@ -337,6 +345,7 @@ buildTrackMonitor env song = do
     pure { name: t.name, color, rhythm: t.rhythm, elPatch, elIcon, elNote, elMeter, st }
   Ref.write views env.tracks
   where
+  -- 配列の順に f を実行し、結果を集める
   for' xs f = A.foldM (\acc x -> A.snoc acc <$> f x) [] xs
 
 -- | 毎フレーム呼ばれ、画面を更新する。

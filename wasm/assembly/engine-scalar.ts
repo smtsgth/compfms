@@ -93,6 +93,7 @@ function prep(v: i32, dt: f64): void {
   const lfoFreq = rd(b + 11);
   const pmd = rd(b + 12);
   const amd = rd(b + 13);
+  // 深さがどちらも 0 なら、LFO は計算しない (位相も進めない)
   const lfoOn: bool = lfoFreq > 0.0 && (pmd > 0.0 || amd > 0.0);
   let l = 0.0;
   if (lfoOn) {
@@ -100,6 +101,7 @@ function prep(v: i32, dt: f64): void {
     wr(b + 10, ph - floor<f64>(ph));
     l = lfoSine(ph);
   }
+  // ピッチエンベロープ。開始値が 0 なら、指数の計算を省く
   let peg = 1.0;
   const pegStart = rd(b + 14);
   if (pegStart != 0.0) {

@@ -351,6 +351,7 @@ refreshParts env = do
           selectPart env (fromMaybe 0 (Int.fromString di)) false
         D.appendChild box r
         pure r
+    -- 行の中身を、今のパートに合わせる: 番号、選択中の印、名前の札と色、アイコン、音色名、音符の数
     D.setData row "i" (show i)
     D.setClass row "cur" (i == st.cur)
     cs <- D.children row
@@ -437,6 +438,7 @@ refreshToolbar env = do
       el <- D.qs id
       D.setClass el "on" on
     dis id b = flip D.setDisabled b =<< D.qs id
+  -- リズムのパートでは、和音と半音の上げ下げは意味がないので押せなくする。何も選んでいなければ、削除と半音も押せない
   tog "#scDot" st.dotted
   tog "#scChord" st.chordMode
   dis "#scChord" rhythm
@@ -445,6 +447,7 @@ refreshToolbar env = do
   dis "#scSemiDown" (noSel || rhythm)
   flip D.setValue (show (curKeyOf s)) =<< D.qs "#scKey"
   tog "#scTri" st.triplet
+  -- 「元に戻す」「やり直す」は、履歴があるときだけ
   u <- Ref.read env.undoStack
   r <- Ref.read env.redoStack
   dis "#scUndo" (A.null u)

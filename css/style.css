@@ -130,9 +130,11 @@ button, select, input[type="text"], .filebtn {
 button:hover:not(:disabled), .filebtn:hover { border-color: var(--accent); background: #eef1f5; }
 button:active:not(:disabled) { background: #e4e8ee; }
 button:disabled { opacity: 0.4; cursor: default; }
+/* 主な操作の釦 (再生など)。.active は再生中 */
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.primary:hover:not(:disabled) { background: #0f766e; border-color: #0f766e; }
 button.primary.active { background: #115e59; color: #fff; }
+/* 選ぶ・書く欄は白地にして、押すだけの釦と見分けられるようにする */
 select, input[type="text"] { background: #fff; }
 input[type="text"] { cursor: text; width: 11em; }
 input[type="range"] { accent-color: var(--accent); }
@@ -148,6 +150,7 @@ input[type="range"] { accent-color: var(--accent); }
   border-bottom: 1px solid var(--border);
   background: #fff;
 }
+/* 左がアプリの名前と説明、右が音量と音声の状態 (.badge。.on は音声が動いているとき) */
 .brand h1 { display: inline; margin: 0 12px 0 0; font-size: 20px; letter-spacing: 0.04em; }
 .brand .sub { color: var(--dim); }
 .master { display: flex; align-items: center; gap: 12px; }
@@ -209,12 +212,14 @@ button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
 /* 曲リスト一覧 (.plist は曲リスト 1 つ。.on は順に再生する対象)。見出しを押すと .plsongs が開閉する。
    一番上の見出し (h3) を押すと、一覧の全体が開閉する */
 .playlists { margin-bottom: 12px; }
+/* 一覧の見出しと、曲リストがないときの説明 */
 .playlists h3 { margin: 0 0 6px; font-size: 13px; color: var(--dim); }
 .playlists h3 .pltoggle { width: 100%; padding: 2px 4px; font: inherit; color: inherit; }
 #playLists { display: grid; gap: 6px; }
 #playLists .empty { margin: 0; color: var(--dim); font-size: 13px; }
 .plist { border: 1px solid var(--border); border-radius: 8px; background: var(--field); min-width: 0; }
 .plist.on { border-color: var(--accent); }
+/* リスト 1 つの見出しの行: 開閉の釦 (残りの幅を全部使う)、「対象」の札、再生と出力。▸ ▾ は開閉の印 */
 .plhead { display: flex; align-items: center; gap: 8px; padding: 4px 6px; }
 .pltoggle { flex: 1; min-width: 0; text-align: left; border: none; background: none; overflow-wrap: anywhere; }
 .pltoggle::before { content: "▸"; display: inline-block; width: 1.2em; color: var(--dim); }
@@ -226,6 +231,7 @@ button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
 .listexport { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; }
 .listexport span { min-width: 0; overflow-wrap: anywhere; }
 .listexport .mini { flex: none; }
+/* 曲の一覧。幅が 260px 取れるごとに列を増やし、長いリストは中でスクロールする */
 .plsongs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); align-content: start; max-height: 260px; overflow-y: auto; border-top: 1px solid var(--border); padding: 4px 6px; }
 .plsong { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; width: 100%; text-align: left; border-color: transparent; background: none; padding: 3px 8px; font-size: 13px; overflow-wrap: anywhere; }
 .plsong.cur { background: var(--accent-soft); font-weight: 600; }
@@ -251,6 +257,7 @@ button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
   tab-size: 4;
 }
 #mml:focus { outline: 1px solid var(--accent); }
+/* 右側の列。min-width: 0 は、長い音色名で列が広がらないようにするため */
 .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 #scope { width: 100%; height: 110px; background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
 .tracks { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
@@ -313,15 +320,18 @@ code { background: #eef1f5; padding: 0 4px; border-radius: 3px; color: var(--tex
 .ops { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .op { background: var(--panel2); border: 1px solid var(--border); border-top: 3px solid var(--accent2); border-radius: 8px; padding: 8px 10px; }
 .op.carrier { border-top-color: var(--accent); }
+/* つまみの行は、名前・スライダー・値の 3 列。波形の行だけは、名前と選択欄の 2 列 */
 .op .prow { grid-template-columns: 34px 1fr 40px; }
 .op .prow.wave { grid-template-columns: 34px 1fr; margin-bottom: 4px; }
 .op .prow.wave select { padding: 2px 6px; font-size: 12px; }
+/* 枠の見出し: オペレータの番号、役割 (色は枠の上の線と同じ)、AM の釦 */
 .ophead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .opname { font-weight: 700; }
 .oprole { font-size: 11px; color: var(--accent2); flex: 1; }
 .op.carrier .oprole { color: var(--accent); }
 .am { font-size: 12px; padding: 1px 7px; gap: 4px; }
 .am svg { width: 14px; height: 14px; }
+/* エンベロープの形の図 */
 canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(--border); border-radius: 4px; margin-bottom: 6px; display: block; }
 .note { color: var(--dim); font-size: 12px; margin: 10px 0 0; }
 
@@ -373,12 +383,14 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .prt { display: grid; grid-template-columns: 30px 20px 1fr auto; gap: 6px; align-items: center; padding: 2px 4px; border-radius: 5px; cursor: pointer; font-size: 12px; }
 .prt:hover { background: var(--panel2); }
 .prt.cur { background: var(--accent-soft); outline: 1px solid var(--accent); }
+/* 1 行の中身: パート名の札、楽器のアイコン、音色名 (長ければ … で切る)、音符の数 */
 .prt .pchip { color: var(--chip-text); font-weight: 700; text-align: center; border-radius: 4px; font-size: 11px; }
 .prt .picon { display: flex; color: #4a5568; }
 .prt .pinst { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prt .pcount { color: var(--dim); font-size: 11px; }
 .inspector { display: grid; gap: 5px; font-size: 12px; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
 .irow { display: grid; grid-template-columns: 68px 1fr 34px; align-items: center; gap: 6px; color: var(--dim); }
+/* 選択欄の行は、スライダーと値の 2 列分を使う */
 .irow select { grid-column: 2 / 4; padding: 3px 6px; font-size: 12px; min-width: 0; }
 .irow input[type="range"] { width: 100%; min-width: 0; }
 .irow span { color: var(--text); text-align: right; }

@@ -346,6 +346,7 @@ skipRmid :: forall r. Bytes r -> ST r Unit
 skipRmid bs = do
   t0 <- tag bs
   if t0 == "RIFF" then do
+    -- "RIFF"・全体の長さ・"RMID" の 12 バイトの後に、「名前・長さ・中身」のチャンクが並ぶ
     _ <- Ref.write 12 bs.pos
     goR <- Ref.new true
     while ((\p g -> g && p + 8 <= A.length bs.d) <$> Ref.read bs.pos <*> Ref.read goR) do
@@ -366,12 +367,14 @@ readTracks bs ntrks = do
   tR <- Ref.new 0
   let len = A.length bs.d
   while ((\t p e -> t < ntrks && p + 8 <= len && e == Nothing) <$> Ref.read tR <*> Ref.read bs.pos <*> Ref.read bs.err) do
+    -- チャンクの名前と、中身の長さ
     id <- tag bs
     l <- u32 bs
     p0 <- Ref.read bs.pos
     let end = chunkEnd len p0 l
     if id /= "MTrk" then void $ Ref.write end bs.pos
     else do
+      -- 読み終わった位置は、ちょうど end になる。本数 (tR) に数えるのは MTrk だけ
       evs <- readTrack bs end
       _ <- STA.push evs tracks
       void $ Ref.modify (_ + 1) tR
@@ -759,15 +762,18 @@ melodicLanes list =
     -- レーンは、置いた音 (notes) と、直前に置いた音の開始・長さ・高さ、その和音の音数、鳴り終わる時刻を持つ
     place lanes n =
       let
+        -- 1. 同じ時刻に始まり同じ長さの音を持ち、和音の音数に空きのあるレーン
         sameChord = A.findIndex (\l -> l.lastTick == n.tick && l.lastLen == n.len && l.chordSize < maxMidiChord) lanes
         idx = case sameChord of
           Just i -> Just i
           Nothing ->
             let
+              -- 2. 鳴り終わっているレーン (free) を、直前の音との高さの差が小さい順に並べた先頭
               free = A.filter (\x -> x.l.end <= n.tick) (A.mapWithIndex (\i l -> { i, l }) lanes)
               sorted = sortWithImpl (\a b -> toN (absI (a.l.lastNote - n.note) - absI (b.l.lastNote - n.note))) free
             in
               _.i <$> A.head sorted
+        -- 選んだレーンに音 n を加え、直前の音の記録を書き換える
         upd l = l
           { chordSize = if l.lastTick == n.tick then l.chordSize + 1 else 1
           , notes = A.snoc l.notes n
@@ -779,6 +785,7 @@ melodicLanes list =
       in
         case idx of
           Just i -> fromMaybe lanes (A.modifyAt i upd lanes)
+          -- 3. どちらもなければ、新しいレーンを作る
           Nothing -> A.snoc lanes (upd { notes: [], end: 0.0, lastTick: -1.0, lastLen: 0.0, chordSize: 0, lastNote: n.note })
   in
     map _.notes (foldl place [] q)

@@ -381,6 +381,7 @@ onTouchDown env ev = do
       d = case ps of
         [ a, b ] -> hypot (a.x - b.x) (a.y - b.y)
         _ -> 1.0
+    -- 記録の sl・st は触れた時のスクロール位置、loc は楽譜の上の位置。d0 が 0 (2 本が同じ所) だと割れないので 1 にする
     l <- locate env ev
     Ref.write (Just { mode: "pinch", id: D.evPointerId ev, x0: 0.0, y0: 0.0, sl: 0.0, st: 0.0, loc: l, d0: if d == 0.0 then 1.0 else d, z0 }) env.touch
   else when (n <= 2) do
@@ -727,6 +728,7 @@ followPlayback env = do
   t <- env.api.songTime
   st <- Ref.read env.st
   old <- Ref.read env.playTick
+  -- 秒 → 楽譜の上の位置 (ティック)。止まっていれば Nothing で、線は消える
   let nt = SM.secToTick st.score.tempos <$> t
   -- 再生位置が動いたときだけ (止まっている間は何もしない)
   when (nt /= old) do

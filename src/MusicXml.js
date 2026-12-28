@@ -29,6 +29,7 @@ const MAX_BYTES = 100 * 1024 * 1024;
 
 // deflate で圧縮されたデータを、上限までの大きさで伸長する
 const inflate = async (u8) => {
+  // 少しずつ受け取り、合計が上限を超えたら途中でやめる (全部を伸長してから調べると、その前にメモリが足りなくなる)
   const reader = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
   const chunks = [];
   let size = 0;

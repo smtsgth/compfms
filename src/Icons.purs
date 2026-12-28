@@ -52,12 +52,14 @@ foreign import iconData
 -- | 絵の範囲 (図形の座標での、正方形の左上と一辺)
 type Box = { x :: Number, y :: Number, size :: Number }
 
+-- | 楽器のアイコン 1 つ: 名前、下から順に重ねる層、絵の範囲 (この範囲を、描く大きさいっぱいに広げる)
 type Icon = { name :: String, layers :: Array Layer, box :: Box }
 
 -- | アイコン名 → 図形
 icons :: Map.Map String Icon
 icons = Map.fromFoldable (map (\i -> Tuple i.name i) iconData.icons)
 
+-- | 名前で図形を探す
 find :: String -> Maybe Icon
 find k = Map.lookup k icons
 

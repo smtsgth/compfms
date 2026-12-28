@@ -63,6 +63,8 @@ startFrames env = do
   -- 休んでいるときのタイマー (0 は、毎フレームの更新の途中)
   resting <- Ref.new 0
   let
+    -- 次のフレームで画面を更新し、動いているものがあれば、また次のフレームを頼む。
+    -- 再生 (moving)・波形 (sounding)・鍵盤など (active) のどれかが動いていれば、休まない
     next = D.requestAnimationFrame \_ -> do
       now <- Au.currentTime
       moving <- updatePlayerUI env now
@@ -72,8 +74,11 @@ startFrames env = do
       active <- isActive env
       if moving || sounding || active then next
       else do
+        -- 休む。タイマーが来たら番号を 0 に戻し (= 休みは終わり)、もう 1 回だけ更新して様子を見る
         t <- D.setTimeout idleFrameMs (Ref.write 0 resting *> next)
         Ref.write t resting
+    -- 休んでいるときだけ、タイマーを取り消してすぐに更新を始める。動いている間は、次のフレームをもう頼んである
+    -- (ここで next を呼ぶと、更新が二重に回ってしまう)
     wake = do
       t <- Ref.read resting
       when (t /= 0) do
@@ -216,9 +221,11 @@ setupSongList songSel pk = do
       let value = show number
       D.addOption g name value
       SP.addEntry pk { composer, group, name, reading, seconds, value }
+  -- 内蔵の曲は app.js に入っているので、すぐに並べられる。番号は 0 から
   forWithIndex_ sampleSongs add
   SP.renderLists pk
   SP.setupListFolding
+  -- songs/ の曲の一覧は、後から届く。届くまでは空のままで、届いたら内蔵の曲の続きの番号で足し、曲リストの表示も作り直す
   lib <- Ref.new ([] :: Array SP.LibSong)
   D.fetchText "songs/index.json"
     (\text -> do
@@ -226,6 +233,7 @@ setupSongList songSel pk = do
       Ref.write songs lib
       forWithIndex_ songs \k -> add (A.length sampleSongs + k)
       SP.renderLists pk)
+    -- 読めないとき (index.html を直接開いたときなど) は、内蔵の曲だけで使う
     (\_ -> pure unit)
   pure lib
 
@@ -233,11 +241,14 @@ setupSongList songSel pk = do
 -- | 曲の読み込みは取得を待つことがあるので、再生は「読み込んだあと」の処理 (songLoaded) に登録する
 setupPlaylist :: Env -> SP.Picker -> Effect Unit
 setupPlaylist env pk = do
+  -- 曲を読み込み終えたときの処理: 再生の予定 (pending) があれば 1 回だけ取り出して再生し、選んでいる曲の印を付け直す
   Ref.modify_ (_ `A.snoc` (do
     go <- SP.takePending pk
     when go (play env 0.0)
     SP.renderLists pk)) env.songLoaded
+  -- 曲が最後まで鳴ったら、次の曲へ進んで再生を続ける
   Ref.write (SP.advance pk true true 1) env.onEnd
+  -- ◀ ▶ は、再生中に押したときだけ、移った先の曲も再生する
   D.on' "#btnPrev" "click" (Ref.read env.playing >>= \pl -> SP.advance pk false pl (-1))
   D.on' "#btnNext" "click" (Ref.read env.playing >>= \pl -> SP.advance pk false pl 1)
 
@@ -249,6 +260,7 @@ restoreSong env lib songSel = do
   if saved.ok && S.trim saved.text /= "" then do
     Ref.write saved.dirty env.songDirty
     let
+      -- idx 保存した内容とまったく同じ内蔵曲の番号、ls 選択欄に入れる値 (編集した曲は「編集中の曲」)
       idx = A.findIndex (\s -> s.mml == saved.text) sampleSongs
       ls = case idx of
         Just i | not saved.dirty -> show i
@@ -304,6 +316,7 @@ sheetNames song onDone onError = do
   else D.fetchText "songs/titles.json"
     ( \text ->
         let
+          -- lang ("orig" 原題、"en" 英語) の名前を表から選ぶ。"ja" と、表に無い名前は、元のまま返す
           names = SP.parseNames text
           pick lang table s = case lang, Map.lookup s table of
             "orig", Just n -> n.orig
@@ -494,6 +507,7 @@ openFile env name bytes =
         setSongText env (SM.exportMML score (Txt.app.musicXmlConvertedTitle { title: song }))
         unless (A.null warnings) $ showErrors (map (\message -> Txt.app.musicXmlWarning { message }) warnings)
         edited
+  -- MIDI: 楽譜に直してから MML にする。読めたが省いたもの (warnings) があれば、曲を開いたうえで知らせる
   else if isMidi then case Midi.toScore bytes { maxParts: Mml.maxTracks, keepLeadingRest: false } of
     Left err -> showErrors [ Txt.app.midiReadFailed { error: err } ]
     Right { score, warnings } -> do
@@ -501,10 +515,12 @@ openFile env name bytes =
       setSongText env (SM.exportMML score (Txt.app.midiConvertedTitle { title }))
       unless (A.null warnings) $ showErrors (map (\message -> Txt.app.midiWarning { message }) warnings)
       edited
+  -- どちらでもなければ、MML のテキストとみなしてそのまま入れる
   else do
     setSongText env (D.decodeUtf8 bytes)
     edited
   where
+  -- 拡張子を除いたファイル名。中に曲名が書かれていないファイルの曲名にする
   fileTitle = Re.replace (Re.unsafeRegex "\\.[^.]+$" Re.noFlags) "" name
   xmlFailed error = showErrors [ Txt.app.musicXmlReadFailed { error } ]
   -- MML は「<」(オクターブの上げ下げ) で始まることがあるので、1 文字だけでは MusicXML と判定しない

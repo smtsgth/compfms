@@ -170,6 +170,7 @@ for (let b = 0; b < BLOCKS; b++) {
 // どちらも作りたてのプロセッサで、予約を持たせて 1 ブロックだけ描き、JS の音源と比べる。
 // 作りたてなので、WebAssembly の乱数の種と JS の種は同じ初期値で、ノイズ波形も一致する
 for (const size of [T.wasmBlockSize, T.wasmBlockSize + 904]) {
+  // js WebAssembly を渡さない (JS で計算)、scalar SIMD なし版だけ、simd 両方渡す (SIMD 版が選ばれる)
   const outs = {};
   for (const [k, wasm] of [['js', undefined], ['scalar', { scalar: wasmBytes.scalar }], ['simd', wasmBytes]]) {
     const p = new Processor({ processorOptions: { patches: presetBank, events: initialEvents, wasm } });
@@ -178,6 +179,7 @@ for (const size of [T.wasmBlockSize, T.wasmBlockSize + 904]) {
     p.process([], [[L, R]]);
     outs[k] = [L, R];
   }
+  // 左右の全サンプルで、JS との差の最大
   for (const k of ['scalar', 'simd']) {
     let d = 0;
     for (let i = 0; i < size; i++) d = Math.max(d, Math.abs(outs[k][0][i] - outs.js[0][i]), Math.abs(outs[k][1][i] - outs.js[1][i]));
