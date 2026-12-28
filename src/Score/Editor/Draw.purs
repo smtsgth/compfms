@@ -21,7 +21,7 @@ import Effect (Effect, foreachE, forE)
 import Effect.Ref as Ref
 import Icons as Icons
 import Mml as Mml
-import Score.Editor.Base (Env, Hover, MapView, Rubber, Shape, St, View, barTicks, clefOf, clefRef, clefX, colBand, colBandLine, colBar, colBarNum, colBarNumPast, colBg, colChipText, colCurRow, colCursor, colCursorBg, colGhost, colGutter, colLabelBg, colLabelBgCur, colLabelEdge, colLabelEdgeCur, colLabelText, colLine, colLinePast, colMapBar, colMapBarMajor, colMapCur, colMapName, colMapNameBg, colMapSep, colMapShade, colMapStripe, colNote, colOther, colRest, colRowSep, colSel, colSelBg, curKeyOf, curLen, digitsG, drumHeadOf, drumPos, drumPosMax, drumPosMin, fClef, flagG, flatG, flatPos, gClef, getView, glyphFontSpec, gutterOf, headBlack, headHalf, headOff, headShift, headWhole, header, keySigStep, keySigX, linePos, log2i, ls, meterX, midLine, monoFont, naturalG, noteLabel, restG, rowTop, shape3, shapesOf, sharpG, sharpPos, songEnd, staffBottom, staffH, staffLeft, staffLines, staffSpan, topLine, tpq, uiFont, whole, xOf, yOfPos)
+import Score.Editor.Base (Env, Hover, MapView, Rubber, Shape, St, View, barTicks, clefOf, clefRef, clefX, colBand, colBandLine, colBar, colBarNum, colBarNumPast, colBg, colChipText, colCurRow, colCursor, colCursorBg, colGhost, colGutter, colLabelBg, colLabelBgCur, colLabelEdge, colLabelEdgeCur, colLabelText, colLine, colLinePast, colMapBar, colMapBarMajor, colMapCur, colMapName, colMapNameBg, colMapSep, colMapShade, colMapStripe, colNote, colOther, colRest, colRowSep, colSel, colSelBg, curKeyOf, curLen, digitsG, drumHeadOf, drumPos, drumPosMax, drumPosMin, fClef, flagG, flatG, flatPos, gClef, getView, glyphFontSpec, gutterOf, useGlyphs, headBlack, headHalf, headOff, headShift, headWhole, header, keySigStep, keySigX, linePos, log2i, ls, meterX, midLine, monoFont, naturalG, noteLabel, restG, rowTop, shape3, shapesOf, sharpG, sharpPos, songEnd, staffBottom, staffH, staffLeft, staffLines, staffSpan, topLine, tpq, uiFont, whole, xOf, yOfPos)
 import Score.Model as SM
 import Score.Model (Part, SNote, Score)
 import Util (at, clampI, clampN, cssVar, divF, fmtNum, memoArray, modP, toN, trackColor, truncI)
@@ -277,9 +277,7 @@ drawClefKey c k clef sb = do
     D.fillRect c (clefX + 5.0) (sb - 3.0 * ls) 3.0 (2.0 * ls)
     D.fillRect c (clefX + 11.0) (sb - 3.0 * ls) 3.0 (2.0 * ls)
   else do
-    D.setFont c (glyphFontSpec (ls * 1.1)) -- 音部記号は少し大きく
-    D.setTextBaseline c "alphabetic"
-    D.setTextAlign c "left"
+    useGlyphs c (ls * 1.1) "left" -- 音部記号は少し大きく
     -- 音部記号 (SMuFL では原点が G 線 / F 線)
     if clef == "treble" then D.fillText c gClef clefX (sb - ls)
     else D.fillText c fClef clefX (sb - 3.0 * ls)
@@ -297,9 +295,7 @@ drawMeter c score clef sb = do
     k = curKeyOf score
     ka = if clef == "perc" then 0 else if k < 0 then -k else k
     tx = meterX ka
-  D.setFont c (glyphFontSpec (ls * 0.95)) -- 調号との間をあけて、少し大きめ
-  D.setTextAlign c "center"
-  D.setTextBaseline c "alphabetic"
+  useGlyphs c (ls * 0.95) "center" -- 調号との間をあけて、少し大きめ
   D.setFill c colNote
   D.fillText c (digitsG score.meter.num) tx (sb - 3.0 * ls)
   D.fillText c (digitsG score.meter.den) tx (sb - 1.0 * ls)
@@ -1134,9 +1130,7 @@ headShifts up ps = if up then shifts headShift ps else A.reverse (shifts (-headS
 -- | 6 段以上離れている最初の列に置く。どの列にも置けなければ、左に新しい列 (8 px 間隔) を作る
 drawAccidentals :: D.Ctx -> View -> Int -> Number -> Array Head -> Effect Unit
 drawAccidentals c v r right heads = do
-  D.setFont c (glyphFontSpec ls)
-  D.setTextAlign c "right"
-  D.setTextBaseline c "alphabetic"
+  useGlyphs c ls "right"
   void $ A.foldM place [] (A.reverse (A.filter (\h -> h.acc /= "") heads))
   D.setTextAlign c "left"
   where
@@ -1242,9 +1236,7 @@ restGlyph c v x r sh = do
     y = yOfPos v r (if sh.typ == 1 then linePos 4 else midLine)
     ymid = yOfPos v r midLine
   D.setFill c colRest
-  D.setFont c (glyphFontSpec ls)
-  D.setTextAlign c "left"
-  D.setTextBaseline c "alphabetic"
+  useGlyphs c ls "left"
   D.fillText c (restG sh.typ) (x - 1.0) y
   when (sh.dots > 0) $ dot c (x + 10.0) (ymid - ls / 2.0) colRest
   when sh.tri $ tri c x (yOfPos v r (topLine + 2)) colRest
@@ -1252,9 +1244,7 @@ restGlyph c v x r sh = do
 -- | 符頭 (SMuFL の符頭。原点は左端・音の高さ)
 noteHead :: D.Ctx -> Number -> Number -> String -> Effect Unit
 noteHead c x y kind = do
-  D.setFont c (glyphFontSpec ls)
-  D.setTextAlign c "center"
-  D.setTextBaseline c "alphabetic"
+  useGlyphs c ls "center"
   D.fillText c (if kind == "whole" then headWhole else if kind == "filled" then headBlack else headHalf) x y
 
 -- | ドラムの符頭を描く。kind は × 印・丸・三角などの種類、hollow は白抜きかどうか
@@ -1307,9 +1297,7 @@ ledger c v x r minPos maxPos color right left = do
 flags :: D.Ctx -> Number -> Number -> Int -> Number -> String -> Effect Unit
 flags c x y typ dir color = when (typ >= 8) do
   D.setFill c color
-  D.setFont c (glyphFontSpec ls)
-  D.setTextAlign c "left"
-  D.setTextBaseline c "alphabetic"
+  useGlyphs c ls "left"
   D.fillText c (flagG typ (dir > 0.0)) (x - 0.6) y
 
 -- | 付点を描く

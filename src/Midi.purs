@@ -485,13 +485,16 @@ type QNote = { tick :: Number, len :: Number, note :: Int, vol :: Int, patch :: 
 -- | リズムの打点
 type Hit = { tick :: Number, len :: Number, drum :: Int, vol :: Int }
 
--- | MIDI から読み取った、テンポ・拍子・調の指定と音の列
-type Events =
-  { tempos :: Array Mml.Tempo
+-- | 曲全体にかかる指定: テンポ、拍子 (d 分の n)、調 (♯ の数。♭ は負)。r は、これと一緒に持つ項目
+type SongMarks r =
+  ( tempos :: Array Mml.Tempo
   , meters :: Array { tick :: Number, n :: Int, d :: Int }
   , keys :: Array { tick :: Number, sf :: Int }
-  , notes :: Array RawNote -- 鳴り始めの順
-  }
+  | r
+  )
+
+-- | MIDI から読み取った、曲全体の指定と、音の列 (鳴り始めの順)
+type Events = { notes :: Array RawNote | SongMarks () }
 
 -- | SMF (標準 MIDI ファイル) のバイト列を楽譜モデルに変換する。
 -- | トラック・チャンネルを MML のパートに振り分け、休符やタイを入れて、長さを niceLens に丸める。
@@ -568,13 +571,11 @@ control number value c
 -- | イベントを読んでいる途中の状態。notes は音の番号 (鳴り始めの順) → 音、count は次の音の番号、
 -- | open はチャンネルと高さの組 → 鳴っている音の番号 (古い順)、chs はチャンネルごとの設定
 type EventState =
-  { tempos :: Array Mml.Tempo
-  , meters :: Array { tick :: Number, n :: Int, d :: Int }
-  , keys :: Array { tick :: Number, sf :: Int }
-  , notes :: Map.Map Int RawNote
+  { notes :: Map.Map Int RawNote
   , count :: Int
   , open :: Map.Map Int (Array Int)
   , chs :: Array Channel
+  | SongMarks ()
   }
 
 -- | メタイベントのうち、テンポ (4 分音符のマイクロ秒)、拍子 (分母は 2 の何乗か)、調 (♯ の数、符号つき 1 バイト) を記録する。

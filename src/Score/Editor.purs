@@ -36,10 +36,10 @@ import Presets (extFirst, familySize)
 import Score.Editor.Base (Env, barTicks, curPart, eighth, findLast, getView, loadGlyphFont, melodicCount, modifyPart)
 import Score.Editor.Draw (fitCanvas, render, setupMap, updateSize)
 import Score.Editor.Edit (afterLenChange, changed, deleteSelection, edit, posText, pushUndo, redo, selectPart, setBaseLen, setMode, toggleChord, transposeScope, transposeSel, undo, updateStatus)
-import Score.Editor.Input (followPlayback, lastPitchBefore, onKeyDown, onPointerDown, onPointerMove, onPointerUp, playFrom, restInput)
+import Score.Editor.Input (followPlayback, lastPitchBefore, onKeyDown, onPointerDown, onPointerMove, onPointerUp, playFrom, restInput, setZoom)
 import Score.Model as SM
 import Score.Model (Score)
-import Util (AppApi, clampI, clampN, fmtNum, parseNum, storageKeys, toN, truncI)
+import Util (AppApi, clampI, fmtNum, parseNum, storageKeys, toN, truncI)
 import Web.Dom as D
 import UiText as Txt
 
@@ -172,15 +172,10 @@ bindCanvas env = do
   D.on canvas "contextmenu" D.preventDefault
   D.on scroller "scroll" \_ -> render env
   D.on scroller "keydown" (onKeyDown env)
-  -- Ctrl + ホイールは拡大縮小。ブラウザのページの拡大を止めて、拡大率のスライダーを動かす
+  -- Ctrl + ホイールは拡大縮小。ブラウザのページの拡大は止める
   D.onActive scroller "wheel" \e -> when (D.evCtrl e) do
     D.preventDefault e
-    z <- D.qs "#scZoom"
-    lo <- D.getMin z
-    hi <- D.getMax z
-    v <- D.getNumber 1.0 z
-    D.setValue z (fmtNum (clampN lo hi (v * (if D.evDeltaY e < 0.0 then wheelZoomStep else 1.0 / wheelZoomStep))))
-    D.dispatch z "input"
+    setZoom (_ * (if D.evDeltaY e < 0.0 then wheelZoomStep else 1.0 / wheelZoomStep))
   D.observeResize scroller (fitCanvas env)
 
 -- | MML 欄との同期: 最初の読み込みと、曲の読み込み・手での書き換えの反映

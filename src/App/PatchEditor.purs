@@ -81,18 +81,23 @@ paramRow env def get set = do
 addUpdater :: Env -> Effect Unit -> Effect Unit
 addUpdater env u = Ref.modify_ (_ `A.snoc` u) env.updaters
 
+-- | 選択欄やチェックと、音色の値を、両方向に結ぶ:
+-- |   change で、画面の値を読み (readEl)、音色に書き込んで (set)、音にも反映する
+-- |   音色が替わったら、その音色の値を画面に出す (showEl)
+bindControl :: forall a. Env -> D.Element -> Effect a -> (a -> Patch -> Patch) -> (Patch -> Effect Unit) -> Effect Unit
+bindControl env el readEl set showEl = do
+  D.on el "change" \_ -> do
+    v <- readEl
+    modifyCur env (set v)
+    onPatchEdited env
+  addUpdater env (showEl =<< curPatchOf env)
+
 -- | 音色エディタの画面を作る (ALG の選択、全体のパラメータ、4 つのオペレータの行)。値の表示は refreshEditor で現在の音色に合わせる
 buildEditor :: Env -> Effect Unit
 buildEditor env = do
   algSel <- D.qs "#alg"
   forE 0 algCount \a -> D.addOption algSel (show a) (show a)
-  D.on algSel "change" \_ -> do
-    alg <- D.getInt 0 algSel
-    modifyCur env (_ { alg = alg })
-    onPatchEdited env
-  addUpdater env do
-    p <- curPatchOf env
-    D.setValue algSel (show p.alg)
+  bindControl env algSel (D.getInt 0 algSel) (\alg -> _ { alg = alg }) (\p -> D.setValue algSel (show p.alg))
   -- 音色全体の項目 (フィードバック・LFO など)
   gp <- D.qs "#gparams"
   for_ globalParams \def -> D.appendChild gp =<< paramRow env def (getGlobal def.key) (setGlobal def.key)
@@ -114,30 +119,17 @@ operatorColumn env i = do
   -- 波形の選択欄。選択肢の値は、波形の番号 (Synth.Engine の並び)
   waveSel <- fromMaybe col <<< toMaybe <$> D.qsIn col ".wave select"
   forWithIndex_ Txt.names.waves \k w -> D.addOption waveSel w (show k)
-  -- modOp この列のオペレータを書き換える、opOf 音色からこの列のオペレータを取り出す
-  let modOp f = modifyCur env \p -> p { ops = fromMaybe p.ops (A.modifyAt i f p.ops) }
+  -- modOp 音色の中の、この列のオペレータを書き換える、opOf 音色からこの列のオペレータを取り出す
+  let modOp f p = p { ops = fromMaybe p.ops (A.modifyAt i f p.ops) }
   let opOf p = fromMaybe offOp (A.index p.ops i)
-  -- 操作 → 音色を書き換えて音にも反映する。下の addUpdater は逆向きで、音色が替わったときに画面の値を合わせる
-  D.on waveSel "change" \_ -> do
-    wave <- D.getInt 0 waveSel
-    modOp (_ { wave = wave })
-    onPatchEdited env
-  addUpdater env do
-    p <- curPatchOf env
-    D.setValue waveSel (show (opOf p).wave)
+  bindControl env waveSel (D.getInt 0 waveSel) (\wave -> modOp (_ { wave = wave })) (\p -> D.setValue waveSel (show (opOf p).wave))
   -- つまみの行を、表 (opParams) の順に並べる。渡すのは、値の読み方と、値を書き込む方法
   for_ opParams \def ->
     D.appendChild col =<< paramRow env def (\_ p -> Just (getOp def.key (opOf p)))
-      (\v p -> p { ops = fromMaybe p.ops (A.modifyAt i (setOp def.key (truncI v)) p.ops) })
+      (\v -> modOp (setOp def.key (truncI v)))
   -- AM (LFO でこのオペレータの音量を揺らす) の釦
   am <- fromMaybe col <<< toMaybe <$> D.qsIn col ".am input"
-  D.on am "change" \_ -> do
-    c <- D.getChecked am
-    modOp (_ { am = c })
-    onPatchEdited env
-  addUpdater env do
-    p <- curPatchOf env
-    D.setChecked am (opOf p).am
+  bindControl env am (D.getChecked am) (\on -> modOp (_ { am = on })) (\p -> D.setChecked am (opOf p).am)
   pure col
 
 -- | 音色の選択欄に出す名前 (メロディは "@番号 名前"、ドラムは "R:文字 名前")
@@ -591,15 +583,12 @@ bindBankButtons env = do
     b <- Ref.read env.bank
     D.downloadText "fm-bank.json" (stringifyBank true (jsBank b)) "application/json"
   fileImport <- D.qs "#fileImport"
-  D.on fileImport "change" \e -> do
-    let files = D.evFiles e
-    D.setValue fileImport ""
-    for_ (A.head files) \f -> D.readFileBytes f \bytes ->
-      case readBank (D.decodeUtf8 bytes) of
-        Nothing -> D.alert Txt.patchEditor.importInvalid
-        Just arr -> do
-          Ref.write (bankFrom (if A.length arr == oldBankSize then migrateOld arr else arr)) env.bank
-          replaced
+  D.onPickFile fileImport \f -> D.readFileBytes f \bytes ->
+    case readBank (D.decodeUtf8 bytes) of
+      Nothing -> D.alert Txt.patchEditor.importInvalid
+      Just arr -> do
+        Ref.write (bankFrom (if A.length arr == oldBankSize then migrateOld arr else arr)) env.bank
+        replaced
   where
   -- バンク全体を入れ替えた後: 全音色を音源へ送って保存し、選択欄と編集画面を作り直す
   replaced = do

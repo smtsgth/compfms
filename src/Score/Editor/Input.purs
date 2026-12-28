@@ -362,6 +362,23 @@ onPointerUp env ev
 hypot :: Number -> Number -> Number
 hypot a b = N.sqrt (a * a + b * b)
 
+-- | 触れている指のうち、先の 2 本の間隔 (2 本なければ Nothing)
+fingerSpan :: Map.Map Int { x :: Number, y :: Number } -> Maybe Number
+fingerSpan touches = case A.take 2 (A.fromFoldable (Map.values touches)) of
+  [ a, b ] -> Just (hypot (a.x - b.x) (a.y - b.y))
+  _ -> Nothing
+
+-- | 楽譜の拡大率を変える (f は今の値 → 新しい値)。
+-- | 拡大率のスライダーを動かしたことにして、描き直しなどの処理は 1 か所 (スライダーの input) にまとめる
+setZoom :: (Number -> Number) -> Effect Unit
+setZoom f = do
+  z <- D.qs "#scZoom"
+  lo <- D.getMin z
+  hi <- D.getMax z
+  v <- D.getNumber 1.0 z
+  D.setValue z (fmtNum (clampN lo hi (f v)))
+  D.dispatch z "input"
+
 -- | タッチで押したとき。2 本の指なら拡大縮小 (ピンチ)。1 本なら、選択中の音符の上ならドラッグ、それ以外は「保留」にして、動いたらスクロール、離したらタップとして扱う
 onTouchDown :: Env -> D.Event -> Effect Unit
 onTouchDown env ev = do
@@ -374,13 +391,8 @@ onTouchDown env ev = do
   if n == 2 then do
     dr <- Ref.read env.drag
     when (isJust dr) $ finishDrag env
-    z <- D.qs "#scZoom"
-    z0 <- D.getNumber 1.0 z
-    let
-      ps = A.fromFoldable (Map.values ts)
-      d = case ps of
-        [ a, b ] -> hypot (a.x - b.x) (a.y - b.y)
-        _ -> 1.0
+    z0 <- D.getNumber 1.0 =<< D.qs "#scZoom"
+    let d = fromMaybe 1.0 (fingerSpan ts)
     -- 記録の sl・st は触れた時のスクロール位置、loc は楽譜の上の位置。d0 が 0 (2 本が同じ所) だと割れないので 1 にする
     l <- locate env ev
     Ref.write (Just { mode: "pinch", id: D.evPointerId ev, x0: 0.0, y0: 0.0, sl: 0.0, st: 0.0, loc: l, d0: if d == 0.0 then 1.0 else d, z0 }) env.touch
@@ -412,17 +424,7 @@ onTouchMove env ev = do
     for_ mt \t ->
       -- 2 本指: 指の間隔の変化に合わせて拡大率を変える
       if t.mode == "pinch" && Map.size ts >= 2 then do
-        let
-          ps = A.fromFoldable (Map.values ts)
-          d = case A.take 2 ps of
-            [ a, b ] -> hypot (a.x - b.x) (a.y - b.y)
-            _ -> t.d0
-        z <- D.qs "#scZoom"
-        lo <- D.getMin z
-        hi <- D.getMax z
-        -- 拡大率のスライダーを動かしたことにして、処理は 1 か所 (setupZoom) にまとめる
-        D.setValue z (fmtNum (clampN lo hi (t.z0 * (d / t.d0))))
-        D.dispatch z "input"
+        setZoom \_ -> t.z0 * (fromMaybe t.d0 (fingerSpan ts) / t.d0)
       else when (D.evPointerId ev == t.id) do
         let
           dx = D.evX ev - t.x0

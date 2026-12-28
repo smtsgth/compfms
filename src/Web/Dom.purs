@@ -3,8 +3,9 @@ module Web.Dom where
 
 import Prelude
 
+import Data.Array as A
 import Data.ArrayBuffer.Types (ArrayBuffer)
-import Data.Foldable (traverse_)
+import Data.Foldable (for_, traverse_)
 import Data.Int as Int
 import Data.Maybe (fromMaybe, maybe)
 import Data.Nullable (Nullable, toMaybe)
@@ -178,7 +179,7 @@ foreign import evDeltaX :: Event -> Number
 foreign import evDeltaY :: Event -> Number
 -- | イベントの起きた要素
 foreign import evTarget :: Event -> Element
--- | ファイル選択欄で選ばれたファイル
+-- | ファイル選択欄で選ばれたファイル (使うのは下の onPickFile)
 foreign import evFiles :: Event -> Array File
 -- | ポインタを要素に捕まえる (要素の外に出ても、離すまで move・up を受け取る。ドラッグ用)
 
@@ -478,3 +479,11 @@ foreign import drawCanvas :: Ctx -> Element -> Number -> Number -> Effect Unit
 foreign import fillPath :: Ctx -> Path2D -> Effect Unit
 -- | 作っておいた図形の線を引く
 foreign import strokePath :: Ctx -> Path2D -> Effect Unit
+
+-- | ファイル選択欄で、ファイルが選ばれたときの処理を付ける。
+-- | 同じファイルをもう一度選んでも change が届くように、選ばれるたびに欄を空へ戻しておく
+onPickFile :: Element -> (File -> Effect Unit) -> Effect Unit
+onPickFile input act = on input "change" \e -> do
+  let files = evFiles e
+  setValue input ""
+  for_ (A.head files) act

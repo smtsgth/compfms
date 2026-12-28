@@ -243,15 +243,17 @@ type InMeasure r =
 -- | 読み取った小節 1 つ
 type Measure = { len :: Number, notes :: Array MNote | InMeasure () }
 
--- | 読み取ったパート 1 つ
-type RPart =
-  { insts :: Array Instrument
-  , measures :: Array Measure
-  , meters :: Array { index :: Int, meter :: SM.Meter } -- 拍子の指定 (小節の番号つき)
+-- | パート全体に 1 つずつある項目 (パートを読む間も、読み終えた後も使う)
+type InPart r =
+  ( meters :: Array { index :: Int, meter :: SM.Meter } -- 拍子の指定 (小節の番号つき)
   , key :: Maybe Int -- 最初の調号 (実音に直したもの)
   , clefs :: Map.Map Int String -- 五線の番号 → 最初の音部記号
   , shared :: Set.Set String -- 2 つの五線で同じ番号を使っている声部
-  }
+  | r
+  )
+
+-- | 読み取ったパート 1 つ
+type RPart = { insts :: Array Instrument, measures :: Array Measure | InPart () }
 
 -- | 小節を読む途中の状態。上の段は小節をまたいで持ち続けるもの、下の段は小節ごとに作り直すもの
 type Reading =
@@ -259,11 +261,7 @@ type Reading =
   , transpose :: Int -- 書かれた音から実音への半音の数 (移調楽器)
   , fifths :: Int -- 今の調号 (書かれたまま。トリルの隣の音を決めるのに使う)
   , slurs :: Map.Map String String -- かかっているスラー (番号 → 声部)
-  , meters :: Array { index :: Int, meter :: SM.Meter }
-  , key :: Maybe Int
-  , clefs :: Map.Map Int String
-  , shared :: Set.Set String
-  , index :: Int
+  , index :: Int -- 小節の番号
   -- 小節ごと
   , cursor :: Number -- 今の時刻 (小節の頭からのティック)
   , end :: Number -- cursor が一番進んだところ (= 小節の長さ)
@@ -272,7 +270,7 @@ type Reading =
   , notes :: List MNote -- 読んだ音 (新しい順。配列の末尾に足すと、長い小節で遅いため)
   , graces :: Array Grace -- まだ置いていない装飾音 (次の音を待っている)
   , stolen :: Number -- 今の音 (和音) の頭から、装飾音に使った長さ
-  | InMeasure ()
+  | InPart (InMeasure ())
   }
 
 -- | 装飾音 1 つ (和音なら、同時に鳴る音をまとめて 1 つ)。at と len は置くときに決める

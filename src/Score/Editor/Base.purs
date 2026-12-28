@@ -478,6 +478,13 @@ loadGlyphFont = loadGlyphFontImpl
 glyphFontSpec :: Number -> String
 glyphFontSpec space = show (space * 4.0) <> "px ScoreGlyphs, Bravura, \"Noto Music\", serif"
 
+-- | これから音楽記号を書く設定にする (五線の間隔、横の基準 "left"・"center"・"right")。縦の基準は、記号の原点の決まり (SMuFL) に合わせる
+useGlyphs :: D.Ctx -> Number -> String -> Effect Unit
+useGlyphs c space align = do
+  D.setFont c (glyphFontSpec space)
+  D.setTextAlign c align
+  D.setTextBaseline c "alphabetic"
+
 -- | ト音記号 (SMuFL の文字。音楽記号用フォント ScoreGlyphs の U+E050)
 gClef :: String
 gClef = "\xE050"

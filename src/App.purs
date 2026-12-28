@@ -432,14 +432,11 @@ setupSongFiles env pk songSel mml = do
   setupSheetNames
   setupSaveButtons env pk songSel mml
   fileMml <- D.qs "#fileMml"
-  D.on fileMml "change" \e -> do
-    let files = D.evFiles e
-    D.setValue fileMml "" -- 同じファイルをもう一度選べるようにする
-    for_ (A.head files) \f -> do
-      -- 編集中の曲が消えるので、変更があれば先に確かめる
-      dirty <- Ref.read env.songDirty
-      ok <- if dirty then D.confirm Txt.app.confirmDiscardForFile else pure true
-      when ok $ D.readFileBytes f (openFile env (D.fileName f))
+  D.onPickFile fileMml \f -> do
+    -- 編集中の曲が消えるので、変更があれば先に確かめる
+    dirty <- Ref.read env.songDirty
+    ok <- if dirty then D.confirm Txt.app.confirmDiscardForFile else pure true
+    when ok $ D.readFileBytes f (openFile env (D.fileName f))
 
 -- | 保存のボタン。どれも MML 欄の内容から作り、書き間違いがあれば知らせたうえで、読める部分だけを保存する。
 -- | MML・MIDI・MusicXML はその場で、PDF と TeX は (題名の対訳を読むことがあるので) 後から出来上がる
@@ -580,18 +577,15 @@ setupSoundSource = do
     remember v
     use =<< if v == "sf" then map _.font <$> Ref.read loaded else pure Nothing
   -- ファイルを開く: 読めたらすぐに切り替え、ブラウザにも保存する (保存できなくても、開いている間は使える)
-  D.on input "change" \e -> do
-    let files = D.evFiles e
-    D.setValue input ""
-    for_ (A.head files) \file -> do
-      option Txt.soundFont.loading
-      let blob = D.fileBlob file
-      register (D.fileName file) blob \font -> do
-        showErrors []
-        use (Just font)
-        remember "sf"
-        SF.storeSaved (D.fileName file) blob (D.setHidden removeButton false)
-          (\message -> showErrors [ Txt.soundFont.saveFailed { error: message } ])
+  D.onPickFile input \file -> do
+    option Txt.soundFont.loading
+    let blob = D.fileBlob file
+    register (D.fileName file) blob \font -> do
+      showErrors []
+      use (Just font)
+      remember "sf"
+      SF.storeSaved (D.fileName file) blob (D.setHidden removeButton false)
+        (\message -> showErrors [ Txt.soundFont.saveFailed { error: message } ])
   -- 保存を消す: 確認してから消し、FM 音源に戻す
   D.on removeButton "click" \_ -> do
     ok <- D.confirm Txt.soundFont.removeConfirm

@@ -532,6 +532,12 @@ noteOff eng v = loop 0 opCount \k -> do
 validVoice :: Int -> Boolean
 validVoice v = v >= 0 && v < numVoices
 
+-- | 鳴っているボイスすべてに、ボイスの番号と音色の番号を渡して f を行う
+eachSounding :: Engine -> (Int -> Int -> Effect Unit) -> Effect Unit
+eachSounding eng f = loop 0 numVoices \v -> do
+  a <- isActive eng v
+  when a $ f v =<< toIdx <$> rd eng.st (v * voiceStride + vPatch)
+
 -- ------------------------------------------------------------------ メッセージ
 -- | メインスレッドからのメッセージを処理する (Synth.Types.Msg を参照)。
 -- |   SetPatch  … 音色 1 つの更新。その音色で鳴っているボイスにも、すぐ反映する
@@ -544,18 +550,11 @@ handleMsg eng = case _ of
   -- 音色 1 つの差し替え。いまその音色で鳴っている音にも、すぐに反映する
   SetPatch id p -> do
     Ref.modify_ (M.insert id p) eng.patches
-    loop 0 numVoices \v -> do
-      a <- isActive eng v
-      pid <- rd eng.st (v * voiceStride + vPatch)
-      when (a && pid == toNumber id) $ applyPatch eng v p
+    eachSounding eng \v pid -> when (pid == id) $ applyPatch eng v p
   -- 音色バンク全体の差し替え
   SetPatches ps -> do
     Ref.write (bankMap ps) eng.patches
-    loop 0 numVoices \v -> do
-      a <- isActive eng v
-      when a do
-        pid <- rd eng.st (v * voiceStride + vPatch)
-        applyPatch eng v =<< patchOf eng (toIdx pid)
+    eachSounding eng \v pid -> applyPatch eng v =<< patchOf eng pid
   Events evs -> enqueue eng evs
   -- 指定したボイスの予約を取り消し、鳴っている音を離す
   Stop vs -> do

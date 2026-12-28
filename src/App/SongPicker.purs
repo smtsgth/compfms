@@ -316,8 +316,7 @@ listBlock pk { byKey, act, cur } name title keys = do
   box <- D.element "div" "plist"
   D.setClass box "on" (name == act)
   head <- D.element "div" "plhead"
-  toggle <- D.element "button" "pltoggle"
-  D.setText toggle title
+  toggle <- D.textElement "button" "pltoggle" title
   D.setTitle toggle Txt.songPicker.listToggleTip
   songs <- D.element "div" "plsongs"
   D.setData songs "list" name -- 描き直しても、リストごとのスクロール位置を戻せるようにする印
@@ -341,8 +340,7 @@ listBlock pk { byKey, act, cur } name title keys = do
   -- リスト全体の長さ (このアプリにある曲の合計)
   appendLength head (sum (map _.seconds entries))
   when (name == act) do
-    mark <- D.element "span" "pltarget"
-    D.setText mark Txt.songPicker.listTarget
+    mark <- D.textElement "span" "pltarget" Txt.songPicker.listTarget
     D.setTitle mark Txt.songPicker.listTargetTip
     D.appendChild head mark
   -- リストの再生: 自動で次の曲へ進む設定 (#chkList) も入れて、最初の (このアプリにある) 曲から始める
@@ -780,14 +778,10 @@ importButton ui label title append = do
   D.setAttr input "accept" ".json,application/json"
   D.setHidden input true
   D.appendChild button input
-  D.on input "change" \e -> do
-    let files = D.evFiles e
-    -- 同じファイルをもう一度選んでも change が届くように、空に戻しておく
-    D.setValue input ""
-    for_ (A.head files) \f -> D.readFileBytes f \bytes ->
-      case parsePlaylist (D.decodeUtf8 bytes) of
-        Nothing -> D.alert Txt.songPicker.importInvalid
-        Just songs -> importSongs ui append songs
+  D.onPickFile input \f -> D.readFileBytes f \bytes ->
+    case parsePlaylist (D.decodeUtf8 bytes) of
+      Nothing -> D.alert Txt.songPicker.importInvalid
+      Just songs -> importSongs ui append songs
   pure button
 
 -- | 読み込んだ曲を曲リストに入れる (append なら、入っていない曲を後ろに足す)。
@@ -823,9 +817,7 @@ playlistRow ui { byKey, ks, cur } i k = do
   row <- D.element "div" "songrow"
   D.setClass row "plrow" true
   -- 何曲目か
-  num <- D.element "span" "num"
-  D.setText num (show (i + 1))
-  D.appendChild row num
+  D.appendChild row =<< D.textElement "span" "num" (show (i + 1))
   grip <- dragGrip ui row i
   D.appendChild row grip
   -- 曲名の釦。こちらは「すべての曲」と違い、押すと、その曲から順に再生を始める
@@ -854,8 +846,7 @@ playlistRow ui { byKey, ks, cur } i k = do
 -- | つかんで上下にドラッグすると行を並べ替えるつまみ (マウス・タッチ両方)
 dragGrip :: Dialog -> D.Element -> Int -> Effect D.Element
 dragGrip ui row i = do
-  grip <- D.element "span" "grip"
-  D.setText grip "⠿"
+  grip <- D.textElement "span" "grip" "⠿"
   D.setTitle grip Txt.songPicker.dragTip
   dragTo <- Ref.new i
   let

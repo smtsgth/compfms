@@ -102,9 +102,7 @@ changed :: Env -> Boolean -> Effect Unit
 changed env noExport = do
   -- 音符は時刻順に並んでいる前提の処理が多いので、まず並べ直す
   Ref.modify_ (\st -> st { score = st.score { parts = map SM.sortNotes st.score.parts } }) env.st
-  refreshParts env
-  refreshInspector env
-  updateStatus env
+  refreshPanels env
   updateSize env
   render env
   -- 続けて編集している間は待ち時間を延ばし、手が止まってから 1 回だけ書き戻す
@@ -300,6 +298,13 @@ afterLenChange env = do
 
 -- ================================================================== 画面の表示の更新
 
+-- | 楽譜のまわりの表示 (パートの一覧、選んでいるパートの設定、下の状態の行とツールバー) を、今の楽譜に合わせる
+refreshPanels :: Env -> Effect Unit
+refreshPanels env = do
+  refreshParts env
+  refreshInspector env
+  updateStatus env
+
 -- | キャンバスのマウスカーソルの形を変える
 setCursorStyle :: Env -> String -> Effect Unit
 setCursorStyle env s = D.setStyle env.canvas "cursor" s
@@ -311,10 +316,8 @@ selectPart env i keepScroll = do
   unless (i == st.cur) do
     let cur = clampI 0 (A.length st.score.parts - 1) i
     Ref.write st { cur = cur, sel = Set.empty } env.st
-    refreshParts env
-    refreshInspector env
+    refreshPanels env
     render env
-    updateStatus env
     unless keepScroll do
       v <- getView env
       let y = header + toN cur * staffH

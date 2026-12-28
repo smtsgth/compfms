@@ -28,7 +28,7 @@ import Data.String.CodeUnits as SCU
 import Data.Tuple (Tuple(..), snd)
 import Effect (Effect)
 import Mml as Mml
-import Score.Editor.Base (Shape, St, View, barTicks, clefOf, curKeyOf, eighth, glyphFontSpec, headBlack, header, headOff, keySigStep, keySigX, ls, meterX, midLine, shapesOf, songEnd, staffLines, staffSpan, staffTop, tpq, uiFont)
+import Score.Editor.Base (Shape, St, View, barTicks, clefOf, curKeyOf, eighth, headBlack, header, headOff, keySigStep, keySigX, ls, meterX, midLine, shapesOf, songEnd, staffLines, staffSpan, staffTop, tpq, uiFont, useGlyphs)
 import Score.Editor.Draw (Item, beamGroups, drawClefKey, drawItems, drawMeter, drumItems, headShifts, itemUp, lowerBound, melodyItems)
 import Score.Model as SM
 import UiText as Txt
@@ -415,9 +415,7 @@ aboveY = 9.0
 -- | テンポ (♩ = 120)。♩ は、符頭の記号と線で描く
 drawTempo :: D.Ctx -> Number -> Number -> Number -> Effect Unit
 drawTempo c x y bpm = do
-  D.setFont c (glyphFontSpec (ls * 0.7))
-  D.setTextAlign c "left"
-  D.setTextBaseline c "alphabetic"
+  useGlyphs c (ls * 0.7) "left"
   D.fillText c headBlack x (y - 2.0)
   D.fillRect c (x + 5.0) (y - 14.0) 0.8 12.0
   D.setFont c (uiFont "bold 9.5px")
