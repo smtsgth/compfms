@@ -435,26 +435,6 @@
         ["Poissons d'or", "Goldfish"]
       ]
     },
-    "ravel-tombeau-orch-": {
-      "original": "Le tombeau de Couperin (orchestre) : {n}. ", "english": "Le tombeau de Couperin (orchestral version): No. {n} ",
-      "pieces": [
-        ["Prélude", "Prelude"],
-        ["Forlane", "Forlane"],
-        ["Menuet", "Minuet"],
-        ["Rigaudon", "Rigaudon"]
-      ]
-    },
-    "ravel-tombeau-": {
-      "original": "Le tombeau de Couperin, M. 68 : {n}. ", "english": "Le tombeau de Couperin, M. 68: No. {n} ",
-      "pieces": [
-        ["Prélude", "Prelude"],
-        ["Fugue", "Fugue"],
-        ["Forlane", "Forlane"],
-        ["Rigaudon", "Rigaudon"],
-        ["Menuet", "Minuet"],
-        ["Toccata", "Toccata"]
-      ]
-    },
     "mendelssohn-msnd-": {
       "original": "Ein Sommernachtstraum ", "english": "A Midsummer Night's Dream, ",
       "pieces": [

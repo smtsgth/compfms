@@ -138,7 +138,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/App/SongPicker.purs` | タブ付きの曲選択画面 (「曲を選ぶ…」ボタン。上段は作曲者、下段はその作曲者のグループ。曲名・読み・作曲者で絞り込み。曲の長さも表示。読みの表示は「読み」の釦で切り替え) と曲リスト (プレイリスト。先頭の「★ 曲リスト」タブ。曲の ＋ または「このタブの曲を全て追加」で追加、行の ⠿ をドラッグまたは ▲▼ で並べ替え、🔀 でシャッフル、✕ で削除。ブラウザに保存。「名前を付けて保存」で複数の曲リストを名前付きで残せる。「JSON で書き出す」「JSON を読み込む」でファイルにも保存・復元できる。保存した曲リストや JSON は「追加で読み込む」でいまのリストの後ろに足せる。「リスト再生」で続けて再生) |
 | `tools/make_readings.py` | `songs/index.json` の、まだ読み (`reading`) か作曲者のない曲に書き足す。すでにある読みは書き換えない (`--check` で漢字の残りと表との違いを確かめる。内蔵曲の分は `src/Songs/index.json` に直接書く) |
 | `tools/make_titles.py` | `songs/titles.json` (曲名・作曲者名の原題と英語。楽譜の PDF / TeX で使う) を作る。クラシック曲を足したら `tools/data/titles.json` に題名を書き足して実行する |
-| `tools/data/` | 上の 2 つと `make_credits.py` が使う表。`composers.json` 作曲者 (読み・正式名・生没年・原名・英語)、`readings.json` 曲名の言葉の読み、`titles.json` 原題と英語の題、`sources.json` 出典と権利。ほかに `corpus.json` (`corpus_to_midi.py` が取り出す曲) 、`tombeau.json` (`orchestrate_tombeau.mjs` の楽器と、区間ごとの割り振り)、`test_songs.json` (`test.mjs` が比べる内蔵曲の記録) |
+| `tools/data/` | 上の 2 つと `make_credits.py` が使う表。`composers.json` 作曲者 (読み・正式名・生没年・原名・英語)、`readings.json` 曲名の言葉の読み、`titles.json` 原題と英語の題、`sources.json` 出典と権利。ほかに `corpus.json` (`corpus_to_midi.py` が取り出す曲) 、`test_songs.json` (`test.mjs` が比べる内蔵曲の記録) |
 | `src/App/Keyboard.purs` | 鍵盤・ドラムパッド・PC キーボードでの演奏 |
 | `src/SoundFont.purs` / `.js` | SoundFont (`.sf2`) の読み込みと、その波形での演奏 (Web Audio のノードで鳴らす)。開くときは一覧表だけを読み、波形は鳴らす前に必要な分だけを読む |
 | `src/Audio.purs` / `.js` | オーディオグラフの組み立てとワークレットへの接続、オシロスコープ、WAV 書き出し (16bit PCM への変換を含む)。JS は Web Audio API の呼び出しと、束ねたワークレットの JS・`.wasm` の埋め込み |
@@ -241,11 +241,6 @@ node tools/compose_acid_jazz.mjs   # songs/aj-*.mml と songs/index.json、CREDI
 ```
 
 `.mml` を直接直した場合は、このスクリプトを実行すると上書きされます。
-
-## クープランの墓 管弦楽版 (`songs/ravel-tombeau-orch-*.mml`)
-
-ピアノ版 (`ravel-tombeau-1,3,5,4.mml`) の音を、ラヴェルの管弦楽版に近い編成に割り振った 4 曲です。`npm run build` のあと `node tools/orchestrate_tombeau.mjs` で作り直せます (区間ごとの楽器はこのファイルの表)。
-音の高さと時刻はピアノ版のままで、楽器の割り振りはこのプロジェクトで決めたものです。ラヴェルの総譜の写しではありません。
 
 ## 全曲版の曲 (`songs/`)
 
