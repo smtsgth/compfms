@@ -202,7 +202,7 @@
     "bizet-habanera": ["Carmen : L'amour est un oiseau rebelle (Habanera)", "Carmen: Habanera"],
     "bizet-toreador": ["Carmen : Votre toast, je peux vous le rendre (Chanson du toréador)", "Carmen: Toreador Song"],
     "bizet-arlesienne-minuet": ["L'Arlésienne : Menuet", "L'Arlésienne: Minuet"],
-    "dvorak-humoresque": ["Humoreska Ges dur, op. 101 č. 7", "Humoresque in G-flat major, Op. 101 No. 7"],
+    "dvorak-op101-5": ["Humoreska a moll, op. 101 č. 5", "Humoresque in A minor, Op. 101 No. 5"],
     "dvorak-sym9": ["Symfonie č. 9 e moll „Z nového světa“, op. 95", "Symphony No. 9 in E minor, Op. 95 “From the New World”"],
     "dvorak-sym9-1": ["Symfonie č. 9 e moll „Z nového světa“, op. 95, 1. věta", "Symphony No. 9 in E minor, Op. 95 “From the New World”, 1st movement"],
     "dvorak-largo": ["Symfonie č. 9 e moll „Z nového světa“, op. 95, 2. věta: Largo", "Symphony No. 9 in E minor, Op. 95 “From the New World”, 2nd movement: Largo"],
@@ -433,6 +433,17 @@
         ["Cloches à travers les feuilles", "Bells through the Leaves"],
         ["Et la lune descend sur le temple qui fut", "And the Moon Descends on the Temple That Was"],
         ["Poissons d'or", "Goldfish"]
+      ]
+    },
+    "ravel-tombeau-": {
+      "original": "Le tombeau de Couperin, M. 68 : {n}. ", "english": "Le tombeau de Couperin, M. 68: No. {n} ",
+      "pieces": [
+        ["Prélude", "Prelude"],
+        ["Fugue", "Fugue"],
+        ["Forlane", "Forlane"],
+        ["Rigaudon", "Rigaudon"],
+        ["Menuet", "Minuet"],
+        ["Toccata", "Toccata"]
       ]
     },
     "mendelssohn-msnd-": {
