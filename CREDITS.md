@@ -91,12 +91,12 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 即興曲 Op. 90-1 ハ短調 D 899-1 | `songs/schubert-d899-1.mml` |
-| 即興曲 Op. 90-2 変ホ長調 D 899-2 | `songs/schubert-d899-2.mml` |
-| 即興曲 Op. 90-4 変イ長調 D 899-4 | `songs/schubert-d899-4.mml` |
-| 即興曲 Op. 142-1 ヘ短調 D 935-1 | `songs/schubert-d935-1.mml` |
-| 即興曲 Op. 142-3 変ロ長調 D 935-3 (「ロザムンデ」の主題による変奏曲) | `songs/schubert-d935-3.mml` |
-| 楽興の時 第 1 番 D 780-1 (Op. 94-1) | `songs/schubert-d780-1.mml` |
+| 即興曲 Op. 90 No. 1 ハ短調 D 899 No. 1 | `songs/schubert-d899-1.mml` |
+| 即興曲 Op. 90 No. 2 変ホ長調 D 899 No. 2 | `songs/schubert-d899-2.mml` |
+| 即興曲 Op. 90 No. 4 変イ長調 D 899 No. 4 | `songs/schubert-d899-4.mml` |
+| 即興曲 Op. 142 No. 1 ヘ短調 D 935 No. 1 | `songs/schubert-d935-1.mml` |
+| 即興曲 Op. 142 No. 3 変ロ長調 D 935 No. 3 (「ロザムンデ」の主題による変奏曲) | `songs/schubert-d935-3.mml` |
+| 楽興の時 第 1 番 D 780 No. 1 (Op. 94 No. 1) | `songs/schubert-d780-1.mml` |
 | ピアノソナタ 第 13 番 イ長調 D 664 第 1 楽章 | `songs/schubert-d664-1.mml` |
 | ピアノソナタ 第 13 番 イ長調 D 664 第 2 楽章 | `songs/schubert-d664-2.mml` |
 | ピアノソナタ 第 13 番 イ長調 D 664 第 3 楽章 | `songs/schubert-d664-3.mml` |
@@ -127,14 +127,14 @@
 |---|---|
 | ピアノソナタ 第 8 番 「悲愴」 Op. 13 第 1 楽章 | `songs/beethoven-ps08-1.mml` |
 | ピアノソナタ 第 8 番 「悲愴」 Op. 13 第 3 楽章 | `songs/beethoven-ps08-3.mml` |
-| ピアノソナタ 第 14 番 「月光」 Op. 27-2 第 3 楽章 | `songs/beethoven-ps14-3.mml` |
-| ピアノソナタ 第 17 番 「テンペスト」 Op. 31-2 第 1 楽章 | `songs/beethoven-ps17-1.mml` |
-| ピアノソナタ 第 17 番 「テンペスト」 Op. 31-2 第 2 楽章 | `songs/beethoven-ps17-2.mml` |
-| ピアノソナタ 第 17 番 「テンペスト」 Op. 31-2 第 3 楽章 | `songs/beethoven-ps17-3.mml` |
-| ピアノソナタ 第 18 番 「狩」 Op. 31-3 第 1 楽章 | `songs/beethoven-ps18-1.mml` |
-| ピアノソナタ 第 18 番 「狩」 Op. 31-3 第 2 楽章 | `songs/beethoven-ps18-2.mml` |
-| ピアノソナタ 第 18 番 「狩」 Op. 31-3 第 3 楽章 | `songs/beethoven-ps18-3.mml` |
-| ピアノソナタ 第 18 番 「狩」 Op. 31-3 第 4 楽章 | `songs/beethoven-ps18-4.mml` |
+| ピアノソナタ 第 14 番 「月光」 Op. 27 No. 2 第 3 楽章 | `songs/beethoven-ps14-3.mml` |
+| ピアノソナタ 第 17 番 「テンペスト」 Op. 31 No. 2 第 1 楽章 | `songs/beethoven-ps17-1.mml` |
+| ピアノソナタ 第 17 番 「テンペスト」 Op. 31 No. 2 第 2 楽章 | `songs/beethoven-ps17-2.mml` |
+| ピアノソナタ 第 17 番 「テンペスト」 Op. 31 No. 2 第 3 楽章 | `songs/beethoven-ps17-3.mml` |
+| ピアノソナタ 第 18 番 「狩」 Op. 31 No. 3 第 1 楽章 | `songs/beethoven-ps18-1.mml` |
+| ピアノソナタ 第 18 番 「狩」 Op. 31 No. 3 第 2 楽章 | `songs/beethoven-ps18-2.mml` |
+| ピアノソナタ 第 18 番 「狩」 Op. 31 No. 3 第 3 楽章 | `songs/beethoven-ps18-3.mml` |
+| ピアノソナタ 第 18 番 「狩」 Op. 31 No. 3 第 4 楽章 | `songs/beethoven-ps18-4.mml` |
 | ピアノソナタ 第 21 番 「ワルトシュタイン」 Op. 53 第 1 楽章 | `songs/beethoven-ps21-1.mml` |
 | ピアノソナタ 第 21 番 「ワルトシュタイン」 Op. 53 第 2 楽章 | `songs/beethoven-ps21-2.mml` |
 | ピアノソナタ 第 21 番 「ワルトシュタイン」 Op. 53 第 3 楽章 | `songs/beethoven-ps21-3.mml` |
@@ -154,22 +154,22 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 冬の旅 第 1 曲「おやすみ」 D 911-1 | `songs/schubert-winterreise-01.mml` |
-| 冬の旅 第 4 曲「凍結」 D 911-4 | `songs/schubert-winterreise-04.mml` |
-| 冬の旅 第 5 曲「菩提樹」 D 911-5 | `songs/schubert-winterreise-05.mml` |
-| 冬の旅 第 6 曲「あふれる涙」 D 911-6 | `songs/schubert-winterreise-06.mml` |
-| 冬の旅 第 8 曲「回想」 D 911-8 | `songs/schubert-winterreise-08.mml` |
-| 冬の旅 第 9 曲「鬼火」 D 911-9 | `songs/schubert-winterreise-09.mml` |
-| 冬の旅 第 11 曲「春の夢」 D 911-11 | `songs/schubert-winterreise-11.mml` |
-| 冬の旅 第 13 曲「郵便馬車」 D 911-13 | `songs/schubert-winterreise-13.mml` |
-| 冬の旅 第 14 曲「霜おく頭」 D 911-14 | `songs/schubert-winterreise-14.mml` |
-| 冬の旅 第 15 曲「からす」 D 911-15 | `songs/schubert-winterreise-15.mml` |
-| 冬の旅 第 16 曲「最後の希望」 D 911-16 | `songs/schubert-winterreise-16.mml` |
-| 冬の旅 第 19 曲「まぼろし」 D 911-19 | `songs/schubert-winterreise-19.mml` |
-| 冬の旅 第 20 曲「道しるべ」 D 911-20 | `songs/schubert-winterreise-20.mml` |
-| 冬の旅 第 21 曲「宿」 D 911-21 | `songs/schubert-winterreise-21.mml` |
-| 冬の旅 第 23 曲「幻の太陽」 D 911-23 | `songs/schubert-winterreise-23.mml` |
-| 冬の旅 第 24 曲「辻音楽師」 D 911-24 | `songs/schubert-winterreise-24.mml` |
+| 冬の旅 第 1 曲「おやすみ」 D 911 No. 1 | `songs/schubert-winterreise-01.mml` |
+| 冬の旅 第 4 曲「凍結」 D 911 No. 4 | `songs/schubert-winterreise-04.mml` |
+| 冬の旅 第 5 曲「菩提樹」 D 911 No. 5 | `songs/schubert-winterreise-05.mml` |
+| 冬の旅 第 6 曲「あふれる涙」 D 911 No. 6 | `songs/schubert-winterreise-06.mml` |
+| 冬の旅 第 8 曲「回想」 D 911 No. 8 | `songs/schubert-winterreise-08.mml` |
+| 冬の旅 第 9 曲「鬼火」 D 911 No. 9 | `songs/schubert-winterreise-09.mml` |
+| 冬の旅 第 11 曲「春の夢」 D 911 No. 11 | `songs/schubert-winterreise-11.mml` |
+| 冬の旅 第 13 曲「郵便馬車」 D 911 No. 13 | `songs/schubert-winterreise-13.mml` |
+| 冬の旅 第 14 曲「霜おく頭」 D 911 No. 14 | `songs/schubert-winterreise-14.mml` |
+| 冬の旅 第 15 曲「からす」 D 911 No. 15 | `songs/schubert-winterreise-15.mml` |
+| 冬の旅 第 16 曲「最後の希望」 D 911 No. 16 | `songs/schubert-winterreise-16.mml` |
+| 冬の旅 第 19 曲「まぼろし」 D 911 No. 19 | `songs/schubert-winterreise-19.mml` |
+| 冬の旅 第 20 曲「道しるべ」 D 911 No. 20 | `songs/schubert-winterreise-20.mml` |
+| 冬の旅 第 21 曲「宿」 D 911 No. 21 | `songs/schubert-winterreise-21.mml` |
+| 冬の旅 第 23 曲「幻の太陽」 D 911 No. 23 | `songs/schubert-winterreise-23.mml` |
+| 冬の旅 第 24 曲「辻音楽師」 D 911 No. 24 | `songs/schubert-winterreise-24.mml` |
 
 ### シューマン 子供の情景 — ローベルト・シューマン (Robert Schumann, 1810–1856) / DCMLab (13 曲)
 
@@ -193,9 +193,9 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 異郷にて (リーダークライス Op. 39-1) | `songs/schumann-op39-1.mml` |
-| 月の夜 (リーダークライス Op. 39-5) | `songs/schumann-op39-5.mml` |
-| 春の夜 (リーダークライス Op. 39-12) | `songs/schumann-op39-12.mml` |
+| 異郷にて (リーダークライス Op. 39 No. 1) | `songs/schumann-op39-1.mml` |
+| 月の夜 (リーダークライス Op. 39 No. 5) | `songs/schumann-op39-5.mml` |
+| 春の夜 (リーダークライス Op. 39 No. 12) | `songs/schumann-op39-12.mml` |
 
 ### ドビュッシー 前奏曲集 第 1 巻 — クロード・ドビュッシー (Claude Debussy, 1862–1918) / DCMLab (12 曲)
 
@@ -278,9 +278,9 @@
 | 曲名 | ファイル |
 |---|---|
 | ピアノソナタ 第 8 番 「悲愴」 Op. 13 第 2 楽章 | `songs/beethoven-ps08-2.mml` |
-| ピアノソナタ 第 14 番 「月光」 Op. 27-2 第 2 楽章 | `songs/beethoven-ps14-2.mml` |
-| ピアノソナタ 第 20 番 Op. 49-2 第 1 楽章 | `songs/beethoven-ps20-1.mml` |
-| ピアノソナタ 第 20 番 Op. 49-2 第 2 楽章 | `songs/beethoven-ps20-2.mml` |
+| ピアノソナタ 第 14 番 「月光」 Op. 27 No. 2 第 2 楽章 | `songs/beethoven-ps14-2.mml` |
+| ピアノソナタ 第 20 番 Op. 49 No. 2 第 1 楽章 | `songs/beethoven-ps20-1.mml` |
+| ピアノソナタ 第 20 番 Op. 49 No. 2 第 2 楽章 | `songs/beethoven-ps20-2.mml` |
 | ピアノソナタ 第 23 番 「熱情」 Op. 57 第 2 楽章 | `songs/beethoven-ps23-2.mml` |
 | ピアノソナタ 第 23 番 「熱情」 Op. 57 第 3 楽章 | `songs/beethoven-ps23-3.mml` |
 | ピアノソナタ 第 30 番 Op. 109 第 2 楽章 | `songs/beethoven-ps30-2.mml` |
@@ -297,7 +297,7 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 山の魔王の宮殿にて Op. 46-4 (グリーグ「ペール・ギュント」) | `songs/grieg-mountain-king.mml` |
+| 山の魔王の宮殿にて Op. 46 No. 4 (グリーグ「ペール・ギュント」) | `songs/grieg-mountain-king.mml` |
 
 ### サティ 名曲 — エリック・サティ (Erik Satie, 1866–1925) / Mutopia Project (2 曲)
 
@@ -310,20 +310,20 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 即興曲 Op. 90-3 変ト長調 D 899-3 | `songs/schubert-d899-3.mml` |
-| 即興曲 Op. 142-2 変イ長調 D 935-2 | `songs/schubert-d935-2.mml` |
-| 即興曲 Op. 142-4 ヘ短調 D 935-4 | `songs/schubert-d935-4.mml` |
+| 即興曲 Op. 90 No. 3 変ト長調 D 899 No. 3 | `songs/schubert-d899-3.mml` |
+| 即興曲 Op. 142 No. 2 変イ長調 D 935 No. 2 | `songs/schubert-d935-2.mml` |
+| 即興曲 Op. 142 No. 4 ヘ短調 D 935 No. 4 | `songs/schubert-d935-4.mml` |
 | ハンガリーのメロディー ロ短調 D 817 | `songs/schubert-d817.mml` |
-| 軍隊行進曲 第 2 番 D 733-2 (Op. 51-2) | `songs/schubert-d733-2.mml` |
-| 軍隊行進曲 第 3 番 D 733-3 (Op. 51-3) | `songs/schubert-d733-3.mml` |
+| 軍隊行進曲 第 2 番 D 733 No. 2 (Op. 51 No. 2) | `songs/schubert-d733-2.mml` |
+| 軍隊行進曲 第 3 番 D 733 No. 3 (Op. 51 No. 3) | `songs/schubert-d733-3.mml` |
 
 ### シューベルト 名曲 — フランツ・シューベルト (Franz Schubert, 1797–1828) / Mutopia Project (5 曲)
 
 | 曲名 | ファイル |
 |---|---|
 | アヴェ・マリア (エレンの歌 第 3 番 D 839) | `songs/schubert-ave-maria.mml` |
-| 軍隊行進曲 第 1 番 D 733-1 (Op. 51-1) | `songs/schubert-marche-militaire.mml` |
-| 楽興の時 第 3 番 D 780-3 (Op. 94-3) | `songs/schubert-moment-musical-3.mml` |
+| 軍隊行進曲 第 1 番 D 733 No. 1 (Op. 51 No. 1) | `songs/schubert-marche-militaire.mml` |
+| 楽興の時 第 3 番 D 780 No. 3 (Op. 94 No. 3) | `songs/schubert-moment-musical-3.mml` |
 | 野ばら D 257 | `songs/schubert-heidenroeslein.mml` |
 | 弦楽四重奏曲 第 12 番 ハ短調「四重奏断章」 D 703 | `songs/schubert-d703.mml` |
 
@@ -334,16 +334,16 @@
 | 魔王 D 328 (Op. 1) | `songs/schubert-erlkoenig.mml` |
 | ます D 550 (Op. 32) | `songs/schubert-forelle.mml` |
 | 糸を紡ぐグレートヒェン D 118 (Op. 2) | `songs/schubert-gretchen.mml` |
-| 子守歌 D 498 (Op. 98-2) | `songs/schubert-wiegenlied.mml` |
-| 音楽に寄せて D 547 (Op. 88-4) | `songs/schubert-an-die-musik.mml` |
-| 死と乙女 D 531 (Op. 7-3) | `songs/schubert-tod-maedchen.mml` |
-| 春の想い D 686 (Op. 20-2) | `songs/schubert-fruehlingsglaube.mml` |
-| ミューズの子 D 764 (Op. 92-1) | `songs/schubert-musensohn.mml` |
+| 子守歌 D 498 (Op. 98 No. 2) | `songs/schubert-wiegenlied.mml` |
+| 音楽に寄せて D 547 (Op. 88 No. 4) | `songs/schubert-an-die-musik.mml` |
+| 死と乙女 D 531 (Op. 7 No. 3) | `songs/schubert-tod-maedchen.mml` |
+| 春の想い D 686 (Op. 20 No. 2) | `songs/schubert-fruehlingsglaube.mml` |
+| ミューズの子 D 764 (Op. 92 No. 1) | `songs/schubert-musensohn.mml` |
 | 水の上で歌う D 774 (Op. 72) | `songs/schubert-auf-dem-wasser.mml` |
-| 君は憩い D 776 (Op. 59-3) | `songs/schubert-du-bist-die-ruh.mml` |
-| 夜と夢 D 827 (Op. 43-2) | `songs/schubert-nacht-und-traeume.mml` |
+| 君は憩い D 776 (Op. 59 No. 3) | `songs/schubert-du-bist-die-ruh.mml` |
+| 夜と夢 D 827 (Op. 43 No. 2) | `songs/schubert-nacht-und-traeume.mml` |
 | 春に D 882 | `songs/schubert-im-fruehling.mml` |
-| シルヴィアに D 891 (Op. 106-4) | `songs/schubert-sylvia.mml` |
+| シルヴィアに D 891 (Op. 106 No. 4) | `songs/schubert-sylvia.mml` |
 | 岩の上の羊飼い D 965 (Op. 129) | `songs/schubert-hirt.mml` |
 
 ### シューマン 名曲 — ローベルト・シューマン (Robert Schumann, 1810–1856) / Mutopia Project (4 曲)
@@ -353,7 +353,7 @@
 | トロイメライ (子供の情景 Op. 15 第 7 曲) | `songs/schumann-traumerei.mml` |
 | 見知らぬ国 (子供の情景 Op. 15 第 1 曲) | `songs/schumann-fremde-laender.mml` |
 | 楽しき農夫 (ユーゲントアルバム Op. 68 第 10 曲) | `songs/schumann-op68-10.mml` |
-| ロマンス 嬰ヘ長調 Op. 28-2 | `songs/schumann-op28-2.mml` |
+| ロマンス 嬰ヘ長調 Op. 28 No. 2 | `songs/schumann-op28-2.mml` |
 
 ### シューマン 子供のためのアルバム — ローベルト・シューマン (Robert Schumann, 1810–1856) / Mutopia Project (19 曲)
 
@@ -383,20 +383,20 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 献呈 (ミルテの花 Op. 25-1) | `songs/schumann-widmung.mml` |
-| 自由な心 (ミルテの花 Op. 25-2) | `songs/schumann-freisinn.mml` |
-| 君は花のよう (ミルテの花 Op. 25-24) | `songs/schumann-blume.mml` |
-| 私は恨まない (詩人の恋 Op. 48-7) | `songs/schumann-grolle-nicht.mml` |
+| 献呈 (ミルテの花 Op. 25 No. 1) | `songs/schumann-widmung.mml` |
+| 自由な心 (ミルテの花 Op. 25 No. 2) | `songs/schumann-freisinn.mml` |
+| 君は花のよう (ミルテの花 Op. 25 No. 24) | `songs/schumann-blume.mml` |
+| 私は恨まない (詩人の恋 Op. 48 No. 7) | `songs/schumann-grolle-nicht.mml` |
 
 ### ショパン 名曲 — フレデリック・ショパン (Frédéric Chopin, 1810–1849) / Mutopia Project (5 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| 子犬のワルツ 作品 64-1 | `songs/chopin-valse-op64-1.mml` |
-| ノクターン 第 2 番 作品 9-2 | `songs/chopin-nocturne-op9-2.mml` |
+| 子犬のワルツ Op. 64 No. 1 | `songs/chopin-valse-op64-1.mml` |
+| ノクターン 第 2 番 Op. 9 No. 2 | `songs/chopin-nocturne-op9-2.mml` |
 | 幻想即興曲 Op. 66 | `songs/chopin-fantaisie-impromptu.mml` |
-| 雨だれの前奏曲 (作品 28-15) | `songs/chopin-prelude-15.mml` |
-| 前奏曲 第 7 番 作品 28-7 | `songs/chopin-prelude-7.mml` |
+| 雨だれの前奏曲 (Op. 28 No. 15) | `songs/chopin-prelude-15.mml` |
+| 前奏曲 第 7 番 Op. 28 No. 7 | `songs/chopin-prelude-7.mml` |
 
 ### ショパン 練習曲 — フレデリック・ショパン (Frédéric Chopin, 1810–1849) / Mutopia Project (1 曲)
 
@@ -677,7 +677,7 @@
 
 | 曲名 | ファイル |
 |---|---|
-| ワルツ 第 15 番 作品 39-15 | `songs/brahms-waltz-15.mml` |
+| ワルツ 第 15 番 Op. 39 No. 15 | `songs/brahms-waltz-15.mml` |
 
 ### ヘンデル オルガン曲 — ゲオルク・フリードリヒ・ヘンデル (George Frideric Handel, 1685–1759) / Mutopia Project (1 曲)
 
@@ -689,7 +689,7 @@
 
 | 曲名 | ファイル |
 |---|---|
-| ピアノソナタ 第 14 番 「月光」 Op. 27-2 第 1 楽章 | `songs/beethoven-ps14-1.mml` |
+| ピアノソナタ 第 14 番 「月光」 Op. 27 No. 2 第 1 楽章 | `songs/beethoven-ps14-1.mml` |
 
 ### ベートーヴェン 名曲 — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / Mutopia Project (27 曲)
 
@@ -733,25 +733,25 @@
 
 | 曲名 | ファイル |
 |---|---|
-| スケルツォ ホ短調 Op. 16-2 | `songs/mendelssohn-op16-2.mml` |
+| スケルツォ ホ短調 Op. 16 No. 2 | `songs/mendelssohn-op16-2.mml` |
 | 弦楽八重奏曲 変ホ長調 Op. 20 第 1 楽章 | `songs/mendelssohn-octet-1.mml` |
 
 ### メンデルスゾーン 無言歌集 — フェリックス・メンデルスゾーン (Felix Mendelssohn Bartholdy, 1809–1847) / Mutopia Project (6 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| 無言歌集 第 1 巻 Op. 19-5 嬰ヘ短調「不安」 | `songs/mendelssohn-op19-5.mml` |
-| 無言歌集 第 1 巻 Op. 19-6 ト短調「ヴェネツィアの舟歌 第 1」 | `songs/mendelssohn-op19-6.mml` |
-| 無言歌集 第 2 巻 Op. 30-6 嬰ヘ短調「ヴェネツィアの舟歌 第 2」 | `songs/mendelssohn-op30-6.mml` |
-| 無言歌集 第 4 巻 Op. 53-5 イ短調「民謡」 | `songs/mendelssohn-op53-5.mml` |
-| 無言歌集 第 7 巻 Op. 85-1 ヘ長調「夢」 | `songs/mendelssohn-op85-1.mml` |
-| 無言歌集 第 8 巻 Op. 102-3 ハ長調「タランテラ」 | `songs/mendelssohn-op102-3.mml` |
+| 無言歌集 第 1 巻 Op. 19 No. 5 嬰ヘ短調「不安」 | `songs/mendelssohn-op19-5.mml` |
+| 無言歌集 第 1 巻 Op. 19 No. 6 ト短調「ヴェネツィアの舟歌 第 1」 | `songs/mendelssohn-op19-6.mml` |
+| 無言歌集 第 2 巻 Op. 30 No. 6 嬰ヘ短調「ヴェネツィアの舟歌 第 2」 | `songs/mendelssohn-op30-6.mml` |
+| 無言歌集 第 4 巻 Op. 53 No. 5 イ短調「民謡」 | `songs/mendelssohn-op53-5.mml` |
+| 無言歌集 第 7 巻 Op. 85 No. 1 ヘ長調「夢」 | `songs/mendelssohn-op85-1.mml` |
+| 無言歌集 第 8 巻 Op. 102 No. 3 ハ長調「タランテラ」 | `songs/mendelssohn-op102-3.mml` |
 
 ### モーツァルト 名曲 — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / Mutopia Project (32 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| トルコ行進曲 (ピアノソナタ K.331 第 3 楽章) | `songs/mozart-k331-3.mml` |
+| トルコ行進曲 (ピアノソナタ K. 331 第 3 楽章) | `songs/mozart-k331-3.mml` |
 | アイネ・クライネ・ナハトムジーク K. 525 第 1 楽章 | `songs/mozart-k525-1.mml` |
 | ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 主題 | `songs/mozart-k331-1-tema.mml` |
 | ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 第 1 変奏 | `songs/mozart-k331-1-var1.mml` |
@@ -801,48 +801,48 @@
 | 曲名 | ファイル |
 |---|---|
 | ワルツ 第 1 番 変ホ長調「華麗なる大円舞曲」 Op. 18 | `songs/chopin-waltz-01.mml` |
-| ワルツ 第 2 番 変イ長調 Op. 34-1 | `songs/chopin-waltz-02.mml` |
-| ワルツ 第 3 番 イ短調 Op. 34-2 | `songs/chopin-waltz-03.mml` |
-| ワルツ 第 4 番 ヘ長調 Op. 34-3 | `songs/chopin-waltz-04.mml` |
+| ワルツ 第 2 番 変イ長調 Op. 34 No. 1 | `songs/chopin-waltz-02.mml` |
+| ワルツ 第 3 番 イ短調 Op. 34 No. 2 | `songs/chopin-waltz-03.mml` |
+| ワルツ 第 4 番 ヘ長調 Op. 34 No. 3 | `songs/chopin-waltz-04.mml` |
 | ワルツ 第 5 番 変イ長調「大円舞曲」 Op. 42 | `songs/chopin-waltz-05.mml` |
-| ワルツ 第 6 番 変ニ長調「子犬のワルツ」 Op. 64-1 | `songs/chopin-waltz-06.mml` |
-| ワルツ 第 7 番 嬰ハ短調 Op. 64-2 | `songs/chopin-waltz-07.mml` |
-| ワルツ 第 8 番 変イ長調 Op. 64-3 | `songs/chopin-waltz-08.mml` |
-| ワルツ 第 9 番 変イ長調「告別」 Op. 69-1 | `songs/chopin-waltz-09.mml` |
-| ワルツ 第 10 番 ロ短調 Op. 69-2 | `songs/chopin-waltz-10.mml` |
-| ワルツ 第 11 番 変ト長調 Op. 70-1 | `songs/chopin-waltz-11.mml` |
-| ワルツ 第 12 番 ヘ短調 Op. 70-2 | `songs/chopin-waltz-12.mml` |
-| ワルツ 第 13 番 変ニ長調 Op. 70-3 | `songs/chopin-waltz-13.mml` |
+| ワルツ 第 6 番 変ニ長調「子犬のワルツ」 Op. 64 No. 1 | `songs/chopin-waltz-06.mml` |
+| ワルツ 第 7 番 嬰ハ短調 Op. 64 No. 2 | `songs/chopin-waltz-07.mml` |
+| ワルツ 第 8 番 変イ長調 Op. 64 No. 3 | `songs/chopin-waltz-08.mml` |
+| ワルツ 第 9 番 変イ長調「告別」 Op. 69 No. 1 | `songs/chopin-waltz-09.mml` |
+| ワルツ 第 10 番 ロ短調 Op. 69 No. 2 | `songs/chopin-waltz-10.mml` |
+| ワルツ 第 11 番 変ト長調 Op. 70 No. 1 | `songs/chopin-waltz-11.mml` |
+| ワルツ 第 12 番 ヘ短調 Op. 70 No. 2 | `songs/chopin-waltz-12.mml` |
+| ワルツ 第 13 番 変ニ長調 Op. 70 No. 3 | `songs/chopin-waltz-13.mml` |
 | ワルツ 第 14 番 ホ短調 (遺作) | `songs/chopin-waltz-14.mml` |
 
 ### ショパン 練習曲 — フレデリック・ショパン (Frédéric Chopin, 1810–1849) / NIFC (24 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| 練習曲 Op. 10-1 ハ長調 | `songs/chopin-op10-01.mml` |
-| 練習曲 Op. 10-2 イ短調 | `songs/chopin-op10-02.mml` |
-| 練習曲 Op. 10-3 ホ長調「別れの曲」 | `songs/chopin-op10-03.mml` |
-| 練習曲 Op. 10-4 嬰ハ短調 | `songs/chopin-op10-04.mml` |
-| 練習曲 Op. 10-5 変ト長調「黒鍵」 | `songs/chopin-op10-05.mml` |
-| 練習曲 Op. 10-6 変ホ短調 | `songs/chopin-op10-06.mml` |
-| 練習曲 Op. 10-7 ハ長調 | `songs/chopin-op10-07.mml` |
-| 練習曲 Op. 10-8 ヘ長調 | `songs/chopin-op10-08.mml` |
-| 練習曲 Op. 10-9 ヘ短調 | `songs/chopin-op10-09.mml` |
-| 練習曲 Op. 10-10 変イ長調 | `songs/chopin-op10-10.mml` |
-| 練習曲 Op. 10-11 変ホ長調 | `songs/chopin-op10-11.mml` |
-| 練習曲 Op. 10-12 ハ短調「革命」 | `songs/chopin-op10-12.mml` |
-| 練習曲 Op. 25-1 変イ長調「エオリアン・ハープ」 | `songs/chopin-op25-01.mml` |
-| 練習曲 Op. 25-2 ヘ短調 | `songs/chopin-op25-02.mml` |
-| 練習曲 Op. 25-3 ヘ長調 | `songs/chopin-op25-03.mml` |
-| 練習曲 Op. 25-4 イ短調 | `songs/chopin-op25-04.mml` |
-| 練習曲 Op. 25-5 ホ短調 | `songs/chopin-op25-05.mml` |
-| 練習曲 Op. 25-6 嬰ト短調「三度」 | `songs/chopin-op25-06.mml` |
-| 練習曲 Op. 25-7 嬰ハ短調 | `songs/chopin-op25-07.mml` |
-| 練習曲 Op. 25-8 変ニ長調「六度」 | `songs/chopin-op25-08.mml` |
-| 練習曲 Op. 25-9 変ト長調「蝶々」 | `songs/chopin-op25-09.mml` |
-| 練習曲 Op. 25-10 ロ短調「オクターヴ」 | `songs/chopin-op25-10.mml` |
-| 練習曲 Op. 25-11 イ短調「木枯らし」 | `songs/chopin-op25-11.mml` |
-| 練習曲 Op. 25-12 ハ短調「大洋」 | `songs/chopin-op25-12.mml` |
+| 練習曲 Op. 10 No. 1 ハ長調 | `songs/chopin-op10-01.mml` |
+| 練習曲 Op. 10 No. 2 イ短調 | `songs/chopin-op10-02.mml` |
+| 練習曲 Op. 10 No. 3 ホ長調「別れの曲」 | `songs/chopin-op10-03.mml` |
+| 練習曲 Op. 10 No. 4 嬰ハ短調 | `songs/chopin-op10-04.mml` |
+| 練習曲 Op. 10 No. 5 変ト長調「黒鍵」 | `songs/chopin-op10-05.mml` |
+| 練習曲 Op. 10 No. 6 変ホ短調 | `songs/chopin-op10-06.mml` |
+| 練習曲 Op. 10 No. 7 ハ長調 | `songs/chopin-op10-07.mml` |
+| 練習曲 Op. 10 No. 8 ヘ長調 | `songs/chopin-op10-08.mml` |
+| 練習曲 Op. 10 No. 9 ヘ短調 | `songs/chopin-op10-09.mml` |
+| 練習曲 Op. 10 No. 10 変イ長調 | `songs/chopin-op10-10.mml` |
+| 練習曲 Op. 10 No. 11 変ホ長調 | `songs/chopin-op10-11.mml` |
+| 練習曲 Op. 10 No. 12 ハ短調「革命」 | `songs/chopin-op10-12.mml` |
+| 練習曲 Op. 25 No. 1 変イ長調「エオリアン・ハープ」 | `songs/chopin-op25-01.mml` |
+| 練習曲 Op. 25 No. 2 ヘ短調 | `songs/chopin-op25-02.mml` |
+| 練習曲 Op. 25 No. 3 ヘ長調 | `songs/chopin-op25-03.mml` |
+| 練習曲 Op. 25 No. 4 イ短調 | `songs/chopin-op25-04.mml` |
+| 練習曲 Op. 25 No. 5 ホ短調 | `songs/chopin-op25-05.mml` |
+| 練習曲 Op. 25 No. 6 嬰ト短調「三度」 | `songs/chopin-op25-06.mml` |
+| 練習曲 Op. 25 No. 7 嬰ハ短調 | `songs/chopin-op25-07.mml` |
+| 練習曲 Op. 25 No. 8 変ニ長調「六度」 | `songs/chopin-op25-08.mml` |
+| 練習曲 Op. 25 No. 9 変ト長調「蝶々」 | `songs/chopin-op25-09.mml` |
+| 練習曲 Op. 25 No. 10 ロ短調「オクターヴ」 | `songs/chopin-op25-10.mml` |
+| 練習曲 Op. 25 No. 11 イ短調「木枯らし」 | `songs/chopin-op25-11.mml` |
+| 練習曲 Op. 25 No. 12 ハ短調「大洋」 | `songs/chopin-op25-12.mml` |
 
 ### ピアポント 名曲 — ジェームズ・ピアポント (James Pierpont, 1822–1893) / WIMA (1 曲)
 
@@ -938,39 +938,39 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 無言歌集 第 3 巻 Op. 38-1 変ホ長調「宵の明星」 | `songs/mendelssohn-op38-1.mml` |
-| 無言歌集 第 3 巻 Op. 38-2 ハ短調「失われた幸福」 | `songs/mendelssohn-op38-2.mml` |
-| 無言歌集 第 3 巻 Op. 38-3 ホ長調「詩人の竪琴」 | `songs/mendelssohn-op38-3.mml` |
-| 無言歌集 第 3 巻 Op. 38-4 イ長調「希望」 | `songs/mendelssohn-op38-4.mml` |
-| 無言歌集 第 3 巻 Op. 38-5 イ短調「情熱」 | `songs/mendelssohn-op38-5.mml` |
-| 無言歌集 第 3 巻 Op. 38-6 変イ長調「デュエット」 | `songs/mendelssohn-op38-6.mml` |
-| 無言歌集 第 4 巻 Op. 53-1 変イ長調「海辺で」 | `songs/mendelssohn-op53-1.mml` |
-| 無言歌集 第 4 巻 Op. 53-2 変ホ長調「浮き雲」 | `songs/mendelssohn-op53-2.mml` |
-| 無言歌集 第 4 巻 Op. 53-3 ト短調「胸騒ぎ」 | `songs/mendelssohn-op53-3.mml` |
-| 無言歌集 第 4 巻 Op. 53-4 ヘ長調「心の悲しみ」 | `songs/mendelssohn-op53-4.mml` |
-| 無言歌集 第 4 巻 Op. 53-6 イ長調「勝利の歌」 | `songs/mendelssohn-op53-6.mml` |
-| 無言歌集 第 5 巻 Op. 62-1 ト長調「5 月のそよ風」 | `songs/mendelssohn-op62-1.mml` |
-| 無言歌集 第 5 巻 Op. 62-2 変ロ長調「出発」 | `songs/mendelssohn-op62-2.mml` |
-| 無言歌集 第 5 巻 Op. 62-3 ホ短調「葬送行進曲」 | `songs/mendelssohn-op62-3.mml` |
-| 無言歌集 第 5 巻 Op. 62-4 ト長調「朝の歌」 | `songs/mendelssohn-op62-4.mml` |
-| 無言歌集 第 5 巻 Op. 62-5 イ短調「ヴェネツィアの舟歌 第 3」 | `songs/mendelssohn-op62-5.mml` |
-| 無言歌集 第 5 巻 Op. 62-6 イ長調「春の歌」 | `songs/mendelssohn-op62-6.mml` |
-| 無言歌集 第 6 巻 Op. 67-1 変ホ長調「瞑想」 | `songs/mendelssohn-op67-1.mml` |
-| 無言歌集 第 6 巻 Op. 67-2 嬰ヘ短調「失われた幻影」 | `songs/mendelssohn-op67-2.mml` |
-| 無言歌集 第 6 巻 Op. 67-3 変ロ長調「巡礼の歌」 | `songs/mendelssohn-op67-3.mml` |
-| 無言歌集 第 6 巻 Op. 67-4 ハ長調「紡ぎ歌」 | `songs/mendelssohn-op67-4.mml` |
-| 無言歌集 第 6 巻 Op. 67-5 ロ短調「羊飼いの嘆き」 | `songs/mendelssohn-op67-5.mml` |
-| 無言歌集 第 6 巻 Op. 67-6 ホ長調「子守歌」 | `songs/mendelssohn-op67-6.mml` |
-| 無言歌集 第 7 巻 Op. 85-2 イ短調「別れ」 | `songs/mendelssohn-op85-2.mml` |
-| 無言歌集 第 7 巻 Op. 85-3 変ホ長調「狂乱」 | `songs/mendelssohn-op85-3.mml` |
-| 無言歌集 第 7 巻 Op. 85-4 ニ長調「悲歌」 | `songs/mendelssohn-op85-4.mml` |
-| 無言歌集 第 7 巻 Op. 85-5 イ長調「帰郷」 | `songs/mendelssohn-op85-5.mml` |
-| 無言歌集 第 7 巻 Op. 85-6 変ロ長調「旅人の歌」 | `songs/mendelssohn-op85-6.mml` |
-| 無言歌集 第 8 巻 Op. 102-1 ホ短調「よるべなく」 | `songs/mendelssohn-op102-1.mml` |
-| 無言歌集 第 8 巻 Op. 102-2 ニ長調「追憶」 | `songs/mendelssohn-op102-2.mml` |
-| 無言歌集 第 8 巻 Op. 102-4 ト短調「そよ風」 | `songs/mendelssohn-op102-4.mml` |
-| 無言歌集 第 8 巻 Op. 102-5 イ長調「子供の歌」 | `songs/mendelssohn-op102-5.mml` |
-| 無言歌集 第 8 巻 Op. 102-6 ハ長調「信仰」 | `songs/mendelssohn-op102-6.mml` |
+| 無言歌集 第 3 巻 Op. 38 No. 1 変ホ長調「宵の明星」 | `songs/mendelssohn-op38-1.mml` |
+| 無言歌集 第 3 巻 Op. 38 No. 2 ハ短調「失われた幸福」 | `songs/mendelssohn-op38-2.mml` |
+| 無言歌集 第 3 巻 Op. 38 No. 3 ホ長調「詩人の竪琴」 | `songs/mendelssohn-op38-3.mml` |
+| 無言歌集 第 3 巻 Op. 38 No. 4 イ長調「希望」 | `songs/mendelssohn-op38-4.mml` |
+| 無言歌集 第 3 巻 Op. 38 No. 5 イ短調「情熱」 | `songs/mendelssohn-op38-5.mml` |
+| 無言歌集 第 3 巻 Op. 38 No. 6 変イ長調「デュエット」 | `songs/mendelssohn-op38-6.mml` |
+| 無言歌集 第 4 巻 Op. 53 No. 1 変イ長調「海辺で」 | `songs/mendelssohn-op53-1.mml` |
+| 無言歌集 第 4 巻 Op. 53 No. 2 変ホ長調「浮き雲」 | `songs/mendelssohn-op53-2.mml` |
+| 無言歌集 第 4 巻 Op. 53 No. 3 ト短調「胸騒ぎ」 | `songs/mendelssohn-op53-3.mml` |
+| 無言歌集 第 4 巻 Op. 53 No. 4 ヘ長調「心の悲しみ」 | `songs/mendelssohn-op53-4.mml` |
+| 無言歌集 第 4 巻 Op. 53 No. 6 イ長調「勝利の歌」 | `songs/mendelssohn-op53-6.mml` |
+| 無言歌集 第 5 巻 Op. 62 No. 1 ト長調「5 月のそよ風」 | `songs/mendelssohn-op62-1.mml` |
+| 無言歌集 第 5 巻 Op. 62 No. 2 変ロ長調「出発」 | `songs/mendelssohn-op62-2.mml` |
+| 無言歌集 第 5 巻 Op. 62 No. 3 ホ短調「葬送行進曲」 | `songs/mendelssohn-op62-3.mml` |
+| 無言歌集 第 5 巻 Op. 62 No. 4 ト長調「朝の歌」 | `songs/mendelssohn-op62-4.mml` |
+| 無言歌集 第 5 巻 Op. 62 No. 5 イ短調「ヴェネツィアの舟歌 第 3」 | `songs/mendelssohn-op62-5.mml` |
+| 無言歌集 第 5 巻 Op. 62 No. 6 イ長調「春の歌」 | `songs/mendelssohn-op62-6.mml` |
+| 無言歌集 第 6 巻 Op. 67 No. 1 変ホ長調「瞑想」 | `songs/mendelssohn-op67-1.mml` |
+| 無言歌集 第 6 巻 Op. 67 No. 2 嬰ヘ短調「失われた幻影」 | `songs/mendelssohn-op67-2.mml` |
+| 無言歌集 第 6 巻 Op. 67 No. 3 変ロ長調「巡礼の歌」 | `songs/mendelssohn-op67-3.mml` |
+| 無言歌集 第 6 巻 Op. 67 No. 4 ハ長調「紡ぎ歌」 | `songs/mendelssohn-op67-4.mml` |
+| 無言歌集 第 6 巻 Op. 67 No. 5 ロ短調「羊飼いの嘆き」 | `songs/mendelssohn-op67-5.mml` |
+| 無言歌集 第 6 巻 Op. 67 No. 6 ホ長調「子守歌」 | `songs/mendelssohn-op67-6.mml` |
+| 無言歌集 第 7 巻 Op. 85 No. 2 イ短調「別れ」 | `songs/mendelssohn-op85-2.mml` |
+| 無言歌集 第 7 巻 Op. 85 No. 3 変ホ長調「狂乱」 | `songs/mendelssohn-op85-3.mml` |
+| 無言歌集 第 7 巻 Op. 85 No. 4 ニ長調「悲歌」 | `songs/mendelssohn-op85-4.mml` |
+| 無言歌集 第 7 巻 Op. 85 No. 5 イ長調「帰郷」 | `songs/mendelssohn-op85-5.mml` |
+| 無言歌集 第 7 巻 Op. 85 No. 6 変ロ長調「旅人の歌」 | `songs/mendelssohn-op85-6.mml` |
+| 無言歌集 第 8 巻 Op. 102 No. 1 ホ短調「よるべなく」 | `songs/mendelssohn-op102-1.mml` |
+| 無言歌集 第 8 巻 Op. 102 No. 2 ニ長調「追憶」 | `songs/mendelssohn-op102-2.mml` |
+| 無言歌集 第 8 巻 Op. 102 No. 4 ト短調「そよ風」 | `songs/mendelssohn-op102-4.mml` |
+| 無言歌集 第 8 巻 Op. 102 No. 5 イ長調「子供の歌」 | `songs/mendelssohn-op102-5.mml` |
+| 無言歌集 第 8 巻 Op. 102 No. 6 ハ長調「信仰」 | `songs/mendelssohn-op102-6.mml` |
 
 ### メンデルスゾーン 真夏の夜の夢 — フェリックス・メンデルスゾーン (Felix Mendelssohn Bartholdy, 1809–1847) / gifx.co (14 曲)
 
@@ -1015,8 +1015,8 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 朝 Op. 46-1 (グリーグ「ペール・ギュント」) | `songs/grieg-morning.mml` |
-| ソルヴェイグの歌 Op. 55-4 (グリーグ) | `songs/grieg-solveig.mml` |
+| 朝 Op. 46 No. 1 (グリーグ「ペール・ギュント」) | `songs/grieg-morning.mml` |
+| ソルヴェイグの歌 Op. 55 No. 4 (グリーグ) | `songs/grieg-solveig.mml` |
 
 ### チャイコフスキー 名曲 — ピョートル・チャイコフスキー (Pyotr Tchaikovsky, 1840–1893) / kunstderfuge.com (2 曲)
 
@@ -1029,7 +1029,7 @@
 
 | 曲名 | ファイル |
 |---|---|
-| ユーモレスク 変ト長調 Op.101-7 (ドヴォルザーク) | `songs/dvorak-humoresque.mml` |
+| ユーモレスク 変ト長調 Op. 101 No. 7 (ドヴォルザーク) | `songs/dvorak-humoresque.mml` |
 
 ### スメタナ 名曲 — ベドルジハ・スメタナ (Bedřich Smetana, 1824–1884) / midi.kaigakan.akazunoma.com (1 曲)
 
@@ -1126,23 +1126,23 @@
 
 | 曲名 | ファイル |
 |---|---|
-| ポロネーズ 第 1 番 作品 1 | `songs/clara-polonaise1.mml` |
-| ポロネーズ 第 2 番 作品 1 | `songs/clara-polonaise2.mml` |
-| ポロネーズ 第 3 番 作品 1 | `songs/clara-polonaise3.mml` |
-| ポロネーズ 第 4 番 作品 1 | `songs/clara-polonaise4.mml` |
+| ポロネーズ 第 1 番 Op. 1 | `songs/clara-polonaise1.mml` |
+| ポロネーズ 第 2 番 Op. 1 | `songs/clara-polonaise2.mml` |
+| ポロネーズ 第 3 番 Op. 1 | `songs/clara-polonaise3.mml` |
+| ポロネーズ 第 4 番 Op. 1 | `songs/clara-polonaise4.mml` |
 
 ### シューベルト — フランツ・シューベルト (Franz Schubert, 1797–1828) / music21 コーパス (1 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| 菩提樹 (冬の旅 第 5 曲 D 911-5) | `songs/schubert-lindenbaum.mml` |
+| 菩提樹 (冬の旅 第 5 曲 D 911 No. 5) | `songs/schubert-lindenbaum.mml` |
 
 ### シューマン — ローベルト・シューマン (Robert Schumann, 1810–1856) / music21 コーパス (2 曲)
 
 | 曲名 | ファイル |
 |---|---|
 | 詩人の恋 Op. 48 第 2 曲 | `songs/schumann-dichterliebe2.mml` |
-| 詩人の恋より 作品 48-2 | `songs/schumann-op48no2.mml` |
+| 詩人の恋より Op. 48 No. 2 | `songs/schumann-op48no2.mml` |
 
 ### ジョプリン — スコット・ジョプリン (Scott Joplin, 1868–1917) / music21 コーパス (1 曲)
 
@@ -1154,13 +1154,13 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 弦楽四重奏曲 opus1no1 第 1 楽章 | `songs/haydn-opus1no1-m1.mml` |
-| 弦楽四重奏曲 opus1no1 第 2 楽章 | `songs/haydn-opus1no1-m2.mml` |
-| 弦楽四重奏曲 opus1no1 第 3 楽章 | `songs/haydn-opus1no1-m3.mml` |
-| 弦楽四重奏曲 opus1no1 第 4 楽章 | `songs/haydn-opus1no1-m4.mml` |
-| 弦楽四重奏曲 opus1no1 第 5 楽章 | `songs/haydn-opus1no1-m5.mml` |
-| 弦楽四重奏曲 opus74no1 第 1 楽章 | `songs/haydn-opus74no1-m1.mml` |
-| 弦楽四重奏曲 opus74no1 第 2 楽章 | `songs/haydn-opus74no1-m2.mml` |
+| 弦楽四重奏曲 Op. 1 No. 1 第 1 楽章 | `songs/haydn-opus1no1-m1.mml` |
+| 弦楽四重奏曲 Op. 1 No. 1 第 2 楽章 | `songs/haydn-opus1no1-m2.mml` |
+| 弦楽四重奏曲 Op. 1 No. 1 第 3 楽章 | `songs/haydn-opus1no1-m3.mml` |
+| 弦楽四重奏曲 Op. 1 No. 1 第 4 楽章 | `songs/haydn-opus1no1-m4.mml` |
+| 弦楽四重奏曲 Op. 1 No. 1 第 5 楽章 | `songs/haydn-opus1no1-m5.mml` |
+| 弦楽四重奏曲 Op. 74 No. 1 第 1 楽章 | `songs/haydn-opus74no1-m1.mml` |
+| 弦楽四重奏曲 Op. 74 No. 1 第 2 楽章 | `songs/haydn-opus74no1-m2.mml` |
 
 ### バッハ 4 声のコラール — ヨハン・ゼバスティアン・バッハ (Johann Sebastian Bach, 1685–1750) / music21 コーパス (189 曲)
 
@@ -1360,43 +1360,43 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 弦楽四重奏曲 opus18no1 第 1 楽章 | `songs/beethoven-opus18no1-m1.mml` |
-| 弦楽四重奏曲 opus18no1 第 2 楽章 | `songs/beethoven-opus18no1-m2.mml` |
-| 弦楽四重奏曲 opus18no1 第 3 楽章 | `songs/beethoven-opus18no1-m3.mml` |
-| 弦楽四重奏曲 opus18no1 第 4 楽章 | `songs/beethoven-opus18no1-m4.mml` |
-| 弦楽四重奏曲 opus59no1 第 1 楽章 | `songs/beethoven-opus59no1-m1.mml` |
-| 弦楽四重奏曲 opus59no1 第 2 楽章 | `songs/beethoven-opus59no1-m2.mml` |
-| 弦楽四重奏曲 opus59no1 第 3 楽章 | `songs/beethoven-opus59no1-m3.mml` |
-| 弦楽四重奏曲 opus59no1 第 4 楽章 | `songs/beethoven-opus59no1-m4.mml` |
-| 弦楽四重奏曲 opus59no2 第 1 楽章 | `songs/beethoven-opus59no2-m1.mml` |
-| 弦楽四重奏曲 opus59no2 第 2 楽章 | `songs/beethoven-opus59no2-m2.mml` |
-| 弦楽四重奏曲 opus59no2 第 3 楽章 | `songs/beethoven-opus59no2-m3.mml` |
-| 弦楽四重奏曲 opus59no2 第 4 楽章 | `songs/beethoven-opus59no2-m4.mml` |
-| 弦楽四重奏曲 opus59no3 第 1 楽章 | `songs/beethoven-opus59no3-m1.mml` |
-| 弦楽四重奏曲 opus59no3 第 2 楽章 | `songs/beethoven-opus59no3-m2.mml` |
-| 弦楽四重奏曲 opus59no3 第 3 楽章 | `songs/beethoven-opus59no3-m3.mml` |
-| 弦楽四重奏曲 opus59no3 第 4 楽章 | `songs/beethoven-opus59no3-m4.mml` |
-| 弦楽四重奏曲 opus133 | `songs/beethoven-opus133.mml` |
-| 弦楽四重奏曲 opus74 | `songs/beethoven-opus74.mml` |
+| 弦楽四重奏曲 Op. 18 No. 1 第 1 楽章 | `songs/beethoven-opus18no1-m1.mml` |
+| 弦楽四重奏曲 Op. 18 No. 1 第 2 楽章 | `songs/beethoven-opus18no1-m2.mml` |
+| 弦楽四重奏曲 Op. 18 No. 1 第 3 楽章 | `songs/beethoven-opus18no1-m3.mml` |
+| 弦楽四重奏曲 Op. 18 No. 1 第 4 楽章 | `songs/beethoven-opus18no1-m4.mml` |
+| 弦楽四重奏曲 Op. 59 No. 1 第 1 楽章 | `songs/beethoven-opus59no1-m1.mml` |
+| 弦楽四重奏曲 Op. 59 No. 1 第 2 楽章 | `songs/beethoven-opus59no1-m2.mml` |
+| 弦楽四重奏曲 Op. 59 No. 1 第 3 楽章 | `songs/beethoven-opus59no1-m3.mml` |
+| 弦楽四重奏曲 Op. 59 No. 1 第 4 楽章 | `songs/beethoven-opus59no1-m4.mml` |
+| 弦楽四重奏曲 Op. 59 No. 2 第 1 楽章 | `songs/beethoven-opus59no2-m1.mml` |
+| 弦楽四重奏曲 Op. 59 No. 2 第 2 楽章 | `songs/beethoven-opus59no2-m2.mml` |
+| 弦楽四重奏曲 Op. 59 No. 2 第 3 楽章 | `songs/beethoven-opus59no2-m3.mml` |
+| 弦楽四重奏曲 Op. 59 No. 2 第 4 楽章 | `songs/beethoven-opus59no2-m4.mml` |
+| 弦楽四重奏曲 Op. 59 No. 3 第 1 楽章 | `songs/beethoven-opus59no3-m1.mml` |
+| 弦楽四重奏曲 Op. 59 No. 3 第 2 楽章 | `songs/beethoven-opus59no3-m2.mml` |
+| 弦楽四重奏曲 Op. 59 No. 3 第 3 楽章 | `songs/beethoven-opus59no3-m3.mml` |
+| 弦楽四重奏曲 Op. 59 No. 3 第 4 楽章 | `songs/beethoven-opus59no3-m4.mml` |
+| 弦楽四重奏曲 Op. 133 | `songs/beethoven-opus133.mml` |
+| 弦楽四重奏曲 Op. 74 | `songs/beethoven-opus74.mml` |
 
 ### モーツァルト — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / music21 コーパス (14 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| 弦楽四重奏曲 / ソナタ k155 第 1 楽章 | `songs/mozart-k155-m1.mml` |
-| 弦楽四重奏曲 / ソナタ k155 第 2 楽章 | `songs/mozart-k155-m2.mml` |
-| 弦楽四重奏曲 / ソナタ k155 第 3 楽章 | `songs/mozart-k155-m3.mml` |
-| 弦楽四重奏曲 / ソナタ k156 第 1 楽章 | `songs/mozart-k156-m1.mml` |
-| 弦楽四重奏曲 / ソナタ k156 第 2 楽章 | `songs/mozart-k156-m2.mml` |
-| 弦楽四重奏曲 / ソナタ k156 第 3 楽章 | `songs/mozart-k156-m3.mml` |
-| 弦楽四重奏曲 / ソナタ k156 第 4 楽章 | `songs/mozart-k156-m4.mml` |
-| 弦楽四重奏曲 / ソナタ k458 第 3 楽章 | `songs/mozart-k458-m3.mml` |
-| 弦楽四重奏曲 / ソナタ k458 第 4 楽章 | `songs/mozart-k458-m4.mml` |
-| 弦楽四重奏曲 / ソナタ k545 第 1 楽章 | `songs/mozart-k545-m1.mml` |
-| 弦楽四重奏曲 / ソナタ k80 第 1 楽章 | `songs/mozart-k80-m1.mml` |
-| 弦楽四重奏曲 / ソナタ k80 第 2 楽章 | `songs/mozart-k80-m2.mml` |
-| 弦楽四重奏曲 / ソナタ k80 第 3 楽章 | `songs/mozart-k80-m3.mml` |
-| 弦楽四重奏曲 / ソナタ k80 第 4 楽章 | `songs/mozart-k80-m4.mml` |
+| 弦楽四重奏曲 K. 155 第 1 楽章 | `songs/mozart-k155-m1.mml` |
+| 弦楽四重奏曲 K. 155 第 2 楽章 | `songs/mozart-k155-m2.mml` |
+| 弦楽四重奏曲 K. 155 第 3 楽章 | `songs/mozart-k155-m3.mml` |
+| 弦楽四重奏曲 K. 156 第 1 楽章 | `songs/mozart-k156-m1.mml` |
+| 弦楽四重奏曲 K. 156 第 2 楽章 | `songs/mozart-k156-m2.mml` |
+| 弦楽四重奏曲 K. 156 第 3 楽章 | `songs/mozart-k156-m3.mml` |
+| 弦楽四重奏曲 K. 156 第 4 楽章 | `songs/mozart-k156-m4.mml` |
+| 弦楽四重奏曲 K. 458 第 3 楽章 | `songs/mozart-k458-m3.mml` |
+| 弦楽四重奏曲 K. 458 第 4 楽章 | `songs/mozart-k458-m4.mml` |
+| ピアノソナタ K. 545 第 1 楽章 | `songs/mozart-k545-m1.mml` |
+| 弦楽四重奏曲 K. 80 第 1 楽章 | `songs/mozart-k80-m1.mml` |
+| 弦楽四重奏曲 K. 80 第 2 楽章 | `songs/mozart-k80-m2.mml` |
+| 弦楽四重奏曲 K. 80 第 3 楽章 | `songs/mozart-k80-m3.mml` |
+| 弦楽四重奏曲 K. 80 第 4 楽章 | `songs/mozart-k80-m4.mml` |
 
 ### ヴェルディ — ジュゼッペ・ヴェルディ (Giuseppe Verdi, 1813–1901) / music21 コーパス (1 曲)
 
@@ -1439,14 +1439,14 @@
 
 | 曲名 | ファイル |
 |---|---|
-| セレナーデ「白鳥の歌」D 957-4 (シューベルト) | `songs/schubert-serenade.mml` |
+| セレナーデ「白鳥の歌」D 957 No. 4 (シューベルト) | `songs/schubert-serenade.mml` |
 | 未完成交響曲 D 759 第 1 楽章 (シューベルト) | `songs/schubert-unfinished-1.mml` |
 
 ### ショパン 名曲 — フレデリック・ショパン (Frédéric Chopin, 1810–1849) / onlinesequencer.net (2 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| 別れの曲 Op. 10-3 (ショパン) | `songs/chopin-etude-10-3.mml` |
+| 別れの曲 Op. 10 No. 3 (ショパン) | `songs/chopin-etude-10-3.mml` |
 | 葬送行進曲 (ピアノソナタ第 2 番 Op. 35 第 3 楽章) (ショパン) | `songs/chopin-funeral-march.mml` |
 
 ### チャイコフスキー 名曲 — ピョートル・チャイコフスキー (Pyotr Tchaikovsky, 1840–1893) / onlinesequencer.net (4 曲)
@@ -1484,7 +1484,7 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 子守唄 Op. 49-4 | `songs/brahms-lullaby.mml` |
+| 子守唄 Op. 49 No. 4 | `songs/brahms-lullaby.mml` |
 | ハンガリー舞曲 第 5 番 WoO 1 (ブラームス) | `songs/brahms-hungarian-5.mml` |
 | 交響曲 第 3 番 Op. 90 第 3 楽章 (ブラームス) | `songs/brahms-sym3-3.mml` |
 
@@ -1501,14 +1501,14 @@
 | 曲名 | ファイル |
 |---|---|
 | 運命 (交響曲 第 5 番 Op. 67) | `songs/beethoven-op67-piano.mml` |
-| 月光ソナタ Op. 27-2 第 1 楽章 | `songs/beethoven-moonlight-1.mml` |
+| 月光ソナタ Op. 27 No. 2 第 1 楽章 | `songs/beethoven-moonlight-1.mml` |
 | メヌエット ト長調 WoO 10-2 (ベートーヴェン) | `songs/beethoven-minuet-g.mml` |
 
 ### ボッケリーニ 名曲 — ルイジ・ボッケリーニ (Luigi Boccherini, 1743–1805) / onlinesequencer.net (1 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| メヌエット Op. 11-5 G 275 | `songs/boccherini-minuet.mml` |
+| メヌエット Op. 11 No. 5 G 275 | `songs/boccherini-minuet.mml` |
 
 ### ムソルグスキー 名曲 — モデスト・ムソルグスキー (Modest Mussorgsky, 1839–1881) / onlinesequencer.net (1 曲)
 
@@ -1568,15 +1568,15 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 無言歌集 第 1 巻 Op. 19-1 ホ長調「甘い思い出」 | `songs/mendelssohn-op19-1.mml` |
-| 無言歌集 第 1 巻 Op. 19-2 イ短調「後悔」 | `songs/mendelssohn-op19-2.mml` |
-| 無言歌集 第 1 巻 Op. 19-3 イ長調「狩の歌」 | `songs/mendelssohn-op19-3.mml` |
-| 無言歌集 第 1 巻 Op. 19-4 イ長調「信頼」 | `songs/mendelssohn-op19-4.mml` |
-| 無言歌集 第 2 巻 Op. 30-1 変ホ長調「黙想」 | `songs/mendelssohn-op30-1.mml` |
-| 無言歌集 第 2 巻 Op. 30-2 変ロ短調「安らぎもなく」 | `songs/mendelssohn-op30-2.mml` |
-| 無言歌集 第 2 巻 Op. 30-3 ホ長調「慰め」 | `songs/mendelssohn-op30-3.mml` |
-| 無言歌集 第 2 巻 Op. 30-4 ロ短調「さすらい人」 | `songs/mendelssohn-op30-4.mml` |
-| 無言歌集 第 2 巻 Op. 30-5 ニ長調「小川」 | `songs/mendelssohn-op30-5.mml` |
+| 無言歌集 第 1 巻 Op. 19 No. 1 ホ長調「甘い思い出」 | `songs/mendelssohn-op19-1.mml` |
+| 無言歌集 第 1 巻 Op. 19 No. 2 イ短調「後悔」 | `songs/mendelssohn-op19-2.mml` |
+| 無言歌集 第 1 巻 Op. 19 No. 3 イ長調「狩の歌」 | `songs/mendelssohn-op19-3.mml` |
+| 無言歌集 第 1 巻 Op. 19 No. 4 イ長調「信頼」 | `songs/mendelssohn-op19-4.mml` |
+| 無言歌集 第 2 巻 Op. 30 No. 1 変ホ長調「黙想」 | `songs/mendelssohn-op30-1.mml` |
+| 無言歌集 第 2 巻 Op. 30 No. 2 変ロ短調「安らぎもなく」 | `songs/mendelssohn-op30-2.mml` |
+| 無言歌集 第 2 巻 Op. 30 No. 3 ホ長調「慰め」 | `songs/mendelssohn-op30-3.mml` |
+| 無言歌集 第 2 巻 Op. 30 No. 4 ロ短調「さすらい人」 | `songs/mendelssohn-op30-4.mml` |
+| 無言歌集 第 2 巻 Op. 30 No. 5 ニ長調「小川」 | `songs/mendelssohn-op30-5.mml` |
 
 ### ガストルディ 名曲 — ジョヴァンニ・ジャコモ・ガストルディ (Giovanni Giacomo Gastoldi, c.1554–1609) / scorebase.org (1 曲)
 
@@ -1645,7 +1645,7 @@
 
 | 曲名 | ファイル |
 |---|---|
-| 春の歌 Op. 62-6 | `songs/mendelssohn-spring-song.mml` |
+| 春の歌 Op. 62 No. 6 | `songs/mendelssohn-spring-song.mml` |
 
 ### 宮城道雄 名曲 — 宮城道雄 (Miyagi Michio, 1894–1956) / windy-vis.com (1 曲)
 

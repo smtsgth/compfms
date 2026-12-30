@@ -791,7 +791,8 @@ importSongs ui append songs = do
   es <- Ref.read ui.picker.entries
   cur <- Ref.read ui.picker.keys
   let
-    resolve x = case A.find (\en -> en.group == x.group && en.name == x.name) es of
+    -- 曲名を直す前に書き出したファイルは、古い曲名を今の名前にしてから探す
+    resolve x0 = let x = x0 { name = S.drop 1 (currentKey ("\t" <> x0.name)) } in case A.find (\en -> en.group == x.group && en.name == x.name) es of
       Just en -> keyOf en
       -- グループ名が変わっていても、同じ曲名の曲が 1 つだけならそれを使う
       Nothing -> case A.filter (\en -> en.name == x.name) es of
