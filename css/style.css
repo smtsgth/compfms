@@ -165,6 +165,10 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .panel-head { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 12px; }
 .panel-head h2 { margin: 0; font-size: 15px; color: var(--accent); }
 .transport, .patch-tools, .kbd-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* 区切り (楽章など) の移動: ◀ 選択欄 ▶ をまとめて並べる */
+.sectionnav { display: inline-flex; gap: 4px; max-width: 100%; }
+.sectionnav[hidden] { display: none; }
+.transport .sectionnav select { flex: 0 1 14em; min-width: 6em; }
 /* 横に並べる小さな部品の共通指定 (inline: ラベル + 入力、hint: 薄い補足、pos: 再生位置の表示) */
 /* 曲の欄。選択肢が 1000 を超えるので、幅を中身から決めさせると、開くたびに全部の文字の幅を測ることになる。
    contain: size で中身を見ないようにして、代わりの大きさ (一番長い曲名が入る幅と、1 行の高さ) を書いておく */

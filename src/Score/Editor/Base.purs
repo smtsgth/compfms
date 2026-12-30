@@ -284,6 +284,12 @@ barTicks s = SM.barTicksOf s.meter
 curKeyOf :: Score -> Int
 curKeyOf s = fromMaybe 0 s.key
 
+-- | 曲の中で一番記号の多い調号。左の帯の幅は、区切りで調が変わっても動かないように、これに合わせる
+widestKey :: Score -> Int
+widestKey s = A.foldl (\m x -> if abs x.key > abs m then x.key else m) (curKeyOf s) s.sections
+  where
+  abs k = if k < 0 then -k else k
+
 -- | いま選んでいる入力の音長 (ティック)。付点なら 1.5 倍、3 連符なら 2/3 倍にする
 curLen :: St -> Number
 curLen st =
@@ -316,10 +322,7 @@ selected st = A.filter (\n -> Set.member n.id st.sel) (curPart st).notes
 -- | カーソルが楽譜の終端を越えたら、終端を小節の区切りまで延ばす
 extendEnd :: St -> St
 extendEnd st =
-  let
-    bar = barTicks st.score
-  in
-    if st.cursor > st.score.endTick then st { score = st.score { endTick = N.ceil (st.cursor / bar) * bar } } else st
+  if st.cursor > st.score.endTick then st { score = st.score { endTick = SM.barCeil st.score st.cursor } } else st
 
 -- | ベースの音色の系統 (GM の 32〜39)
 bassFirst :: Int
@@ -380,7 +383,7 @@ getView env = do
   w <- Ref.read env.viewW
   h <- Ref.read env.viewH
   dpr <- Ref.read env.dpr
-  let gutter = gutterOf (curKeyOf st.score)
+  let gutter = gutterOf (widestKey st.score)
   pure { x: \tick -> gutter + tick * ppt - sl, sl, sTop, gutter, ppt, w, h, dpr }
 
 -- | ティック → 画面の x 座標

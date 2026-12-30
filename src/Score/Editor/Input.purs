@@ -17,7 +17,7 @@ import Effect (Effect)
 import Effect.Ref as Ref
 import Mml as Mml
 import Presets (keyLayout)
-import Score.Editor.Base (Env, Loc, St, View, clefOf, clefRef, curKeyOf, curLen, curPart, drumPos, eighth, extendEnd, findLast, getView, headOff, header, keyedOf, ls, modifyPart, posAt, posOfNote, selected, songEnd, staffH, tpq, whole, xOf, yOfPos)
+import Score.Editor.Base (Env, Loc, St, View, clefOf, clefRef, curLen, curPart, drumPos, eighth, extendEnd, findLast, getView, headOff, header, keyedOf, ls, modifyPart, posAt, posOfNote, selected, songEnd, staffH, tpq, whole, xOf, yOfPos)
 import Score.Editor.Draw (placePlayhead, render)
 import Score.Editor.Edit (afterLenChange, changed, copySel, deleteSelection, edit, flushExport, insertNote, paste, preview, pushUndo, redo, selectPart, setBaseLen, setCursorStyle, setMode, shiftSel, toggleChord, transposeSel, undo, updateStatus)
 import Score.Model as SM
@@ -91,7 +91,6 @@ noteAt v st row x y = case A.index st.score.parts row of
   Nothing -> Nothing
   Just p ->
     let
-      k = curKeyOf st.score
       -- 音符は時刻順なので、画面の右へ出たところで打ち切る
       cand = A.takeWhile (\n -> xOf v n.tick + headOff <= v.w + 20.0) p.notes
       step acc n =
@@ -99,7 +98,7 @@ noteAt v st row x y = case A.index st.score.parts row of
           -- hx 符頭の左端、xe 音の終わり、hy 符頭の高さ。dx は、符頭から音の終わりまでの間なら 0
           hx = xOf v n.tick + headOff
           xe = xOf v (n.tick + n.len)
-          hy = yOfPos v row (posOfNote k p n)
+          hy = yOfPos v row (posOfNote (SM.keyAt st.score n.tick) p n)
           dy = N.abs (y - hy)
           dx = if x < hx then hx - x else if x <= max (hx + headWidth) xe then 0.0 else x - xe
           d = dx + dy * hitWeightY
@@ -174,7 +173,7 @@ onPointerDown env ev
               -- 何もない所を押した: 入力モードなら音符を置き、そのままドラッグで動かせるようにする。選択モードなら範囲選択を始める
               if st.mode == "input" then do
                 let tick = snapTick st l.rawTick
-                insertNote env tick (valueAt v (curKeyOf st.score) p st.cur l.y (D.evShift ev)) { join: joinWanted st p (D.evAlt ev), noUndo: false, keepCursor: false }
+                insertNote env tick (valueAt v (SM.keyAt st.score tick) p st.cur l.y (D.evShift ev)) { join: joinWanted st p (D.evAlt ev), noUndo: false, keepCursor: false }
                 st2 <- Ref.read env.st
                 let placed = A.find (\n -> Set.member n.id st2.sel) (curPart st2).notes
                 startDrag env l true (map (\n -> if p.rhythm then n.drum else n.note) placed)
@@ -191,7 +190,7 @@ startDrag env l fresh lastPreview = do
   st <- Ref.read env.st
   let
     p = curPart st
-    k = curKeyOf st.score
+    k = SM.keyAt st.score l.rawTick
   Ref.write
     ( Just
         { x0: l.x, y0: l.y, raw0: l.rawTick, moved: fresh, fresh, undoPushed: fresh
@@ -236,7 +235,7 @@ dragMove env l = do
       st <- Ref.read env.st
       let
         p = curPart st
-        k = curKeyOf st.score
+        k = SM.keyAt st.score d0.raw0
         g = gridTicks st
         dt = if d0.fresh then 0.0 else N.round ((l.rawTick - d0.raw0) / g) * g
         -- 五線上で動いた段の数 (上が正。線と間で 1 段なので、線の間隔の半分)
@@ -298,7 +297,7 @@ onPointerMove env ev
                 onNote = noteAt v st l.row l.x l.y
                 h = case onNote of
                   Just _ -> Nothing
-                  Nothing -> Just { row: l.row, tick: snapTick st l.rawTick, value: valueAt v (curKeyOf st.score) p l.row l.y (D.evShift ev), join: joinWanted st p (D.evAlt ev) }
+                  Nothing -> Just { row: l.row, tick: snapTick st l.rawTick, value: valueAt v (SM.keyAt st.score l.rawTick) p l.row l.y (D.evShift ev), join: joinWanted st p (D.evAlt ev) }
               -- 予告の位置が変わったときだけ描き直す
               when (h /= hv) do
                 Ref.write h env.hover
@@ -335,7 +334,6 @@ onPointerUp env ev
           v <- getView env
           let
             p = curPart st
-            k = curKeyOf st.score
             -- どの向きに引いても、左上と右下にそろえる
             x0 = min rb.x0 rb.x1
             x1 = max rb.x0 rb.x1
@@ -345,7 +343,7 @@ onPointerUp env ev
             inside n =
               let
                 x = xOf v n.tick + headOff
-                y = yOfPos v st.cur (posOfNote k p n)
+                y = yOfPos v st.cur (posOfNote (SM.keyAt st.score n.tick) p n)
               in
                 x >= x0 - rubberPad && x <= x1 + rubberPad && y >= y0 - rubberPad && y <= y1 + rubberPad
           -- Shift で始めたときは、前の選択が残っているので、それに足される
@@ -465,7 +463,7 @@ tapAt env l =
       -- 空いている所: 入力モードなら音符を置き、選択モードなら選択を外してカーソルを移す
       Nothing ->
         if st.mode == "input" then do
-          insertNote env (snapTick st l.rawTick) (valueAt v (curKeyOf st.score) p st.cur l.y false) { join: joinWanted st p false, noUndo: false, keepCursor: false }
+          insertNote env (snapTick st l.rawTick) (valueAt v (SM.keyAt st.score l.rawTick) p st.cur l.y false) { join: joinWanted st p false, noUndo: false, keepCursor: false }
           changed env false
         else Ref.write st { sel = Set.empty, cursor = snapTick st l.rawTick } env.st
     render env
@@ -624,7 +622,7 @@ inputPitch env st l shift chord = do
   let
     p = curPart st
     -- 音名の半音 + 調号の ♯・♭ + Shift の分
-    semi = at 0 l SM.naturalPC + at 0 l (SM.keyAccs (curKeyOf st.score)) + (if shift then 1 else 0)
+    semi = at 0 l SM.naturalPC + at 0 l (SM.keyAccs (SM.keyAt st.score st.cursor)) + (if shift then 1 else 0)
     -- カーソルより前で、一番近い音の時刻 (なければ -1)
     prevTick = foldl (\m n -> if n.tick < st.cursor && n.tick > m then n.tick else m) (-1.0) p.notes
   if chord && prevTick >= 0.0 then do

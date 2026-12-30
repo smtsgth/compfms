@@ -18,7 +18,6 @@ import Prelude
 import Data.Array as A
 import Data.Foldable (foldl, for_, maximum, sum)
 import Data.FoldableWithIndex (forWithIndex_)
-import Data.Int as Int
 import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Number as N
@@ -28,11 +27,11 @@ import Data.String.CodeUnits as SCU
 import Data.Tuple (Tuple(..), snd)
 import Effect (Effect)
 import Mml as Mml
-import Score.Editor.Base (Shape, St, View, barTicks, clefOf, curKeyOf, eighth, headBlack, header, headOff, keySigStep, keySigX, ls, meterX, midLine, shapesOf, songEnd, staffLines, staffSpan, staffTop, tpq, uiFont, useGlyphs)
+import Score.Editor.Base (Shape, St, View, clefOf, curKeyOf, eighth, headBlack, header, headOff, keySigStep, keySigX, ls, meterX, midLine, shapesOf, songEnd, staffLines, staffSpan, staffTop, tpq, uiFont, useGlyphs)
 import Score.Editor.Draw (Item, beamGroups, drawClefKey, drawItems, drawMeter, drumItems, headShifts, itemUp, lowerBound, melodyItems)
 import Score.Model as SM
 import UiText as Txt
-import Util (at, clampN, fmtNum, toFixed, toN, truncI)
+import Util (at, clampN, fmtNum, toFixed, toN)
 import Web.Dom as D
 
 -- | 楽譜 1 曲分: 曲名、作曲者 (分からなければ空)、楽譜、音色番号 → 音色の名前
@@ -70,21 +69,23 @@ barsOf :: SM.Score -> Array Bar
 barsOf score = map one (A.range 0 (count - 1))
   where
   st = printState score
-  bar = barTicks score
-  count = max 1 (Int.ceil (songEnd score / bar))
+  count = SM.barAt score (max 0.0 (songEnd score - 1.0)) + 1
   -- 前の小節から続く音も拾えるように、一番長い音の分だけ前から探す
   parts = score.parts <#> \p -> { p, longest: fromMaybe 0.0 (maximum (map _.len p.notes)) }
   one i =
     let
-      b0 = toN i * bar
-      b1 = b0 + bar
+      b0 = SM.barStart score i
+      b1 = SM.barStart score (i + 1)
+      -- この小節の拍子と調 (区切りで変わる)
+      local = SM.localAt b0 score
+      here = st { score = local }
       -- この小節で鳴っている音を集めて、画面の楽譜と同じ方法で描く要素にする
       items { p, longest } =
         let
           from = lowerBound p.notes (b0 - longest)
           inBar = A.filter (\n -> n.tick + n.len > b0) (A.takeWhile (\n -> n.tick < b1) (A.drop from p.notes))
         in
-          if p.rhythm then drumItems st p inBar b0 b1 true else melodyItems st (curKeyOf score) p inBar b0 b1 true
+          if p.rhythm then drumItems here p inBar b0 b1 true else melodyItems here (curKeyOf local) p inBar b0 b1 true
     in
       { b0, b1, parts: map items parts }
 
@@ -97,9 +98,8 @@ isEmptyBar = A.all _.rest
 tempoMarks :: SM.Score -> Array Mml.Tempo
 tempoMarks score = (foldl step { last: Nothing, out: [] } (A.sortWith _.tick score.tempos)).out
   where
-  bar = barTicks score
   step acc t = case acc.last of
-    Just l | N.floor (l.tick / bar) == N.floor (t.tick / bar) || N.abs (t.bpm - l.bpm) < l.bpm * tempoStep -> acc
+    Just l | SM.barAt score l.tick == SM.barAt score t.tick || N.abs (t.bpm - l.bpm) < l.bpm * tempoStep -> acc
     _ -> { last: Just t, out: A.snoc acc.out t }
 
 -- | 前に書いたテンポからの変化がこの割合より小さければ、テンポを書かない (rit. などの細かい変化で、楽譜が埋まらないように)
@@ -223,16 +223,22 @@ minAboveTop = 14.0
 minAbove :: Number
 minAbove = 10.0
 
+-- | t が区切りの始まりか
+isSectionHead :: SM.Score -> Number -> Boolean
+isSectionHead score t = A.any (\x -> x.tick == t) score.sections
+
 -- | 小節を段に分ける。width は段の幅 (px)
 systemsOf :: SM.Score -> Number -> Array Measured -> Array System
 systemsOf score width ms = map finish (foldl step [] ms)
   where
+  -- 区切りの頭の小節は、新しい段にする
   step acc m = case A.unsnoc acc of
-    Just { init, last } | last.used + m.width <= width - leftOf (A.null init) -> A.snoc init { bars: A.snoc last.bars m, used: last.used + m.width, first: last.first }
+    Just { init, last } | not (isSectionHead score m.bar.b0) && last.used + m.width <= width - leftOf (A.null init) m.bar.b0 -> A.snoc init { bars: A.snoc last.bars m, used: last.used + m.width, first: last.first }
     _ -> A.snoc acc { bars: [ m ], used: m.width, first: A.null acc }
-  accs = let k = curKeyOf score in if k < 0 then -k else k
-  -- 拍子記号は最初の段だけに書くので、2 段目からは五線の左の部分が短い
-  leftOf first = nameWidth (A.length score.parts) first + (if first then meterX accs + 13.0 else keySigX + toN accs * keySigStep + 4.0)
+  accsAt t = let k = SM.keyAt score t in if k < 0 then -k else k
+  -- 拍子記号は最初の段と区切りの段だけに書くので、ほかの段は五線の左の部分が短い
+  leftOf first t = nameWidth (A.length score.parts) first
+    + (if first || isSectionHead score t then meterX (accsAt t) + 13.0 else keySigX + toN (accsAt t) * keySigStep + 4.0)
   finish s =
     let
       all' = A.range 0 (A.length score.parts - 1)
@@ -248,7 +254,7 @@ systemsOf score width ms = map finish (foldl step [] ms)
         in { y, down: biggest _.down p, rows: A.snoc acc.rows { part: p, y } }
       r = foldl place { y: 0.0, down: 0.0, rows: [] } shown
     in
-      { bars: s.bars, first: s.first, rows: r.rows, height: r.y + max minAbove r.down, left: leftOf s.first }
+      { bars: s.bars, first: s.first, rows: r.rows, height: r.y + max minAbove r.down, left: leftOf s.first (maybe 0.0 _.bar.b0 (A.head s.bars)) }
 
 -- | 割り付けの結果: 倍率と、ページごとの段 (ページの上の余白からの位置 y。単位は px)
 type Pages = { scale :: Number, pages :: Array (Array { y :: Number, system :: System }) }
@@ -322,6 +328,9 @@ drawSystem sheet c width lastBar sys = do
   let
     score = sheet.score
     st = printState score
+    -- この段の最初の小節の拍子と調
+    t0 = maybe 0.0 _.bar.b0 (A.head sys.bars)
+    local = SM.localAt t0 score
     parts = A.length score.parts
     names = nameWidth parts sys.first
     natural = sum (map _.width sys.bars)
@@ -343,8 +352,8 @@ drawSystem sheet c width lastBar sys = do
     drawPartName sheet c sys.first names y p
     D.save c
     D.translate c names 0.0
-    drawClefKey c (curKeyOf score) clef y
-    when sys.first $ drawMeter c score clef y
+    drawClefKey c (curKeyOf local) clef y
+    when (sys.first || isSectionHead score t0) $ drawMeter c local clef y
     D.restore c
     forWithIndex_ placed \i { m, x } -> do
       let
@@ -355,7 +364,7 @@ drawSystem sheet c width lastBar sys = do
           , tieTo = if it.tieOut && it.tieTo == Nothing && not lastInSystem then Just m.bar.b1 else it.tieTo
           }
         view = viewAt { x, stretch, y } m
-      drawItems c st view 0 (map join (at [] part m.bar.parts)) m.bar.b0 m.bar.b1 p.rhythm
+      drawItems c (st { score = SM.localAt m.bar.b0 score }) view 0 (map join (at [] part m.bar.parts)) m.bar.b0 m.bar.b1 p.rhythm
       let xEnd = x + m.width * stretch
       if m.bar.b0 == lastBar then do
         -- 終止線 (細い線と太い線)
@@ -367,7 +376,13 @@ drawSystem sheet c width lastBar sys = do
     D.setFont c (uiFont "9px")
     D.setTextAlign c "left"
     D.setTextBaseline c "alphabetic"
-    D.fillText c (show (truncI (m.bar.b0 / barTicks score) + 1)) names aboveY
+    D.fillText c (show (SM.barAt score m.bar.b0 + 1)) names aboveY
+  -- 区切りの名前は、その段の上に書く
+  for_ (A.find (\x -> x.tick == t0) score.sections) \x -> do
+    D.setFont c (uiFont "bold 11px")
+    D.setTextAlign c "left"
+    D.setTextBaseline c "alphabetic"
+    D.fillText c x.name sys.left (aboveY - 11.0)
   for_ placed \{ m, x } -> for_ (A.filter (\t -> t.tick >= m.bar.b0 && t.tick < m.bar.b1) marks) \t ->
     -- 段の先頭では、小節番号と重ならない所まで右に寄せる
     drawTempo c (max (names + 26.0) ((viewAt { x, stretch, y: 0.0 } m).x t.tick + 4.0)) aboveY t.bpm
@@ -505,7 +520,13 @@ sheetTex sheet = texDocument
     in
       [ "% " <> show (i + 1) <> (if accFirst then "\n\\hardspace{1.2\\Interligne}" else "") ]
         <> A.mapWithIndex column times
-        <> (if i == A.length bars - 1 then [] else [ "\\bar" ])
+        <> (if i == A.length bars - 1 then [] else [ barEnd i ])
+  -- 小節の終わり。次が区切りなら、拍子と調を変えて小節線を引く
+  barEnd i = case A.index bars (i + 1) >>= \n -> A.find (\x -> x.tick == n.b0) score.sections of
+    Just x -> "\\generalmeter{\\meterfrac{" <> show x.num <> "}{" <> show x.den <> "}}\\generalsignature{" <> show x.key <> "}"
+      <> S.joinWith "" (A.concat (A.mapWithIndex (\j p -> if p.rhythm then [ "\\setsign{" <> show (count - j) <> "}{0}" ] else []) parts))
+      <> "\\changecontext\\zcharnote{14}{" <> texText x.name <> "}"
+    Nothing -> "\\bar"
 
 -- | MusiXTeX がはじめから用意している、楽器・連桁などの入れ物の数。これより少なくはしない
 defaultPool :: Int

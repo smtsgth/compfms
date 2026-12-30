@@ -115,6 +115,52 @@ markEdited env = do
   D.setValue sel editingValue
   when (before /= editingValue) (D.dispatch sel "edited") -- 曲リスト一覧の「選んでいる曲」の印を消す
   saveSongSoon env
+  refreshSections
+
+-- | 曲の区切りの一覧 (冒頭を含む)。秒は、その区切りが始まる時刻。区切りのない曲では空
+sectionTimes :: Effect (Array { name :: String, time :: Number })
+sectionTimes = do
+  song <- Mml.compile <$> (D.getValue =<< D.qs "#mml")
+  pure if A.null song.sections then []
+    else A.cons { name: Txt.app.sectionStart, time: 0.0 } (map (\x -> { name: x.name, time: SM.tickToSec song.tempos x.tick }) song.sections)
+
+-- | 区切りの移動の欄を、今の曲に合わせる
+refreshSections :: Effect Unit
+refreshSections = do
+  xs <- sectionTimes
+  nav <- D.qs "#sectionNav"
+  D.setHidden nav (A.null xs)
+  sel <- D.qs "#sectionSelect"
+  D.setHTML sel ""
+  forWithIndex_ xs \i x -> D.addOption sel x.name (show i)
+
+-- | 区切りの移動のボタンと選択欄。選んだ区切りの頭から再生する
+setupSections :: Env -> Effect Unit
+setupSections env = do
+  sel <- D.qs "#sectionSelect"
+  let
+    go i = do
+      xs <- sectionTimes
+      for_ (A.index xs i) \x -> do
+        D.setValue sel (show i)
+        play env x.time
+    -- 今の位置 (止まっていれば、選択欄で選んでいる区切り) から、前後の区切りを選ぶ
+    step d = do
+      xs <- sectionTimes
+      now <- songTime env
+      chosen <- D.getInt 0 sel
+      let
+        at = maybe chosen (\t -> A.length (A.takeWhile (\x -> x.time <= t + 0.05) xs) - 1) now
+        -- 「前」は、区切りの頭から 2 秒より後なら、まず今の区切りの頭へ戻る
+        back = case now, A.index xs at of
+          Just t, Just x | t - x.time > 2.0 -> at
+          _, _ -> at - 1
+      go (max 0 (min (A.length xs - 1) (if d < 0 then back else at + 1)))
+  D.on sel "change" \_ -> D.getInt 0 sel >>= go
+  D.on' "#btnSecPrev" "click" (step (-1))
+  D.on' "#btnSecNext" "click" (step 1)
+  D.on' "#mml" "input" refreshSections
+  refreshSections
 
 -- | MML を差し替えて楽譜エディタなどへ知らせる。
 -- | 再生を止め、エラー表示を消し、曲の長さの表示を更新してから、songLoaded に登録された処理
@@ -129,6 +175,7 @@ setSongText env text = do
   Ref.write Nothing env.song
   pos <- D.qs "#position"
   D.setText pos (fmtTime 0.0 <> " / " <> fmtTime song.duration)
+  refreshSections
   ls <- Ref.read env.songLoaded
   foreachE ls identity
 
@@ -249,6 +296,7 @@ setupPlaylist env pk = do
   -- 曲が最後まで鳴ったら、次の曲へ進んで再生を続ける
   Ref.write (SP.advance pk true true 1) env.onEnd
   -- ◀ ▶ は、再生中に押したときだけ、移った先の曲も再生する
+  setupSections env
   D.on' "#btnPrev" "click" (Ref.read env.playing >>= \pl -> SP.advance pk false pl (-1))
   D.on' "#btnNext" "click" (Ref.read env.playing >>= \pl -> SP.advance pk false pl 1)
 

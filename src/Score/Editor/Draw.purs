@@ -21,7 +21,7 @@ import Effect (Effect, foreachE, forE)
 import Effect.Ref as Ref
 import Icons as Icons
 import Mml as Mml
-import Score.Editor.Base (Env, Hover, MapView, Rubber, Shape, St, View, barTicks, clefOf, clefRef, clefX, colBand, colBandLine, colBar, colBarNum, colBarNumPast, colBg, colChipText, colCurRow, colCursor, colCursorBg, colGhost, colGutter, colLabelBg, colLabelBgCur, colLabelEdge, colLabelEdgeCur, colLabelText, colLine, colLinePast, colMapBar, colMapBarMajor, colMapCur, colMapName, colMapNameBg, colMapSep, colMapShade, colMapStripe, colNote, colOther, colRest, colRowSep, colSel, colSelBg, curKeyOf, curLen, digitsG, drumHeadOf, drumPos, drumPosMax, drumPosMin, fClef, flagG, flatG, flatPos, gClef, getView, glyphFontSpec, gutterOf, useGlyphs, headBlack, headHalf, headOff, headShift, headWhole, header, keySigStep, keySigX, linePos, log2i, ls, meterX, midLine, monoFont, naturalG, noteLabel, restG, rowTop, shape3, shapesOf, sharpG, sharpPos, songEnd, staffBottom, staffH, staffLeft, staffLines, staffSpan, topLine, tpq, uiFont, whole, xOf, yOfPos)
+import Score.Editor.Base (Env, Hover, MapView, Rubber, Shape, St, View, widestKey, barTicks, clefOf, clefRef, clefX, colBand, colBandLine, colBar, colBarNum, colBarNumPast, colBg, colChipText, colCurRow, colCursor, colCursorBg, colGhost, colGutter, colLabelBg, colLabelBgCur, colLabelEdge, colLabelEdgeCur, colLabelText, colLine, colLinePast, colMapBar, colMapBarMajor, colMapCur, colMapName, colMapNameBg, colMapSep, colMapShade, colMapStripe, colNote, colOther, colRest, colRowSep, colSel, colSelBg, curKeyOf, curLen, digitsG, drumHeadOf, drumPos, drumPosMax, drumPosMin, fClef, flagG, flatG, flatPos, gClef, getView, glyphFontSpec, gutterOf, useGlyphs, headBlack, headHalf, headOff, headShift, headWhole, header, keySigStep, keySigX, linePos, log2i, ls, meterX, midLine, monoFont, naturalG, noteLabel, restG, rowTop, shape3, shapesOf, sharpG, sharpPos, songEnd, staffBottom, staffH, staffLeft, staffLines, staffSpan, topLine, tpq, uiFont, whole, xOf, yOfPos)
 import Score.Model as SM
 import Score.Model (Part, SNote, Score)
 import Util (at, clampI, clampN, cssVar, divF, fmtNum, memoArray, modP, toN, trackColor, truncI)
@@ -29,8 +29,8 @@ import Web.Dom as D
 import UiText as Txt
 
 -- | 曲の終わりの後に空ける小節数と、右端・下端の余白 (px)
-extraBars :: Number
-extraBars = 4.0
+extraBars :: Int
+extraBars = 4
 
 -- | 楽譜の右端の余白
 endMargin :: Number
@@ -74,11 +74,10 @@ updateSize env = do
   ch <- D.clientHeight env.scroller
   let
     s = st.score
-    g = gutterOf (curKeyOf s)
-    bar = barTicks s
-    endBars = N.ceil (songEnd s / bar) + extraBars
+    g = gutterOf (widestKey s)
+    endBars = SM.barAt s (max 0.0 (songEnd s - 1.0)) + 1 + extraBars
   -- canvas (sticky) が表示領域ぶんの高さを占めるので、内側は表示領域より小さくしない
-  D.setStyle env.inner "width" (fmtNum (max cw (g + endBars * bar * ppt + endMargin)) <> "px")
+  D.setStyle env.inner "width" (fmtNum (max cw (g + SM.barStart s endBars * ppt + endMargin)) <> "px")
   D.setStyle env.inner "height" (fmtNum (max ch (header + toN (A.length s.parts) * staffH + bottomMargin)) <> "px")
   Ref.write true env.mapDirty
 
@@ -144,7 +143,6 @@ draw env = do
   let
     c = env.ctx
     s = st.score
-    bar = barTicks s
     -- 見えている範囲の時刻 (t0〜t1) と行 (firstRow〜lastRow)。この外は描かない
     t0 = max 0.0 ((v.sl - drawMargin) / v.ppt)
     t1 = (v.sl + v.w) / v.ppt + 1.0
@@ -158,21 +156,25 @@ draw env = do
   D.fillRect c 0.0 0.0 v.w v.h
   -- 楽譜の本体。左と上の帯にはみ出さないように、範囲を切り抜いて描く
   clipped c v.gutter header (v.w - v.gutter) (v.h - header) do
-    eachRow \r -> drawPartRow env st v r t0 t1 bar end
+    eachRow \r -> drawPartRow env st v r t0 t1 end
     drawCursorMark c st v
     for_ rub (drawRubber c)
-  drawTopBand c s v { bar, t0, t1, end }
+  drawTopBand c s v { t0, t1, end }
   -- 左の帯: パート名・音部記号・調号・拍子
   D.setFill c colGutter
   D.fillRect c 0.0 header v.gutter (v.h - header)
   clipped c 0.0 header v.gutter (v.h - header) do
-    eachRow \r -> drawGutter c st v r
+    -- 左の帯の調号と拍子は、見えている左端の位置のもの
+    let here = st { score = SM.localAt (max 0.0 (v.sl / v.ppt)) st.score }
+    eachRow \r -> drawGutter c here v r
   D.setFill c colBandLine
   D.fillRect c (v.gutter - 1.0) 0.0 1.0 v.h
   D.fillRect c 0.0 (header - 1.0) v.w 1.0
   -- パート名 (五線の上。楽譜の側へはみ出してよい)
   clipped c 0.0 header v.w (v.h - header) do
     eachRow \r -> drawPartLabel env c st v r
+  -- 区切りの名前は、パート名より手前に描く
+  drawSectionMarks c s v
   -- 再生位置の線の親を、左の帯の右から、見えている範囲の端までに合わせる (スクロールバーや帯には重ねない)
   D.setStyle env.playArea "left" (fmtNum v.gutter <> "px")
   D.setStyle env.playArea "width" (fmtNum (max 0.0 (v.w - v.gutter)) <> "px")
@@ -219,26 +221,26 @@ barDigitWidth :: Number
 barDigitWidth = 9.0
 
 -- | 上の帯: 小節番号・テンポ
-drawTopBand :: D.Ctx -> Score -> View -> { bar :: Number, t0 :: Number, t1 :: Number, end :: Number } -> Effect Unit
-drawTopBand c s v { bar, t0, t1, end } = do
+drawTopBand :: D.Ctx -> Score -> View -> { t0 :: Number, t1 :: Number, end :: Number } -> Effect Unit
+drawTopBand c s v { t0, t1, end } = do
   D.setFill c colBand
   D.fillRect c 0.0 0.0 v.w header
   clipped c v.gutter 0.0 (v.w - v.gutter) header do
     D.setFont c (monoFont "bold 16px")
     D.setTextBaseline c "middle"
     let
-      bw = bar * v.ppt
+      bw = SM.barTicksOf s.meter * v.ppt
       -- 番号を書く間隔 (小節)。小節の幅が狭いほど飛ばす
       every
         | bw < 22.0 = 8
         | bw < 44.0 = 4
         | bw < 64.0 = 2
         | otherwise = 1
-      b0 = Int.floor (t0 / bar)
-      b1 = Int.ceil (t1 / bar)
-    forE b0 (b1 + 1) \b -> when (toN b * bar < t1 && b `mod` every == 0) do
-      D.setFill c (if toN b * bar < end then colBarNum else colBarNumPast)
-      D.fillText c (show (b + 1)) (xOf v (toN b * bar) + 4.0) (header / 2.0 + 1.0)
+      b0 = SM.barAt s t0
+      b1 = SM.barAt s t1 + 1
+    forE b0 (b1 + 1) \b -> when (SM.barStart s b < t1 && b `mod` every == 0) do
+      D.setFill c (if SM.barStart s b < end then colBarNum else colBarNumPast)
+      D.fillText c (show (b + 1)) (xOf v (SM.barStart s b) + 4.0) (header / 2.0 + 1.0)
     D.setFill c colCursor
     D.setFont c (monoFont "bold 11px") -- 小数まで書いても 1 小節に収まりやすいように、小節番号より小さく
     for_ s.tempos \tp -> unless (tp.tick < t0 - tempoLookBack || tp.tick > t1) do
@@ -246,10 +248,23 @@ drawTopBand c s v { bar, t0, t1, end } = do
       -- 小節の終わりの近くなら次の小節線の手前へ寄せる。
       let
         text = "♩=" <> fmtNum tp.bpm
-        b = Int.floor (tp.tick / bar)
-        numberEnd = xOf v (toN b * bar) + 4.0 + barDigitWidth * toN (SCU.length (show (b + 1))) + 4.0
+        b = SM.barAt s tp.tick
+        numberEnd = xOf v (SM.barStart s b) + 4.0 + barDigitWidth * toN (SCU.length (show (b + 1))) + 4.0
       width <- D.measureText c text
-      D.fillText c text (max numberEnd (min (xOf v tp.tick + 2.0) (xOf v (toN (b + 1) * bar) - width))) (header / 2.0 + 1.0)
+      D.fillText c text (max numberEnd (min (xOf v tp.tick + 2.0) (xOf v (SM.barStart s (b + 1)) - width))) (header / 2.0 + 1.0)
+
+-- | 区切り: その位置に縦の線を引き、名前と、そこからの拍子・調を書く
+drawSectionMarks :: D.Ctx -> Score -> View -> Effect Unit
+drawSectionMarks c s v = clipped c v.gutter header (v.w - v.gutter) (v.h - header) do
+  D.setFont c (monoFont "bold 12px")
+  D.setTextBaseline c "top"
+  D.setTextAlign c "left"
+  for_ s.sections \x -> do
+    let px = N.round (xOf v x.tick)
+    when (px > v.gutter - 240.0 && px < v.w) do
+      D.setFill c colCursor
+      D.fillRect c (px - 2.0) header 2.0 (v.h - header)
+      D.fillText c (x.name <> "  " <> show x.num <> "/" <> show x.den <> "  " <> SM.keyName x.key) (px + 4.0) (header + 3.0)
 
 -- | 行の左端 (パート名・音部記号・調号・拍子) を描く
 drawGutter :: D.Ctx -> St -> View -> Int -> Effect Unit
@@ -436,8 +451,7 @@ drawMapAcross env mh = do
   let
     s = st.score
     parts = s.parts
-    gutter = gutterOf (curKeyOf s)
-    bar = barTicks s
+    gutter = gutterOf (widestKey s)
   dh <- fitMap mh
   let c = mh.baseCtx
   D.setTransform c dh.dpr 0.0 0.0 dh.dpr 0.0 0.0
@@ -446,15 +460,15 @@ drawMapAcross env mh = do
   let
     -- 時刻 → 小地図の x
     hx tick = ((gutter + tick * ppt) / contentW) * dh.w
-    barW = hx bar - hx 0.0
+    barW = hx (SM.barTicksOf s.meter) - hx 0.0
     -- 小節線を何小節ごとに描くか。縮小されて線の間が詰まるときは、間引いて 4・16 小節ごとにする
     step = if barW >= 4.0 then 1 else if barW >= 1.0 then 4 else 16
     lastTick = (contentW - gutter) / ppt
-    nBars = Int.floor (lastTick / bar)
+    nBars = SM.barAt s lastTick
   forE 0 (nBars / step + 1) \k -> do
     let b = k * step
     D.setFill c (if b `mod` (step * 4) == 0 then colMapBarMajor else colMapBar)
-    D.fillRect c (N.round (hx (toN b * bar))) 0.0 1.0 dh.h
+    D.fillRect c (N.round (hx (SM.barStart s b))) 0.0 1.0 dh.h
   -- パート 1 つ分の帯の高さ。1 つおきに薄い色を敷いて見分けやすくする
   let band = (dh.h - mapPad * 2.0) / toN (max 1 (A.length parts))
   forWithIndex_ parts \r p -> do
@@ -485,7 +499,7 @@ drawMapDown env mv = do
   contentH <- D.offsetHeight env.inner
   let
     s = st.score
-    gutter = gutterOf (curKeyOf s)
+    gutter = gutterOf (widestKey s)
   dv <- fitMap mv
   let cv = mv.baseCtx
   -- 画面の画素密度に合わせて拡大しておき、以後は CSS の px で描く。先に全体を地の色で塗る
@@ -715,23 +729,23 @@ lowerBound notes tick = go 0 (A.length notes)
           _ -> go lo m
 
 -- | 1 つのパート (行) を描く。五線・小節線・小節ごとの音符・休符・仮表示 (マウスの下のゴースト) まで。
--- | t0〜t1 は描く範囲 (ティック)、bar は 1 小節、end は曲の終わり。選択中のパートは濃く、それ以外は薄い色で描く
-drawPartRow :: Env -> St -> View -> Int -> Number -> Number -> Number -> Number -> Effect Unit
-drawPartRow env st v r t0 t1 bar end = for_ (A.index st.score.parts r) \p -> do
+-- | t0〜t1 は描く範囲 (ティック)、end は曲の終わり。選択中のパートは濃く、それ以外は薄い色で描く
+drawPartRow :: Env -> St -> View -> Int -> Number -> Number -> Number -> Effect Unit
+drawPartRow env st v r t0 t1 end = for_ (A.index st.score.parts r) \p -> do
   hv <- Ref.read env.hover
   dr <- Ref.read env.drag
   let c = env.ctx
-  drawStaff c st v r bar end
-  drawBars env st v r p t0 t1 bar end
-  drawEndLine c v r bar end
+  drawStaff c st v r end
+  drawBars env st v r p t0 t1 end
+  drawEndLine st.score c v r end
   -- 入力位置の予告 (半透明の符頭)
   case hv of
     Just h | h.row == r && st.mode == "input" && isNothing dr -> drawGhostNote c st v r p h
     _ -> pure unit
 
 -- | 1 パート分の行の背景と五線
-drawStaff :: D.Ctx -> St -> View -> Int -> Number -> Number -> Effect Unit
-drawStaff c st v r bar end = do
+drawStaff :: D.Ctx -> St -> View -> Int -> Number -> Effect Unit
+drawStaff c st v r end = do
   let
     top = rowTop v r
     sb = staffBottom v r
@@ -739,7 +753,7 @@ drawStaff c st v r bar end = do
     D.setFill c colCurRow
     D.fillRect c v.gutter top v.w staffH
   -- 五線 (曲の終わりより後ろは薄くする)
-  let xEnd = min v.w (xOf v (N.ceil (end / bar) * bar))
+  let xEnd = min v.w (xOf v (SM.barCeil st.score end))
   D.setFill c colLine
   forE 0 staffLines \i -> D.fillRect c v.gutter (sb - toN i * ls) (max 0.0 (xEnd - v.gutter)) 1.0
   D.setFill c colLinePast
@@ -749,23 +763,25 @@ drawStaff c st v r bar end = do
   D.fillRect c v.gutter (top + staffH - 1.0) v.w 1.0
 
 -- | 見えている範囲の小節線と、小節ごとの音符・休符
-drawBars :: Env -> St -> View -> Int -> Part -> Number -> Number -> Number -> Number -> Effect Unit
-drawBars env st v r p t0 t1 bar end = do
+drawBars :: Env -> St -> View -> Int -> Part -> Number -> Number -> Number -> Effect Unit
+drawBars env st v r p t0 t1 end = do
   let
     c = env.ctx
     sb = staffBottom v r
     isCur = r == st.cur
-    k = curKeyOf st.score
     notes = p.notes
     nn = A.length notes
   -- t0 より前から鳴っている音符も拾う
-  let firstBar = Int.floor (t0 / bar)
-  jRef <- Ref.new (lowerBound notes (toN firstBar * bar - whole * 4.0))
-  let lastBar = Int.ceil (t1 / bar)
+  let firstBar = SM.barAt st.score t0
+  jRef <- Ref.new (lowerBound notes (SM.barStart st.score firstBar - whole * 4.0))
+  let lastBar = SM.barAt st.score t1 + 1
   forE firstBar (lastBar + 1) \b -> do
     let
-      b0 = toN b * bar
-      b1 = b0 + bar
+      b0 = SM.barStart st.score b
+      b1 = SM.barStart st.score (b + 1)
+      -- この小節の拍子と調 (区切りで変わる)
+      here = st { score = SM.localAt b0 st.score }
+      k = curKeyOf here.score
     when (b0 < t1) do
       -- 小節線
       D.setFill c colBar
@@ -785,15 +801,15 @@ drawBars env st v r p t0 t1 bar end = do
                 Just n | n.tick < b1 -> collectBar (kk + 1) (if n.tick + n.len > b0 then A.snoc acc n else acc)
                 _ -> acc
           inBar = collectBar j []
-          items = if p.rhythm then drumItems st p inBar b0 b1 isCur else melodyItems st k p inBar b0 b1 isCur
+          items = if p.rhythm then drumItems here p inBar b0 b1 isCur else melodyItems here k p inBar b0 b1 isCur
         Ref.write j jRef
-        drawItems c st v r items b0 b1 p.rhythm
+        drawItems c here v r items b0 b1 p.rhythm
 
 -- | 曲の終わりの終止線
-drawEndLine :: D.Ctx -> View -> Int -> Number -> Number -> Effect Unit
-drawEndLine c v r bar end = when (end > 0.0) do
+drawEndLine :: Score -> D.Ctx -> View -> Int -> Number -> Effect Unit
+drawEndLine s c v r end = when (end > 0.0) do
   let
-    xe = N.round (xOf v (N.ceil (end / bar) * bar))
+    xe = N.round (xOf v (SM.barCeil s end))
     sb = staffBottom v r
   D.setFill c colNote
   D.fillRect c (xe - 4.0) (sb - staffSpan) 1.0 (staffSpan + 1.0)
@@ -803,7 +819,7 @@ drawEndLine c v r bar end = when (end > 0.0) do
 drawGhostNote :: D.Ctx -> St -> View -> Int -> Part -> Hover -> Effect Unit
 drawGhostNote c st v r p h = do
   let
-    k = curKeyOf st.score
+    k = SM.keyAt st.score h.tick
     -- 五線上の位置 (下の線が 0)
     pos = if p.rhythm then drumPos h.value else (SM.spell h.value k).d - clefRef (clefOf p)
     x = xOf v h.tick + headOff

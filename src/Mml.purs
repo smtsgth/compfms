@@ -17,6 +17,7 @@
 module Mml
   ( Note
   , Track
+  , Section
   , Event
   , Tempo
   , TempoSeg
@@ -250,11 +251,30 @@ type Tempo = { tick :: Number, bpm :: Number }
 -- | ティックを秒に直すときは、入っている区間を探して sec + (ティック - tick) × spt とする
 type TempoSeg = { tick :: Number, sec :: Number, spt :: Number, bpm :: Number }
 
+-- | 曲の区切り (楽章など)。tick から後は、拍子 num/den、調号 key (♯ の数。♭ は負)。name は区切りの名前
+type Section = { tick :: Number, num :: Int, den :: Int, key :: Int, name :: String }
+
+-- | "#section 384 3/4 -1 第 2 楽章" の行 (始まりの位置は 4 分音符の数) を、位置の順に読む。
+-- | 音には影響しない ('#' の行は本文として読まない)。書き方が違う行は無視する
+sectionsOf :: String -> Array Section
+sectionsOf text = sortWithImpl (\a b -> a.tick - b.tick) (A.mapMaybe one (S.split (S.Pattern "\n") text))
+  where
+  one line = do
+    m <- Re.match (Re.unsafeRegex "^\\s*#section\\s+([0-9.]+)\\s+(\\d+)/(\\d+)\\s+([+-]?\\d+)\\s*(.*?)\\s*$" Re.noFlags) line
+    let at i = join (NEA.index m i)
+    beats <- at 1 >>= parseNum
+    num <- at 2 >>= Int.fromString
+    den <- at 3 >>= Int.fromString
+    key <- at 4 >>= \s -> Int.fromString (if S.take 1 s == "+" then S.drop 1 s else s)
+    if beats <= 0.0 || num < 1 || num > 32 || not (A.elem den [ 1, 2, 4, 8, 16 ]) || key < -7 || key > 7 then Nothing
+    else Just { tick: beats * toN tpq, num, den, key, name: fromMaybe "" (at 5) }
+
 -- | MML を読んだ結果。
 -- | tracks トラックごとの音符、events 全トラックの発音・消音 (時刻順)、duration 曲の長さ (秒)、bpm 最初のテンポ、
 -- | errors 見つかったエラーの文、tempos テンポの指定、endTick 曲の終わり (ティック)、segs テンポの区間 (ティックと秒の変換用)
 type Song =
-  { tracks :: Array Track
+  { sections :: Array Section
+  , tracks :: Array Track
   , events :: Array Event
   , duration :: Number
   , bpm :: Number
@@ -1151,7 +1171,8 @@ compileText text = run do
     toSec = toSecWith segs
     endTick = foldl (\m t -> max m t.endTick) 0.0 ts
   pure
-    { tracks: ts
+    { sections: sectionsOf text
+    , tracks: ts
     -- 時刻順に並べる。同じ時刻では「離す」を先にする (同じボイスの次の音を、すぐ離してしまわないように)
     , events: sortWithImpl (\a b -> if a.time /= b.time then a.time - b.time else order a - order b) (A.concatMap (trackEvents toSec) ts)
     , duration: toSec endTick

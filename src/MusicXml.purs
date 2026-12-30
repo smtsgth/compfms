@@ -1221,7 +1221,7 @@ buildScore opts title parts =
   in
     if A.null allParts then Left Txt.midi.noNotes
     else Right
-      { score: SM.renumber { meter, key: A.head (A.mapMaybe _.key parts), tempos: clean, endTick, parts: allParts }
+      { score: SM.renumber { meter, key: A.head (A.mapMaybe _.key parts), tempos: clean, endTick, parts: allParts, sections: [] }
       , title
       , warnings
       }
@@ -1340,8 +1340,8 @@ splitLen shapes len = case A.find (\s -> s.ticks == len) shapes of
   piece s = { len: s.ticks, shape: Just s }
 
 -- | パートの音を、曲の頭から終わりまで隙間のない断片の列にする (間には休符を入れ、小節線で区切る)
-piecesOf :: Number -> Number -> SM.Part -> Array Piece
-piecesOf bar endTick p = A.concat (A.mapWithIndex one groups) <> rests (maybe 0.0 (\g -> endOf (A.length groups - 1) g) (A.last groups)) endTick
+piecesOf :: SM.Score -> Number -> SM.Part -> Array Piece
+piecesOf score endTick p = A.concat (A.mapWithIndex one groups) <> rests (maybe 0.0 (\g -> endOf (A.length groups - 1) g) (A.last groups)) endTick
   where
   -- MML では長さが整数にならないことがあるので、始まりと終わりを整数に丸める
   rounded = map (\n -> let t = N.round n.tick in n { tick = t, len = max 1.0 (N.round (n.tick + n.len) - t) }) p.notes
@@ -1362,11 +1362,12 @@ piecesOf bar endTick p = A.concat (A.mapWithIndex one groups) <> rests (maybe 0.
     | otherwise =
         let
           -- a より後の小節線を、b を含む小節の終わりまで並べ、その間ごとに区切る
-          bars = map (\k -> toN k * bar) (A.range (truncI (N.floor (a / bar)) + 1) (truncI (N.ceil (b / bar))))
+          bars = map (SM.barStart score) (A.range (SM.barAt score a + 1) (SM.barAt score (b - 1.0) + 1))
           spans = A.zipWith (\s e -> { s, e: min e b }) (A.cons a bars) bars
           usable = if A.null notes then restShapes else noteShapes
           shapes sp
-            | A.null notes && sp.e - sp.s == bar = [ { tick: sp.s, len: bar, shape: Nothing } ] -- 1 小節まるごとの休み
+            -- 1 小節まるごとの休み
+            | A.null notes && SM.isBarHead score sp.s && SM.isBarHead score sp.e = [ { tick: sp.s, len: sp.e - sp.s, shape: Nothing } ]
             | otherwise = (foldl (\acc x -> { t: acc.t + x.len, out: A.snoc acc.out { tick: acc.t, len: x.len, shape: x.shape } }) { t: sp.s, out: [] } (splitLen usable (sp.e - sp.s))).out
           all = A.concatMap shapes spans
         in
@@ -1391,8 +1392,7 @@ fromMML :: String -> { title :: String, gmOf :: Int -> Int, patchName :: Int -> 
 fromMML text opts =
   let
     { score, errors } = SM.importMML text
-    bar = SM.barTicksOf score.meter
-    endTick = max bar (N.ceil (score.endTick / bar) * bar)
+    endTick = max (SM.barStart score 1) (SM.barCeil score score.endTick)
     -- MIDI のチャンネル。10 は打楽器用なので、メロディには使わない
     channels = A.delete 10 (A.range 1 16)
     outPart i part =
@@ -1407,7 +1407,7 @@ fromMML text opts =
     body = tag "work" (tag "work-title" (escape opts.title))
       <> tag "identification" (tag "encoding" (tag "software" "compfms"))
       <> "\n" <> tag "part-list" ("\n" <> S.joinWith "\n" (map (partHeader opts) parts) <> "\n")
-      <> "\n" <> S.joinWith "\n" (A.mapWithIndex (\i -> partBody score bar endTick (if i == 0 then squash (sortWithImpl (\a b -> a.tick - b.tick) score.tempos) else [])) parts)
+      <> "\n" <> S.joinWith "\n" (A.mapWithIndex (\i -> partBody score endTick (if i == 0 then squash (sortWithImpl (\a b -> a.tick - b.tick) score.tempos) else [])) parts)
   in
     { text: "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n"
         <> "<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n"
@@ -1442,29 +1442,35 @@ drumLetter :: Int -> Char
 drumLetter d = fromMaybe 'S' (SCU.charAt 0 (Mml.drumChar d))
 
 -- | パートの全部の小節
-partBody :: SM.Score -> Number -> Number -> Array Mml.Tempo -> OutPart -> String
-partBody score bar endTick tempos o =
+partBody :: SM.Score -> Number -> Array Mml.Tempo -> OutPart -> String
+partBody score endTick tempos o =
   tag ("part id=\"" <> o.id <> "\"") ("\n" <> S.joinWith "\n" (A.mapWithIndex measure bars) <> "\n")
   where
-  key = fromMaybe 0 score.key
+  -- 区切りの小節に書く、調号と拍子 (名前は小節の上に書く)
+  changes here start = tag "attributes" (keyTime here)
+    <> S.joinWith "" (map (\x -> tag "direction placement=\"above\"" (tag "direction-type" (tag "rehearsal" (escape x.name)))) (A.filter (\x -> x.tick == start) score.sections))
+  keyTime s = tag "key" (tag "fifths" (show (if o.part.rhythm then 0 else fromMaybe 0 s.key)))
+    <> tag "time" (tag "beats" (show s.meter.num) <> tag "beat-type" (show s.meter.den))
   -- 断片は小節線をまたがないので、始まりの時刻だけで小節に分けられる
-  bars = A.groupBy (\a b -> N.floor (a.tick / bar) == N.floor (b.tick / bar)) (piecesOf bar endTick o.part)
+  bars = A.groupBy (\a b -> SM.barAt score a.tick == SM.barAt score b.tick) (piecesOf score endTick o.part)
   lastBar = A.length bars - 1
   measure i pieces =
     let
       -- 臨時記号の記録 (accs) は、小節ごとに空から始める
-      written = foldl (\acc p -> let r = pieceXml o key bar acc.accs p in { accs: r.accs, out: A.snoc acc.out (tempoXml p <> r.text) }) { accs: Map.empty, out: [] } pieces
+      start = (NEA.head pieces).tick
+      here = SM.localAt start score
+      key = fromMaybe 0 here.key
+      written = foldl (\acc p -> let r = pieceXml o key (SM.barTicksOf here.meter) acc.accs p in { accs: r.accs, out: A.snoc acc.out (tempoXml p <> r.text) }) { accs: Map.empty, out: [] } pieces
     in
       tag ("measure number=\"" <> show (i + 1) <> "\"")
-        ( (if i == 0 then attributes else "")
+        ( (if i == 0 then attributes else if A.any (\x -> x.tick == start) score.sections then changes here start else "")
             <> S.joinWith "\n" written.out
             <> (if i == lastBar then tag "barline location=\"right\"" (tag "bar-style" "light-heavy") else "")
         )
   -- 先頭の小節に書く、分解能・調号・拍子・音部記号
   attributes = tag "attributes"
     ( tag "divisions" (show Mml.tpq)
-        <> tag "key" (tag "fifths" (show (if o.part.rhythm then 0 else key)))
-        <> tag "time" (tag "beats" (show score.meter.num) <> tag "beat-type" (show score.meter.den))
+        <> keyTime score
         <> tag "clef" (case clefOf o.part of
             "perc" -> tag "sign" "percussion"
             "bass" -> tag "sign" "F" <> tag "line" "4"

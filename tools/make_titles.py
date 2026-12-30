@@ -104,11 +104,11 @@ def title(id, name):
         return (f'Klaviersonate Nr. 11 A-Dur KV 331, 1. Satz: Variation {m[1]}', f'Piano Sonata No. 11 in A major, K. 331, 1st movement: Variation {m[1]}')
     if id.startswith('bach-'): return bach(id, name)
     # モーツァルトのピアノソナタ。K. 525 は id の形が同じだがソナタではないので、下の series の表で決める
-    if m := re.match(r'mozart-k(\d+)-s\d', id):
-        if m[1] != '525':
+    if m := re.match(r'mozart-k(\d+)(-s\d|-sonata)?$', id):
+        if m[1] != '525' and 'ピアノソナタ' in name:
             n, mv = after(name, '番'), after(name, '楽章')
             more = ': Alla Turca' if id == 'mozart-k331-s3' else ''
-            return (join(f'Klaviersonate Nr. {n} {key(name, "de")} KV {m[1]}', movement(mv, 'de')) + more, join(f'Piano Sonata No. {n} {key(name, "en")}, K. {m[1]}', movement(mv, 'en')) + (': Turkish March' if more else ''))
+            return (join(f'Klaviersonate Nr. {n} {key(name, "de")} KV {m[1]}', mv and movement(mv, 'de')) + more, join(f'Piano Sonata No. {n} {key(name, "en")}, K. {m[1]}', mv and movement(mv, 'en')) + (': Turkish March' if more else ''))
     if m := re.match(r'schubert-d(899|935)-(\d)', id):
         # 即興曲集は、D 番号のほかに作品番号でも知られているので、両方を書く
         op = {'899': 90, '935': 142}[m[1]]
@@ -137,7 +137,8 @@ def title(id, name):
     # 楽章に分かれた作品: 作品の題の後ろに、曲名から読んだ楽章の番号を付ける
     for lang, works in SERIES:
         for k, (a, b) in works.items():
-            if id.startswith(k):
+            # 楽章をつないだ曲の id は、楽章ごとの id の「-」より前 (beethoven-vc など)
+            if (id + '-').startswith(k):
                 # 「第九」の第 4 楽章は、表の題にもう楽章が入っている
                 n = None if ', 4. Satz' in a else after(name, '楽章')
                 return (join(a, n and movement(n, lang)), join(b, n and movement(n, 'en')))

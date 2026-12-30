@@ -1,6 +1,6 @@
 # 外部から取り込んだ曲の出典
 
-`songs/` の外部から取り込んだ曲 (全 965 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
+`songs/` の外部から取り込んだ曲 (全 865 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
 
 いずれも元のデータを MML に変換したもので、読みやすくするための手直し (小節の頭の揃え直し、細かいテンポ変更の整理など) を含む曲があります。
 
@@ -8,12 +8,12 @@
 
 | 出典 | 曲数 | 内容 | ライセンス・権利 |
 |---|---|---|---|
-| [music21 コーパス](https://github.com/cuthbertLab/music21) | 238 | バッハの 4 声のコラール、弦楽四重奏曲、歌曲など | music21 は「各曲は米国で著作権が切れているか、利用を許諾されたもの」としている。商用利用に制限のある符号化が含まれる場合があり、詳細は music21 の `corpus/license.txt` を参照 |
-| [Mutopia Project](https://www.mutopiaproject.org/) | 353 | バッハのインヴェンション、シンフォニア (定位つき版を含む)、平均律クラヴィーア曲集、オルガン曲 (コラール前奏曲など)、ヘンデルのオルガン曲、名曲集、モーツァルト・ベートーヴェン・シューベルト・メンデルスゾーン・シューマン・ドビュッシーの管弦楽曲、室内楽曲、歌曲、ピアノ曲など | パブリックドメイン (各曲の個別ライセンスは Mutopia の曲ページで確認できる)。パッヘルベルのカノンは CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)、楽譜入力 Michael Fischer v. Mollard、MML に変換。ほかに CC BY / CC BY-SA の曲があり、各 MML の冒頭 (曲名の行) に Mutopia の番号・ライセンス・楽譜入力者を書いた (アヴェ・ヴェルム・コルプス K. 618: CC BY 4.0, Klaus Rettinghaus。ホルン協奏曲 K. 447・K. 495、英雄交響曲: CC BY-SA 3.0, Jay Anderson。月光 第 1 楽章: CC BY-SA 2.5, Stewart Holmes。無言歌 Op. 19-6: CC BY 3.0, Ryan Prince。弦楽八重奏曲 Op. 20: CC BY-SA 4.0, Alexander Klein。子供のためのアルバム Op. 68: CC BY-SA 2.5 / 3.0, Philippe Hézaine。アラベスク 第 2 番: CC BY-SA 4.0, Knute Snortum)。テンポ・強弱・音色を調整して MML に変換し、CC BY-SA の曲は MML も同じライセンス |
+| [music21 コーパス](https://github.com/cuthbertLab/music21) | 212 | バッハの 4 声のコラール、弦楽四重奏曲、歌曲など | music21 は「各曲は米国で著作権が切れているか、利用を許諾されたもの」としている。商用利用に制限のある符号化が含まれる場合があり、詳細は music21 の `corpus/license.txt` を参照 |
+| [Mutopia Project](https://www.mutopiaproject.org/) | 335 | バッハのインヴェンション、シンフォニア (定位つき版を含む)、平均律クラヴィーア曲集、オルガン曲 (コラール前奏曲など)、ヘンデルのオルガン曲、名曲集、モーツァルト・ベートーヴェン・シューベルト・メンデルスゾーン・シューマン・ドビュッシーの管弦楽曲、室内楽曲、歌曲、ピアノ曲など | パブリックドメイン (各曲の個別ライセンスは Mutopia の曲ページで確認できる)。パッヘルベルのカノンは CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)、楽譜入力 Michael Fischer v. Mollard、MML に変換。ほかに CC BY / CC BY-SA の曲があり、各 MML の冒頭 (曲名の行) に Mutopia の番号・ライセンス・楽譜入力者を書いた (アヴェ・ヴェルム・コルプス K. 618: CC BY 4.0, Klaus Rettinghaus。ホルン協奏曲 K. 447・K. 495、英雄交響曲: CC BY-SA 3.0, Jay Anderson。月光 第 1 楽章: CC BY-SA 2.5, Stewart Holmes。無言歌 Op. 19-6: CC BY 3.0, Ryan Prince。弦楽八重奏曲 Op. 20: CC BY-SA 4.0, Alexander Klein。子供のためのアルバム Op. 68: CC BY-SA 2.5 / 3.0, Philippe Hézaine。アラベスク 第 2 番: CC BY-SA 4.0, Knute Snortum)。テンポ・強弱・音色を調整して MML に変換し、CC BY-SA の曲は MML も同じライセンス |
 | [フレデリック・ショパン研究所 (NIFC) の初版譜データ (Humdrum)](https://github.com/pl-wnifc/humdrum-chopin-first-editions) | 38 | ショパンのワルツ (14 曲)、練習曲 Op. 10・Op. 25 (全 24 曲) | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)。First Editions of Fryderyk Chopin's Music, Copyright 2017-2021 The Fryderyk Chopin Institute (https://nifc.pl), https://chopinscores.org 。楽譜データを演奏用に変換し、テンポ・装飾音・強弱を補った |
-| [Digital and Cognitive Musicology Lab (DCMLab, EPFL) の楽譜データ](https://github.com/DCMLab) | 97 | ドビュッシーのピアノ曲、シューマンの子供の情景・リーダークライス、シューベルトの冬の旅、ベートーヴェンのピアノソナタの一部 | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。元データは debussy_*、schumann_kinderszenen、schumann_liederkreis、schubert_winterreise、beethoven_piano_sonatas の各リポジトリ。楽譜データを演奏用に変換し、一部のテンポを補った。変換した MML も同じライセンス |
-| [ASAP dataset (Foscarin ほか, ISMIR 2020) の楽譜 MIDI](https://github.com/fosfrancesco/asap-dataset) | 43 | ベートーヴェンのピアノソナタ、シューベルトの即興曲・ソナタ、シューマンのクライスレリアーナなど | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。一部のテンポと強弱を調整した。変換した MML も同じライセンス |
-| [Craig Stuart Sapp のモーツァルト ピアノソナタ楽譜データ (Humdrum)](https://github.com/craigsapp/mozart-piano-sonatas) | 24 | モーツァルトのピアノソナタ 8 曲 (全 24 楽章) | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。楽譜データを演奏用に変換した。変換した MML も同じライセンス |
+| [Digital and Cognitive Musicology Lab (DCMLab, EPFL) の楽譜データ](https://github.com/DCMLab) | 89 | ドビュッシーのピアノ曲、シューマンの子供の情景・リーダークライス、シューベルトの冬の旅、ベートーヴェンのピアノソナタの一部 | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。元データは debussy_*、schumann_kinderszenen、schumann_liederkreis、schubert_winterreise、beethoven_piano_sonatas の各リポジトリ。楽譜データを演奏用に変換し、一部のテンポを補った。変換した MML も同じライセンス |
+| [ASAP dataset (Foscarin ほか, ISMIR 2020) の楽譜 MIDI](https://github.com/fosfrancesco/asap-dataset) | 27 | ベートーヴェンのピアノソナタ、シューベルトの即興曲・ソナタ、シューマンのクライスレリアーナなど | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。一部のテンポと強弱を調整した。変換した MML も同じライセンス |
+| [Craig Stuart Sapp のモーツァルト ピアノソナタ楽譜データ (Humdrum)](https://github.com/craigsapp/mozart-piano-sonatas) | 8 | モーツァルトのピアノソナタ 8 曲 (全 24 楽章) | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。楽譜データを演奏用に変換した。変換した MML も同じライセンス |
 | [onlinesequencer.net の MIDI](https://onlinesequencer.net/4353438) | 39 | ボッケリーニのメヌエット、ワーグナーの婚礼の合唱 (全曲版)、ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版)、オッフェンバックの天国と地獄 (序曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
 | [mu-tech.co.jp の MIDI](http://www.mu-tech.co.jp/FirstSongWeb/midi/Les_Contes_d_Hoffmann_unpluged.mid) | 1 | オッフェンバックのホフマンの舟歌 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [windy-vis.com の MIDI](https://windy-vis.com/) | 4 | メンデルスゾーンの春の歌、J. シュトラウス I のラデツキー行進曲、エルガーの愛の挨拶 (全曲版)、宮城道雄の春の海 (MIDI の表記「Copyright © 2010 by Windy softmedia service」) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
@@ -23,12 +23,12 @@
 | [kunstderfuge.com の MIDI](https://kunstderfuge.com/) | 5 | グリーグのペール・ギュント (朝・ソルヴェイグの歌)、ドヴォルザークのユーモレスク、チャイコフスキーの白鳥の湖・花のワルツ | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 (個人利用に限る旨の条件がある場合があります) |
 | [ne.jp/asahi/yyy/simarisu の MIDI](http://www.ne.jp/asahi/yyy/simarisu/midi/009/049.lzh) | 1 | ヘンデルのオンブラ・マイ・フ | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [home.g07.itscom.net/chappy の MIDI](http://home.g07.itscom.net/chappy/) | 1 | ハイドンのセレナーデ | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
-| [chiptune.app の MIDI](https://chiptune.app/browse/Classical%20MIDI/Ravel) | 13 | ラヴェルのクープランの墓 (ピアノ組曲版、全 6 曲。作者表記「Oguri」。それをもとに本アプリで編成した管弦楽版 4 曲を含む)、ピアノ協奏曲 ト長調 (全 3 楽章。作者表記「J. Nishio」) | 利用者がサイトから用意したファイル (https://chiptune.app/browse/Classical MIDI/Ravel)。再配布の可否はサイトの利用条件を要確認 |
-| [gifx.co の MIDI](https://gifx.co/) | 64 | ポーランド民謡のクラリネットポルカ (バンド版)、メンデルスゾーンの無言歌集 Op. 38・53・62・67・85・102 のうち 33 曲 (データ作成: J. A. Gangi、G. Giulimondi、C. Mote、Angelo Ovidi。Ovidi の 6 曲は「Angelo Ovidi, 1999」の著作権表示あり)、ショパンの 3 つの新しい練習曲 第 2・3 番 (データ作成: Neil Martinez、Brian Bachelder。第 2 番は「(C) Neil Martinez」の著作権表示あり)、ショパンのワルツ第 15〜19 番 (第 15〜18 番は、アシュケナージの録音 (Decca) を採譜したとみられるデータ。拍を検出して小節に揃え、第 18 番は変ホ長調に移した。第 19 番のデータ作成は Antonio Laviano で「Copyright © 2003」の著作権表示あり)、モーツァルトのクラリネット協奏曲 K. 622 全 3 楽章 (データ作成: Reinier Bakels、1996 年)、メンデルスゾーンの「真夏の夜の夢」序曲 Op. 21 と劇音楽 Op. 61 の 13 曲 (データ作成: J. F. Lucarelli。「Copyright © 2001 by J.F. Lucarelli」の著作権表示あり)、メンデルスゾーンのヴァイオリン協奏曲 Op. 64 全 3 楽章 (データ作成: B. Fisher)、ピアノ協奏曲 第 1 番 Op. 25 全 3 楽章 (データ作成: M. G. Redding。強弱はこのプロジェクトで補った) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
+| [chiptune.app の MIDI](https://chiptune.app/browse/Classical%20MIDI/Ravel) | 11 | ラヴェルのクープランの墓 (ピアノ組曲版、全 6 曲。作者表記「Oguri」。それをもとに本アプリで編成した管弦楽版 4 曲を含む)、ピアノ協奏曲 ト長調 (全 3 楽章。作者表記「J. Nishio」) | 利用者がサイトから用意したファイル (https://chiptune.app/browse/Classical MIDI/Ravel)。再配布の可否はサイトの利用条件を要確認 |
+| [gifx.co の MIDI](https://gifx.co/) | 58 | ポーランド民謡のクラリネットポルカ (バンド版)、メンデルスゾーンの無言歌集 Op. 38・53・62・67・85・102 のうち 33 曲 (データ作成: J. A. Gangi、G. Giulimondi、C. Mote、Angelo Ovidi。Ovidi の 6 曲は「Angelo Ovidi, 1999」の著作権表示あり)、ショパンの 3 つの新しい練習曲 第 2・3 番 (データ作成: Neil Martinez、Brian Bachelder。第 2 番は「(C) Neil Martinez」の著作権表示あり)、ショパンのワルツ第 15〜19 番 (第 15〜18 番は、アシュケナージの録音 (Decca) を採譜したとみられるデータ。拍を検出して小節に揃え、第 18 番は変ホ長調に移した。第 19 番のデータ作成は Antonio Laviano で「Copyright © 2003」の著作権表示あり)、モーツァルトのクラリネット協奏曲 K. 622 全 3 楽章 (データ作成: Reinier Bakels、1996 年)、メンデルスゾーンの「真夏の夜の夢」序曲 Op. 21 と劇音楽 Op. 61 の 13 曲 (データ作成: J. F. Lucarelli。「Copyright © 2001 by J.F. Lucarelli」の著作権表示あり)、メンデルスゾーンのヴァイオリン協奏曲 Op. 64 全 3 楽章 (データ作成: B. Fisher)、ピアノ協奏曲 第 1 番 Op. 25 全 3 楽章 (データ作成: M. G. Redding。強弱はこのプロジェクトで補った) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [piano-midi.de の MIDI (データ作成: Bernd Krueger)](http://www.piano-midi.de/) | 9 | メンデルスゾーンの無言歌集 Op. 19-1〜4・Op. 30-1〜5 | Copyright © 2004–2015 by Bernd Krueger。利用者がサイトから用意したファイル。強弱を調整して MML に変換した。再配布の条件はサイトの利用条件を要確認 |
-| [Tirol's midi works の MIDI (データ作成: Tirol)](http://tirolmusic.blogspot.com/2010/05/schumann-piano-concerto-in-minor-op54.html) | 3 | シューマンのピアノ協奏曲 イ短調 Op. 54 | Copyright (C) 2010 Tirol。CC BY-NC-SA 2.1 JP (表示・非営利・継承、http://creativecommons.org/licenses/by-nc-sa/2.1/jp/)。楽章ごとに分け、強弱とテンポの指定をまとめて MML に変換した。変換した MML にも同じ条件が適用される |
-| [papageno620.sakura.ne.jp の MIDI (データ作成: 島田哲夫)](https://papageno620.sakura.ne.jp/sub6/dvosym9/dvosym9_1.mid) | 4 | ドヴォルザークの交響曲第 9 番「新世界より」全 4 楽章 | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
-| [Wikimedia Commons の MIDI (データ作成: Michael A. Abelson、D.L. Viens、改訂: wangyichi)](https://commons.wikimedia.org/wiki/File:Sym_9_Fourth_Movement.mid) | 4 | ベートーヴェンの交響曲第 9 番 全 4 楽章 | 掲載ページの表示はパブリックドメイン (PD-old)。データ作成者の許諾の記載はないので要確認 |
+| [Tirol's midi works の MIDI (データ作成: Tirol)](http://tirolmusic.blogspot.com/2010/05/schumann-piano-concerto-in-minor-op54.html) | 1 | シューマンのピアノ協奏曲 イ短調 Op. 54 | Copyright (C) 2010 Tirol。CC BY-NC-SA 2.1 JP (表示・非営利・継承、http://creativecommons.org/licenses/by-nc-sa/2.1/jp/)。楽章ごとに分け、強弱とテンポの指定をまとめて MML に変換した。変換した MML にも同じ条件が適用される |
+| [papageno620.sakura.ne.jp の MIDI (データ作成: 島田哲夫)](https://papageno620.sakura.ne.jp/sub6/dvosym9/dvosym9_1.mid) | 1 | ドヴォルザークの交響曲第 9 番「新世界より」全 4 楽章 | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
+| [Wikimedia Commons の MIDI (データ作成: Michael A. Abelson、D.L. Viens、改訂: wangyichi)](https://commons.wikimedia.org/wiki/File:Sym_9_Fourth_Movement.mid) | 1 | ベートーヴェンの交響曲第 9 番 全 4 楽章 | 掲載ページの表示はパブリックドメイン (PD-old)。データ作成者の許諾の記載はないので要確認 |
 | [IMSLP の MIDI (データ作成: Robert A. Hudson)](https://imslp.org/wiki/The_One_Horse_Open_Sleigh_(Pierpont%2C_James)) | 1 | ピアポントのジングルベル (原題 The One Horse Open Sleigh) | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)。MML に変換 |
 | [Werner Icking Music Archive (IMSLP) の MIDI (データ作成: Sven Dierke)](https://imslp.org/wiki/The_One_Horse_Open_Sleigh_(Pierpont%2C_James)) | 1 | ピアポントのジングルベル (合唱とピアノ版) | CC BY-NC-SA 3.0 (https://creativecommons.org/licenses/by-nc-sa/3.0/)。非営利に限る。変換した MML も同じライセンス |
 | [midiworld.com の MIDI](https://www.midiworld.com/) | 1 | バッハの小フーガ ト短調 BWV 578 | 利用者がサイトから用意したファイル (https://www.midiworld.com/download/4935)。再配布の可否はサイトの利用条件を要確認 |
@@ -46,15 +46,15 @@
 | ヴィヴァルディ | アントニオ・ヴィヴァルディ (Antonio Vivaldi) | 1678–1741 | 2 |
 | バッハ | ヨハン・ゼバスティアン・バッハ (Johann Sebastian Bach) | 1685–1750 | 408 |
 | ヘンデル | ゲオルク・フリードリヒ・ヘンデル (George Frideric Handel) | 1685–1759 | 5 |
-| ハイドン | フランツ・ヨーゼフ・ハイドン (Franz Joseph Haydn) | 1732–1809 | 10 |
+| ハイドン | フランツ・ヨーゼフ・ハイドン (Franz Joseph Haydn) | 1732–1809 | 5 |
 | ボッケリーニ | ルイジ・ボッケリーニ (Luigi Boccherini) | 1743–1805 | 1 |
-| モーツァルト | ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart) | 1756–1791 | 74 |
-| ベートーヴェン | ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven) | 1770–1827 | 85 |
+| モーツァルト | ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart) | 1756–1791 | 39 |
+| ベートーヴェン | ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven) | 1770–1827 | 38 |
 | ウェーバー | カール・マリア・フォン・ウェーバー (Carl Maria von Weber) | 1786–1826 | 1 |
-| シューベルト | フランツ・シューベルト (Franz Schubert) | 1797–1828 | 54 |
-| メンデルスゾーン | フェリックス・メンデルスゾーン (Felix Mendelssohn Bartholdy) | 1809–1847 | 72 |
+| シューベルト | フランツ・シューベルト (Franz Schubert) | 1797–1828 | 52 |
+| メンデルスゾーン | フェリックス・メンデルスゾーン (Felix Mendelssohn Bartholdy) | 1809–1847 | 68 |
 | ショパン | フレデリック・ショパン (Frédéric Chopin) | 1810–1849 | 53 |
-| シューマン | ローベルト・シューマン (Robert Schumann) | 1810–1856 | 57 |
+| シューマン | ローベルト・シューマン (Robert Schumann) | 1810–1856 | 55 |
 | リスト | フランツ・リスト (Franz Liszt) | 1811–1886 | 3 |
 | ヴェルディ | ジュゼッペ・ヴェルディ (Giuseppe Verdi) | 1813–1901 | 3 |
 | オッフェンバック | ジャック・オッフェンバック (Jacques Offenbach) | 1819–1880 | 2 |
@@ -68,14 +68,14 @@
 | ビゼー | ジョルジュ・ビゼー (Georges Bizet) | 1838–1875 | 3 |
 | ムソルグスキー | モデスト・ムソルグスキー (Modest Mussorgsky) | 1839–1881 | 2 |
 | チャイコフスキー | ピョートル・チャイコフスキー (Pyotr Tchaikovsky) | 1840–1893 | 7 |
-| ドヴォルザーク | アントニーン・ドヴォルザーク (Antonín Dvořák) | 1841–1904 | 5 |
+| ドヴォルザーク | アントニーン・ドヴォルザーク (Antonín Dvořák) | 1841–1904 | 2 |
 | グリーグ | エドヴァルド・グリーグ (Edvard Grieg) | 1843–1907 | 3 |
 | リムスキー=コルサコフ | ニコライ・リムスキー=コルサコフ (Nikolai Rimsky-Korsakov) | 1844–1908 | 2 |
 | ドビュッシー | クロード・ドビュッシー (Claude Debussy) | 1862–1918 | 61 |
 | シベリウス | ジャン・シベリウス (Jean Sibelius) | 1865–1957 | 1 |
 | サティ | エリック・サティ (Erik Satie) | 1866–1925 | 2 |
 | ジョプリン | スコット・ジョプリン (Scott Joplin) | 1868–1917 | 1 |
-| ラヴェル | モーリス・ラヴェル (Maurice Ravel) | 1875–1937 | 15 |
+| ラヴェル | モーリス・ラヴェル (Maurice Ravel) | 1875–1937 | 13 |
 | 宮城道雄 | 宮城道雄 (Miyagi Michio) | 1894–1956 | 1 |
 | J. シュトラウス I | J. シュトラウス I |  | 1 |
 | エルガー | エルガー |  | 2 |
@@ -87,7 +87,7 @@
 
 ## 曲ごとの一覧
 
-### シューベルト 即興曲・ピアノ曲 — フランツ・シューベルト (Franz Schubert, 1797–1828) / ASAP (10 曲)
+### シューベルト 即興曲・ピアノ曲 — フランツ・シューベルト (Franz Schubert, 1797–1828) / ASAP (8 曲)
 
 | 曲名 | ファイル |
 |---|---|
@@ -97,9 +97,7 @@
 | 即興曲 Op. 142 No. 1 ヘ短調 D 935 No. 1 | `songs/schubert-d935-1.mml` |
 | 即興曲 Op. 142 No. 3 変ロ長調 D 935 No. 3 (「ロザムンデ」の主題による変奏曲) | `songs/schubert-d935-3.mml` |
 | 楽興の時 第 1 番 D 780 No. 1 (Op. 94 No. 1) | `songs/schubert-d780-1.mml` |
-| ピアノソナタ 第 13 番 イ長調 D 664 第 1 楽章 | `songs/schubert-d664-1.mml` |
-| ピアノソナタ 第 13 番 イ長調 D 664 第 2 楽章 | `songs/schubert-d664-2.mml` |
-| ピアノソナタ 第 13 番 イ長調 D 664 第 3 楽章 | `songs/schubert-d664-3.mml` |
+| ピアノソナタ 第 13 番 イ長調 D 664 | `songs/schubert-d664.mml` |
 | さすらい人幻想曲 ハ長調 D 760 (Op. 15) | `songs/schubert-d760.mml` |
 
 ### シューマン クライスレリアーナ — ローベルト・シューマン (Robert Schumann, 1810–1856) / ASAP (7 曲)
@@ -121,34 +119,20 @@
 | アラベスク ハ長調 Op. 18 | `songs/schumann-op18.mml` |
 | トッカータ ハ長調 Op. 7 | `songs/schumann-op7.mml` |
 
-### ベートーヴェン ピアノソナタ — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / ASAP (24 曲)
+### ベートーヴェン ピアノソナタ — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / ASAP (10 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| ピアノソナタ 第 8 番 「悲愴」 Op. 13 第 1 楽章 | `songs/beethoven-ps08-1.mml` |
-| ピアノソナタ 第 8 番 「悲愴」 Op. 13 第 3 楽章 | `songs/beethoven-ps08-3.mml` |
-| ピアノソナタ 第 14 番 「月光」 Op. 27 No. 2 第 3 楽章 | `songs/beethoven-ps14-3.mml` |
-| ピアノソナタ 第 17 番 「テンペスト」 Op. 31 No. 2 第 1 楽章 | `songs/beethoven-ps17-1.mml` |
-| ピアノソナタ 第 17 番 「テンペスト」 Op. 31 No. 2 第 2 楽章 | `songs/beethoven-ps17-2.mml` |
-| ピアノソナタ 第 17 番 「テンペスト」 Op. 31 No. 2 第 3 楽章 | `songs/beethoven-ps17-3.mml` |
-| ピアノソナタ 第 18 番 「狩」 Op. 31 No. 3 第 1 楽章 | `songs/beethoven-ps18-1.mml` |
-| ピアノソナタ 第 18 番 「狩」 Op. 31 No. 3 第 2 楽章 | `songs/beethoven-ps18-2.mml` |
-| ピアノソナタ 第 18 番 「狩」 Op. 31 No. 3 第 3 楽章 | `songs/beethoven-ps18-3.mml` |
-| ピアノソナタ 第 18 番 「狩」 Op. 31 No. 3 第 4 楽章 | `songs/beethoven-ps18-4.mml` |
-| ピアノソナタ 第 21 番 「ワルトシュタイン」 Op. 53 第 1 楽章 | `songs/beethoven-ps21-1.mml` |
-| ピアノソナタ 第 21 番 「ワルトシュタイン」 Op. 53 第 2 楽章 | `songs/beethoven-ps21-2.mml` |
-| ピアノソナタ 第 21 番 「ワルトシュタイン」 Op. 53 第 3 楽章 | `songs/beethoven-ps21-3.mml` |
-| ピアノソナタ 第 23 番 「熱情」 Op. 57 第 1 楽章 | `songs/beethoven-ps23-1.mml` |
-| ピアノソナタ 第 24 番 「テレーゼ」 Op. 78 第 1 楽章 | `songs/beethoven-ps24-1.mml` |
-| ピアノソナタ 第 24 番 「テレーゼ」 Op. 78 第 2 楽章 | `songs/beethoven-ps24-2.mml` |
-| ピアノソナタ 第 26 番 「告別」 Op. 81a 第 1 楽章 | `songs/beethoven-ps26-1.mml` |
-| ピアノソナタ 第 26 番 「告別」 Op. 81a 第 2 楽章 | `songs/beethoven-ps26-2.mml` |
-| ピアノソナタ 第 26 番 「告別」 Op. 81a 第 3 楽章 | `songs/beethoven-ps26-3.mml` |
-| ピアノソナタ 第 30 番 Op. 109 第 1 楽章 | `songs/beethoven-ps30-1.mml` |
-| ピアノソナタ 第 31 番 Op. 110 第 1 楽章 | `songs/beethoven-ps31-1.mml` |
-| ピアノソナタ 第 31 番 Op. 110 第 2 楽章 | `songs/beethoven-ps31-2.mml` |
-| ピアノソナタ 第 31 番 Op. 110 第 3 楽章 (嘆きの歌とフーガ) | `songs/beethoven-ps31-3.mml` |
-| ピアノソナタ 第 32 番 Op. 111 第 1 楽章 | `songs/beethoven-ps32-1.mml` |
+| ピアノソナタ 第 8 番 「悲愴」 Op. 13 | `songs/beethoven-ps08.mml` |
+| ピアノソナタ 第 17 番 「テンペスト」 Op. 31 No. 2 | `songs/beethoven-ps17.mml` |
+| ピアノソナタ 第 18 番 「狩」 Op. 31 No. 3 | `songs/beethoven-ps18.mml` |
+| ピアノソナタ 第 21 番 「ワルトシュタイン」 Op. 53 | `songs/beethoven-ps21.mml` |
+| ピアノソナタ 第 23 番 「熱情」 Op. 57 | `songs/beethoven-ps23.mml` |
+| ピアノソナタ 第 24 番 「テレーゼ」 Op. 78 | `songs/beethoven-ps24.mml` |
+| ピアノソナタ 第 26 番 「告別」 Op. 81a | `songs/beethoven-ps26.mml` |
+| ピアノソナタ 第 30 番 Op. 109 | `songs/beethoven-ps30.mml` |
+| ピアノソナタ 第 31 番 Op. 110 | `songs/beethoven-ps31.mml` |
+| ピアノソナタ 第 32 番 Op. 111 | `songs/beethoven-ps32.mml` |
 
 ### シューベルト 冬の旅 — フランツ・シューベルト (Franz Schubert, 1797–1828) / DCMLab (16 曲)
 
@@ -273,19 +257,11 @@
 | 映像 第 2 集 第 2 曲「そして月は廃寺に落ちる」 L. 111 | `songs/debussy-images2-2.mml` |
 | 映像 第 2 集 第 3 曲「金色の魚」 L. 111 | `songs/debussy-images2-3.mml` |
 
-### ベートーヴェン ピアノソナタ — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / DCMLab (9 曲)
+### ベートーヴェン ピアノソナタ — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / DCMLab (1 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| ピアノソナタ 第 8 番 「悲愴」 Op. 13 第 2 楽章 | `songs/beethoven-ps08-2.mml` |
-| ピアノソナタ 第 14 番 「月光」 Op. 27 No. 2 第 2 楽章 | `songs/beethoven-ps14-2.mml` |
-| ピアノソナタ 第 20 番 Op. 49 No. 2 第 1 楽章 | `songs/beethoven-ps20-1.mml` |
-| ピアノソナタ 第 20 番 Op. 49 No. 2 第 2 楽章 | `songs/beethoven-ps20-2.mml` |
-| ピアノソナタ 第 23 番 「熱情」 Op. 57 第 2 楽章 | `songs/beethoven-ps23-2.mml` |
-| ピアノソナタ 第 23 番 「熱情」 Op. 57 第 3 楽章 | `songs/beethoven-ps23-3.mml` |
-| ピアノソナタ 第 30 番 Op. 109 第 2 楽章 | `songs/beethoven-ps30-2.mml` |
-| ピアノソナタ 第 30 番 Op. 109 第 3 楽章 | `songs/beethoven-ps30-3.mml` |
-| ピアノソナタ 第 32 番 Op. 111 第 2 楽章 | `songs/beethoven-ps32-2.mml` |
+| ピアノソナタ 第 20 番 Op. 49 No. 2 | `songs/beethoven-ps20.mml` |
 
 ### ピアポント 名曲 — ジェームズ・ピアポント (James Pierpont, 1822–1893) / IMSLP (1 曲)
 
@@ -689,9 +665,9 @@
 
 | 曲名 | ファイル |
 |---|---|
-| ピアノソナタ 第 14 番 「月光」 Op. 27 No. 2 第 1 楽章 | `songs/beethoven-ps14-1.mml` |
+| ピアノソナタ 第 14 番 「月光」 Op. 27 No. 2 | `songs/beethoven-ps14.mml` |
 
-### ベートーヴェン 名曲 — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / Mutopia Project (27 曲)
+### ベートーヴェン 名曲 — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / Mutopia Project (17 曲)
 
 | 曲名 | ファイル |
 |---|---|
@@ -700,25 +676,15 @@
 | 失われた小銭への怒り (ロンド・ア・カプリッチョ) Op. 129 | `songs/beethoven-op129.mml` |
 | メヌエット 変ホ長調 WoO 82 | `songs/beethoven-woo82.mml` |
 | 「魔笛」の主題による 12 の変奏曲 Op. 66 (チェロとピアノ) | `songs/beethoven-op66.mml` |
-| ヴァイオリンソナタ 第 9 番「クロイツェル」 Op. 47 第 1 楽章 | `songs/beethoven-vs9-1.mml` |
-| ヴァイオリンソナタ 第 9 番「クロイツェル」 Op. 47 第 3 楽章 | `songs/beethoven-vs9-3.mml` |
-| チェロソナタ 第 3 番 イ長調 Op. 69 第 1 楽章 | `songs/beethoven-cs3-1.mml` |
-| チェロソナタ 第 3 番 イ長調 Op. 69 第 2 楽章 | `songs/beethoven-cs3-2.mml` |
-| チェロソナタ 第 3 番 イ長調 Op. 69 第 3 楽章 | `songs/beethoven-cs3-3.mml` |
+| ヴァイオリンソナタ 第 9 番「クロイツェル」 Op. 47 | `songs/beethoven-vs9.mml` |
+| チェロソナタ 第 3 番 イ長調 Op. 69 | `songs/beethoven-cs3.mml` |
 | ロマンス 第 1 番 ト長調 Op. 40 | `songs/beethoven-op40.mml` |
 | ロマンス 第 2 番 ヘ長調 Op. 50 | `songs/beethoven-op50.mml` |
-| ヴァイオリン協奏曲 ニ長調 Op. 61 第 1 楽章 | `songs/beethoven-vc-1.mml` |
-| ヴァイオリン協奏曲 ニ長調 Op. 61 第 2 楽章 | `songs/beethoven-vc-2.mml` |
-| ヴァイオリン協奏曲 ニ長調 Op. 61 第 3 楽章 | `songs/beethoven-vc-3.mml` |
+| ヴァイオリン協奏曲 ニ長調 Op. 61 | `songs/beethoven-vc.mml` |
 | ピアノ協奏曲 第 3 番 ハ短調 Op. 37 第 1 楽章 | `songs/beethoven-pc3-1.mml` |
-| 交響曲 第 3 番「英雄」 Op. 55 第 1 楽章 | `songs/beethoven-sym3-1.mml` |
-| 交響曲 第 3 番「英雄」 Op. 55 第 2 楽章 葬送行進曲 | `songs/beethoven-sym3-2.mml` |
-| 交響曲 第 3 番「英雄」 Op. 55 第 3 楽章 | `songs/beethoven-sym3-3.mml` |
-| 交響曲 第 3 番「英雄」 Op. 55 第 4 楽章 | `songs/beethoven-sym3-4.mml` |
-| 交響曲 第 5 番「運命」 Op. 67 第 1 楽章 (オーケストラ) | `songs/beethoven-sym5-1.mml` |
-| 交響曲 第 5 番「運命」 Op. 67 第 2 楽章 (オーケストラ) | `songs/beethoven-sym5-2.mml` |
-| 交響曲 第 7 番 イ長調 Op. 92 第 1 楽章 | `songs/beethoven-sym7-1.mml` |
-| 交響曲 第 7 番 イ長調 Op. 92 第 2 楽章 | `songs/beethoven-sym7-2.mml` |
+| 交響曲 第 3 番「英雄」 Op. 55 | `songs/beethoven-sym3.mml` |
+| 交響曲 第 5 番「運命」 Op. 67 (オーケストラ) | `songs/beethoven-sym5.mml` |
+| 交響曲 第 7 番 イ長調 Op. 92 | `songs/beethoven-sym7.mml` |
 | 「エグモント」序曲 Op. 84 | `songs/beethoven-egmont.mml` |
 | 「コリオラン」序曲 Op. 62 | `songs/beethoven-coriolan.mml` |
 | 「フィデリオ」序曲 Op. 72b | `songs/beethoven-fidelio.mml` |
@@ -747,12 +713,12 @@
 | 無言歌集 第 7 巻 Op. 85 No. 1 ヘ長調「夢」 | `songs/mendelssohn-op85-1.mml` |
 | 無言歌集 第 8 巻 Op. 102 No. 3 ハ長調「タランテラ」 | `songs/mendelssohn-op102-3.mml` |
 
-### モーツァルト 名曲 — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / Mutopia Project (32 曲)
+### モーツァルト 名曲 — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / Mutopia Project (24 曲)
 
 | 曲名 | ファイル |
 |---|---|
 | トルコ行進曲 (ピアノソナタ K. 331 第 3 楽章) | `songs/mozart-k331-3.mml` |
-| アイネ・クライネ・ナハトムジーク K. 525 第 1 楽章 | `songs/mozart-k525-1.mml` |
+| アイネ・クライネ・ナハトムジーク K. 525 | `songs/mozart-k525.mml` |
 | ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 主題 | `songs/mozart-k331-1-tema.mml` |
 | ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 第 1 変奏 | `songs/mozart-k331-1-var1.mml` |
 | ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 第 2 変奏 | `songs/mozart-k331-1-var2.mml` |
@@ -762,21 +728,13 @@
 | ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 第 6 変奏 | `songs/mozart-k331-1-var6.mml` |
 | 幻想曲 ニ短調 K. 397 | `songs/mozart-k397.mml` |
 | アイネ・クライネ・ナハトムジーク K. 525 第 1 楽章 (弦楽合奏) | `songs/mozart-k525-s1.mml` |
-| アイネ・クライネ・ナハトムジーク K. 525 第 2 楽章 ロマンツェ | `songs/mozart-k525-s2.mml` |
-| アイネ・クライネ・ナハトムジーク K. 525 第 3 楽章 メヌエット | `songs/mozart-k525-s3.mml` |
-| アイネ・クライネ・ナハトムジーク K. 525 第 4 楽章 ロンド | `songs/mozart-k525-s4.mml` |
-| 交響曲 第 25 番 ト短調 K. 183 第 1 楽章 | `songs/mozart-sym25-1.mml` |
-| 交響曲 第 25 番 ト短調 K. 183 第 2 楽章 | `songs/mozart-sym25-2.mml` |
-| ピアノ協奏曲 第 23 番 イ長調 K. 488 第 1 楽章 | `songs/mozart-k488-1.mml` |
-| ピアノ協奏曲 第 23 番 イ長調 K. 488 第 2 楽章 | `songs/mozart-k488-2.mml` |
+| 交響曲 第 25 番 ト短調 K. 183 | `songs/mozart-sym25.mml` |
+| ピアノ協奏曲 第 23 番 イ長調 K. 488 | `songs/mozart-k488.mml` |
 | フルートとハープのための協奏曲 ハ長調 K. 299 第 1 楽章 | `songs/mozart-k299-1.mml` |
 | ホルン協奏曲 第 3 番 変ホ長調 K. 447 | `songs/mozart-horn3.mml` |
 | ホルン協奏曲 第 4 番 変ホ長調 K. 495 | `songs/mozart-horn4.mml` |
 | フルートとオーケストラのためのアンダンテ ハ長調 K. 315 | `songs/mozart-k315.mml` |
-| クラリネット五重奏曲 イ長調 K. 581 第 1 楽章 | `songs/mozart-k581-1.mml` |
-| クラリネット五重奏曲 イ長調 K. 581 第 2 楽章 | `songs/mozart-k581-2.mml` |
-| クラリネット五重奏曲 イ長調 K. 581 第 3 楽章 | `songs/mozart-k581-3.mml` |
-| クラリネット五重奏曲 イ長調 K. 581 第 4 楽章 | `songs/mozart-k581-4.mml` |
+| クラリネット五重奏曲 イ長調 K. 581 | `songs/mozart-k581.mml` |
 | 歌劇「魔笛」序曲 K. 620 | `songs/mozart-zauberfloete-ov.mml` |
 | 夜の女王のアリア「復讐の炎は地獄のように」 (「魔笛」 K. 620) | `songs/mozart-queen-of-night.mml` |
 | 愛を感じる男たちには (「魔笛」 K. 620 二重唱) | `songs/mozart-bei-maennern.mml` |
@@ -850,16 +808,13 @@
 |---|---|
 | ジングルベル (合唱とピアノ版) | `songs/jingle-bells-2.mml` |
 
-### ベートーヴェン 名曲 — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / Wikimedia Commons (4 曲)
+### ベートーヴェン 名曲 — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / Wikimedia Commons (1 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| 交響曲第9番「合唱つき」第1楽章 (ベートーヴェン) | `songs/beethoven-sym9-1.mml` |
-| 交響曲第9番「合唱つき」第2楽章 (ベートーヴェン) | `songs/beethoven-sym9-2.mml` |
-| 交響曲第9番「合唱つき」第3楽章 (ベートーヴェン) | `songs/beethoven-sym9-3.mml` |
-| 歓喜の歌 (交響曲第9番「合唱つき」第4楽章) | `songs/beethoven-sym9-4.mml` |
+| 交響曲第9番「合唱つき」 (ベートーヴェン) | `songs/beethoven-sym9.mml` |
 
-### ラヴェル 名曲 — モーリス・ラヴェル (Maurice Ravel, 1875–1937) / chiptune.app (13 曲)
+### ラヴェル 名曲 — モーリス・ラヴェル (Maurice Ravel, 1875–1937) / chiptune.app (11 曲)
 
 | 曲名 | ファイル |
 |---|---|
@@ -873,38 +828,20 @@
 | クープランの墓 管弦楽版 第 2 曲 フォルラーヌ | `songs/ravel-tombeau-orch-2.mml` |
 | クープランの墓 管弦楽版 第 3 曲 メヌエット | `songs/ravel-tombeau-orch-3.mml` |
 | クープランの墓 管弦楽版 第 4 曲 リゴードン | `songs/ravel-tombeau-orch-4.mml` |
-| ピアノ協奏曲 ト長調 M. 83 第 1 楽章 アレグラメンテ | `songs/ravel-pc-1.mml` |
-| ピアノ協奏曲 ト長調 M. 83 第 2 楽章 アダージョ・アッサイ | `songs/ravel-pc-2.mml` |
-| ピアノ協奏曲 ト長調 M. 83 第 3 楽章 プレスト | `songs/ravel-pc-3.mml` |
+| ピアノ協奏曲 ト長調 M. 83 | `songs/ravel-pc.mml` |
 
-### モーツァルト ピアノソナタ — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / craigsapp (24 曲)
+### モーツァルト ピアノソナタ — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / craigsapp (8 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| ピアノソナタ 第 8 番 イ短調 K. 310 第 1 楽章 | `songs/mozart-k310-s1.mml` |
-| ピアノソナタ 第 8 番 イ短調 K. 310 第 2 楽章 | `songs/mozart-k310-s2.mml` |
-| ピアノソナタ 第 8 番 イ短調 K. 310 第 3 楽章 | `songs/mozart-k310-s3.mml` |
-| ピアノソナタ 第 10 番 ハ長調 K. 330 第 1 楽章 | `songs/mozart-k330-s1.mml` |
-| ピアノソナタ 第 10 番 ハ長調 K. 330 第 2 楽章 | `songs/mozart-k330-s2.mml` |
-| ピアノソナタ 第 10 番 ハ長調 K. 330 第 3 楽章 | `songs/mozart-k330-s3.mml` |
-| ピアノソナタ 第 11 番 イ長調 K. 331 第 1 楽章 (主題と 6 つの変奏) | `songs/mozart-k331-s1.mml` |
-| ピアノソナタ 第 11 番 イ長調 K. 331 第 2 楽章 | `songs/mozart-k331-s2.mml` |
-| ピアノソナタ 第 11 番 イ長調 K. 331 第 3 楽章 トルコ行進曲 | `songs/mozart-k331-s3.mml` |
-| ピアノソナタ 第 12 番 ヘ長調 K. 332 第 1 楽章 | `songs/mozart-k332-s1.mml` |
-| ピアノソナタ 第 12 番 ヘ長調 K. 332 第 2 楽章 | `songs/mozart-k332-s2.mml` |
-| ピアノソナタ 第 12 番 ヘ長調 K. 332 第 3 楽章 | `songs/mozart-k332-s3.mml` |
-| ピアノソナタ 第 13 番 変ロ長調 K. 333 第 1 楽章 | `songs/mozart-k333-s1.mml` |
-| ピアノソナタ 第 13 番 変ロ長調 K. 333 第 2 楽章 | `songs/mozart-k333-s2.mml` |
-| ピアノソナタ 第 13 番 変ロ長調 K. 333 第 3 楽章 | `songs/mozart-k333-s3.mml` |
-| ピアノソナタ 第 14 番 ハ短調 K. 457 第 1 楽章 | `songs/mozart-k457-s1.mml` |
-| ピアノソナタ 第 14 番 ハ短調 K. 457 第 2 楽章 | `songs/mozart-k457-s2.mml` |
-| ピアノソナタ 第 14 番 ハ短調 K. 457 第 3 楽章 | `songs/mozart-k457-s3.mml` |
-| ピアノソナタ 第 15 番 ハ長調 K. 545 第 1 楽章 | `songs/mozart-k545-s1.mml` |
-| ピアノソナタ 第 15 番 ハ長調 K. 545 第 2 楽章 | `songs/mozart-k545-s2.mml` |
-| ピアノソナタ 第 15 番 ハ長調 K. 545 第 3 楽章 | `songs/mozart-k545-s3.mml` |
-| ピアノソナタ 第 17 番 ニ長調 K. 576 第 1 楽章 | `songs/mozart-k576-s1.mml` |
-| ピアノソナタ 第 17 番 ニ長調 K. 576 第 2 楽章 | `songs/mozart-k576-s2.mml` |
-| ピアノソナタ 第 17 番 ニ長調 K. 576 第 3 楽章 | `songs/mozart-k576-s3.mml` |
+| ピアノソナタ 第 8 番 イ短調 K. 310 | `songs/mozart-k310.mml` |
+| ピアノソナタ 第 10 番 ハ長調 K. 330 | `songs/mozart-k330.mml` |
+| ピアノソナタ 第 11 番 イ長調 K. 331 | `songs/mozart-k331-sonata.mml` |
+| ピアノソナタ 第 12 番 ヘ長調 K. 332 | `songs/mozart-k332.mml` |
+| ピアノソナタ 第 13 番 変ロ長調 K. 333 | `songs/mozart-k333.mml` |
+| ピアノソナタ 第 14 番 ハ短調 K. 457 | `songs/mozart-k457.mml` |
+| ピアノソナタ 第 15 番 ハ長調 K. 545 | `songs/mozart-k545.mml` |
+| ピアノソナタ 第 17 番 ニ長調 K. 576 | `songs/mozart-k576.mml` |
 
 ### ショパン ワルツ — フレデリック・ショパン (Frédéric Chopin, 1810–1849) / gifx.co (5 曲)
 
@@ -923,16 +860,12 @@
 | 3 つの新しい練習曲 第 2 番 変イ長調 | `songs/chopin-3ne-2.mml` |
 | 3 つの新しい練習曲 第 3 番 変ニ長調 | `songs/chopin-3ne-3.mml` |
 
-### メンデルスゾーン 名曲 — フェリックス・メンデルスゾーン (Felix Mendelssohn Bartholdy, 1809–1847) / gifx.co (6 曲)
+### メンデルスゾーン 名曲 — フェリックス・メンデルスゾーン (Felix Mendelssohn Bartholdy, 1809–1847) / gifx.co (2 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| ヴァイオリン協奏曲 ホ短調 Op. 64 第 1 楽章 アレグロ・モルト・アパッショナート | `songs/mendelssohn-vc-1.mml` |
-| ヴァイオリン協奏曲 ホ短調 Op. 64 第 2 楽章 アンダンテ | `songs/mendelssohn-vc-2.mml` |
-| ヴァイオリン協奏曲 ホ短調 Op. 64 第 3 楽章 アレグレット・ノン・トロッポ | `songs/mendelssohn-vc-3.mml` |
-| ピアノ協奏曲 第 1 番 ト短調 Op. 25 第 1 楽章 モルト・アレグロ・コン・フオーコ | `songs/mendelssohn-pc1-1.mml` |
-| ピアノ協奏曲 第 1 番 ト短調 Op. 25 第 2 楽章 アンダンテ | `songs/mendelssohn-pc1-2.mml` |
-| ピアノ協奏曲 第 1 番 ト短調 Op. 25 第 3 楽章 プレスト | `songs/mendelssohn-pc1-3.mml` |
+| ヴァイオリン協奏曲 ホ短調 Op. 64 | `songs/mendelssohn-vc.mml` |
+| ピアノ協奏曲 第 1 番 ト短調 Op. 25 | `songs/mendelssohn-pc1.mml` |
 
 ### メンデルスゾーン 無言歌集 — フェリックス・メンデルスゾーン (Felix Mendelssohn Bartholdy, 1809–1847) / gifx.co (33 曲)
 
@@ -991,13 +924,11 @@
 | 真夏の夜の夢 Op. 61 第 12 曲 結婚行進曲の再現 | `songs/mendelssohn-msnd-13.mml` |
 | 真夏の夜の夢 Op. 61 第 13 曲 終曲 | `songs/mendelssohn-msnd-14.mml` |
 
-### モーツァルト 名曲 — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / gifx.co (3 曲)
+### モーツァルト 名曲 — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / gifx.co (1 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| クラリネット協奏曲 イ長調 K. 622 第 1 楽章 アレグロ | `songs/mozart-k622-1.mml` |
-| クラリネット協奏曲 イ長調 K. 622 第 2 楽章 アダージョ | `songs/mozart-k622-2.mml` |
-| クラリネット協奏曲 イ長調 K. 622 第 3 楽章 ロンド アレグロ | `songs/mozart-k622-3.mml` |
+| クラリネット協奏曲 イ長調 K. 622 | `songs/mozart-k622.mml` |
 
 ### 民謡・賛美歌 — 民謡・賛美歌 (作者不詳) / gifx.co (1 曲)
 
@@ -1150,17 +1081,12 @@
 |---|---|
 | メイプル・リーフ・ラグ | `songs/joplin-maple.mml` |
 
-### ハイドン 弦楽四重奏曲 — フランツ・ヨーゼフ・ハイドン (Franz Joseph Haydn, 1732–1809) / music21 コーパス (7 曲)
+### ハイドン 弦楽四重奏曲 — フランツ・ヨーゼフ・ハイドン (Franz Joseph Haydn, 1732–1809) / music21 コーパス (2 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| 弦楽四重奏曲 Op. 1 No. 1 第 1 楽章 | `songs/haydn-opus1no1-m1.mml` |
-| 弦楽四重奏曲 Op. 1 No. 1 第 2 楽章 | `songs/haydn-opus1no1-m2.mml` |
-| 弦楽四重奏曲 Op. 1 No. 1 第 3 楽章 | `songs/haydn-opus1no1-m3.mml` |
-| 弦楽四重奏曲 Op. 1 No. 1 第 4 楽章 | `songs/haydn-opus1no1-m4.mml` |
-| 弦楽四重奏曲 Op. 1 No. 1 第 5 楽章 | `songs/haydn-opus1no1-m5.mml` |
-| 弦楽四重奏曲 Op. 74 No. 1 第 1 楽章 | `songs/haydn-opus74no1-m1.mml` |
-| 弦楽四重奏曲 Op. 74 No. 1 第 2 楽章 | `songs/haydn-opus74no1-m2.mml` |
+| 弦楽四重奏曲 Op. 1 No. 1 | `songs/haydn-opus1no1.mml` |
+| 弦楽四重奏曲 Op. 74 No. 1 | `songs/haydn-opus74no1.mml` |
 
 ### バッハ 4 声のコラール — ヨハン・ゼバスティアン・バッハ (Johann Sebastian Bach, 1685–1750) / music21 コーパス (189 曲)
 
@@ -1356,47 +1282,26 @@
 | コラール BWV 437 | `songs/bach-bwv437.mml` |
 | コラール BWV 438 | `songs/bach-bwv438.mml` |
 
-### ベートーヴェン 弦楽四重奏曲 — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / music21 コーパス (18 曲)
+### ベートーヴェン 弦楽四重奏曲 — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / music21 コーパス (6 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| 弦楽四重奏曲 Op. 18 No. 1 第 1 楽章 | `songs/beethoven-opus18no1-m1.mml` |
-| 弦楽四重奏曲 Op. 18 No. 1 第 2 楽章 | `songs/beethoven-opus18no1-m2.mml` |
-| 弦楽四重奏曲 Op. 18 No. 1 第 3 楽章 | `songs/beethoven-opus18no1-m3.mml` |
-| 弦楽四重奏曲 Op. 18 No. 1 第 4 楽章 | `songs/beethoven-opus18no1-m4.mml` |
-| 弦楽四重奏曲 Op. 59 No. 1 第 1 楽章 | `songs/beethoven-opus59no1-m1.mml` |
-| 弦楽四重奏曲 Op. 59 No. 1 第 2 楽章 | `songs/beethoven-opus59no1-m2.mml` |
-| 弦楽四重奏曲 Op. 59 No. 1 第 3 楽章 | `songs/beethoven-opus59no1-m3.mml` |
-| 弦楽四重奏曲 Op. 59 No. 1 第 4 楽章 | `songs/beethoven-opus59no1-m4.mml` |
-| 弦楽四重奏曲 Op. 59 No. 2 第 1 楽章 | `songs/beethoven-opus59no2-m1.mml` |
-| 弦楽四重奏曲 Op. 59 No. 2 第 2 楽章 | `songs/beethoven-opus59no2-m2.mml` |
-| 弦楽四重奏曲 Op. 59 No. 2 第 3 楽章 | `songs/beethoven-opus59no2-m3.mml` |
-| 弦楽四重奏曲 Op. 59 No. 2 第 4 楽章 | `songs/beethoven-opus59no2-m4.mml` |
-| 弦楽四重奏曲 Op. 59 No. 3 第 1 楽章 | `songs/beethoven-opus59no3-m1.mml` |
-| 弦楽四重奏曲 Op. 59 No. 3 第 2 楽章 | `songs/beethoven-opus59no3-m2.mml` |
-| 弦楽四重奏曲 Op. 59 No. 3 第 3 楽章 | `songs/beethoven-opus59no3-m3.mml` |
-| 弦楽四重奏曲 Op. 59 No. 3 第 4 楽章 | `songs/beethoven-opus59no3-m4.mml` |
+| 弦楽四重奏曲 Op. 18 No. 1 | `songs/beethoven-opus18no1.mml` |
+| 弦楽四重奏曲 Op. 59 No. 1 | `songs/beethoven-opus59no1.mml` |
+| 弦楽四重奏曲 Op. 59 No. 2 | `songs/beethoven-opus59no2.mml` |
+| 弦楽四重奏曲 Op. 59 No. 3 | `songs/beethoven-opus59no3.mml` |
 | 弦楽四重奏曲 Op. 133 | `songs/beethoven-opus133.mml` |
 | 弦楽四重奏曲 Op. 74 | `songs/beethoven-opus74.mml` |
 
-### モーツァルト — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / music21 コーパス (14 曲)
+### モーツァルト — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / music21 コーパス (5 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| 弦楽四重奏曲 K. 155 第 1 楽章 | `songs/mozart-k155-m1.mml` |
-| 弦楽四重奏曲 K. 155 第 2 楽章 | `songs/mozart-k155-m2.mml` |
-| 弦楽四重奏曲 K. 155 第 3 楽章 | `songs/mozart-k155-m3.mml` |
-| 弦楽四重奏曲 K. 156 第 1 楽章 | `songs/mozart-k156-m1.mml` |
-| 弦楽四重奏曲 K. 156 第 2 楽章 | `songs/mozart-k156-m2.mml` |
-| 弦楽四重奏曲 K. 156 第 3 楽章 | `songs/mozart-k156-m3.mml` |
-| 弦楽四重奏曲 K. 156 第 4 楽章 | `songs/mozart-k156-m4.mml` |
-| 弦楽四重奏曲 K. 458 第 3 楽章 | `songs/mozart-k458-m3.mml` |
-| 弦楽四重奏曲 K. 458 第 4 楽章 | `songs/mozart-k458-m4.mml` |
+| 弦楽四重奏曲 K. 155 | `songs/mozart-k155.mml` |
+| 弦楽四重奏曲 K. 156 | `songs/mozart-k156.mml` |
+| 弦楽四重奏曲 K. 458 | `songs/mozart-k458.mml` |
 | ピアノソナタ K. 545 第 1 楽章 | `songs/mozart-k545-m1.mml` |
-| 弦楽四重奏曲 K. 80 第 1 楽章 | `songs/mozart-k80-m1.mml` |
-| 弦楽四重奏曲 K. 80 第 2 楽章 | `songs/mozart-k80-m2.mml` |
-| 弦楽四重奏曲 K. 80 第 3 楽章 | `songs/mozart-k80-m3.mml` |
-| 弦楽四重奏曲 K. 80 第 4 楽章 | `songs/mozart-k80-m4.mml` |
+| 弦楽四重奏曲 K. 80 | `songs/mozart-k80.mml` |
 
 ### ヴェルディ — ジュゼッペ・ヴェルディ (Giuseppe Verdi, 1813–1901) / music21 コーパス (1 曲)
 
@@ -1554,14 +1459,11 @@
 | クラリネットポルカ | `songs/clarinet-polka.mml` |
 | クラリネットポルカ (クラリネット版) | `songs/clarinet-polka-2.mml` |
 
-### ドヴォルザーク 名曲 — アントニーン・ドヴォルザーク (Antonín Dvořák, 1841–1904) / papageno620.sakura.ne.jp (4 曲)
+### ドヴォルザーク 名曲 — アントニーン・ドヴォルザーク (Antonín Dvořák, 1841–1904) / papageno620.sakura.ne.jp (1 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| 交響曲第9番「新世界より」第1楽章 (ドヴォルザーク) | `songs/dvorak-sym9-1.mml` |
-| 家路 (交響曲第9番「新世界より」第2楽章) | `songs/dvorak-largo.mml` |
-| 交響曲第9番「新世界より」第3楽章 (ドヴォルザーク) | `songs/dvorak-sym9-3.mml` |
-| 交響曲第9番「新世界より」第4楽章 (ドヴォルザーク) | `songs/dvorak-sym9-4.mml` |
+| 交響曲第9番「新世界より」 (ドヴォルザーク) | `songs/dvorak-sym9.mml` |
 
 ### メンデルスゾーン 無言歌集 — フェリックス・メンデルスゾーン (Felix Mendelssohn Bartholdy, 1809–1847) / piano-midi.de (9 曲)
 
@@ -1620,13 +1522,11 @@
 |---|---|
 | シェヘラザード Op. 35 (リムスキー=コルサコフ) | `songs/rimsky-scheherazade.mml` |
 
-### シューマン 名曲 — ローベルト・シューマン (Robert Schumann, 1810–1856) / tirolmusic.blogspot.com (3 曲)
+### シューマン 名曲 — ローベルト・シューマン (Robert Schumann, 1810–1856) / tirolmusic.blogspot.com (1 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| ピアノ協奏曲 イ短調 Op. 54 第 1 楽章 アレグロ・アフェットゥオーソ | `songs/schumann-pc-1.mml` |
-| ピアノ協奏曲 イ短調 Op. 54 第 2 楽章 間奏曲 アンダンティーノ・グラツィオーソ | `songs/schumann-pc-2.mml` |
-| ピアノ協奏曲 イ短調 Op. 54 第 3 楽章 アレグロ・ヴィヴァーチェ | `songs/schumann-pc-3.mml` |
+| ピアノ協奏曲 イ短調 Op. 54 | `songs/schumann-pc.mml` |
 
 ### J. シュトラウス I 名曲 — J. シュトラウス I / windy-vis.com (1 曲)
 

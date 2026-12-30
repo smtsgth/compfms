@@ -119,7 +119,15 @@ known songs = A.mapMaybe (\k -> Map.lookup k songs)
 
 -- | 保存されていた曲のキー (組、タブ、曲名) を、今の曲名のキーにする。曲名を直した曲の表は src/Songs/renamed.json
 currentKey :: String -> String
-currentKey key = A.foldl (\k song -> S.replace (Pattern ("\t" <> song.old)) (Replacement ("\t" <> song.new)) k) key renamedSongs
+currentKey key = A.foldl one key renamedSongs
+  where
+  -- 曲名の全部が一致するものを読み替える。空白で終わる old は、前の部分だけが一致すればよい
+  one k song = case S.split (Pattern "\t") k of
+    [ group, name ]
+      | name == song.old -> group <> "\t" <> song.new
+      | S.drop (S.length song.old - 1) (S.take (S.length song.old) name) == " " && S.take (S.length song.old) name == song.old ->
+          group <> "\t" <> song.new <> S.drop (S.length song.old) name
+    _ -> k
 
 -- | 文字列の配列を localStorage から読む (壊れていれば空)
 loadStrings :: String -> Effect (Array String)

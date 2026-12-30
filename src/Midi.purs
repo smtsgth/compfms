@@ -107,6 +107,10 @@ metaTempo = 0x51
 metaTimeSig :: Int
 metaTimeSig = 0x58
 
+-- | メタイベントの種類: マーカー (区切りの名前)
+metaMarker :: Int
+metaMarker = 0x06
+
 -- | 調号
 metaKeySig :: Int
 metaKeySig = 0x59
@@ -629,7 +633,7 @@ buildScore opts ev =
   in
     if A.null parts then Left Txt.midi.noNotes
     else Right
-      { score: SM.renumber { meter, key, tempos, endTick, parts: parts' }
+      { score: SM.renumber { meter, key, tempos, endTick, parts: parts', sections: [] }
       , warnings: w1 <> w2 <> w3
       }
 
@@ -837,7 +841,15 @@ fromMML text gmOf =
     cond =
       [ { tick: 0.0, order: 0.0, bytes: metaBytes metaTimeSig [ meter.num, truncI (N.round (N.log (toN meter.den) / N.ln2)), clocksPerClick, thirtySecondsPerQuarter ] }
       , { tick: 0.0, order: 0.0, bytes: metaBytes metaKeySig [ key .&. 0xff, 0 ] }
-      ] <> map (\t -> let us = truncI (N.round (usPerMinute / t.bpm)) in { tick: N.round t.tick, order: 0.0, bytes: metaBytes metaTempo [ shr us 16 .&. 0xff, shr us 8 .&. 0xff, us .&. 0xff ] }) res.tempos
+      ]
+        -- 区切りごとに、拍子・調と、名前の印 (マーカー) を置く
+        <> A.concatMap section res.sections
+        <> map (\t -> let us = truncI (N.round (usPerMinute / t.bpm)) in { tick: N.round t.tick, order: 0.0, bytes: metaBytes metaTempo [ shr us 16 .&. 0xff, shr us 8 .&. 0xff, us .&. 0xff ] }) res.tempos
+    section x =
+      [ { tick: x.tick, order: 0.0, bytes: metaBytes metaTimeSig [ x.num, truncI (N.round (N.log (toN x.den) / N.ln2)), clocksPerClick, thirtySecondsPerQuarter ] }
+      , { tick: x.tick, order: 0.0, bytes: metaBytes metaKeySig [ x.key .&. 0xff, 0 ] }
+      , { tick: x.tick, order: 0.0, bytes: metaBytes metaMarker (utf8Bytes x.name) }
+      ]
     chOfName = channelsFor (A.filter (not <<< _.rhythm) res.tracks)
     trackEvs t = A.cons { tick: 0.0, order: 0.0, bytes: metaBytes metaTrackName (utf8Bytes (if t.rhythm then "R (Drums)" else t.name)) }
       (if t.rhythm then drumEvents t else melodyEvents gmOf (fromMaybe 0 (Map.lookup t.name chOfName)) t)

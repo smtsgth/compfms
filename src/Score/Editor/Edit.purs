@@ -18,7 +18,7 @@ import Effect.Ref as Ref
 import Icons as Icons
 import Mml as Mml
 import Presets (drumFirst)
-import Score.Editor.Base (Env, Snap, St, barTicks, curKeyOf, curLen, curPart, extendEnd, getView, header, modifyPart, noteLabel, selected, songEnd, staffH, whole)
+import Score.Editor.Base (Env, Snap, St, curKeyOf, curLen, curPart, extendEnd, getView, header, modifyPart, noteLabel, selected, songEnd, staffH, whole)
 import Score.Editor.Draw (partIconKey, render, updateSize)
 import Score.Model as SM
 import Score.Model (Part, SNote, Score)
@@ -468,7 +468,7 @@ refreshToolbar env = do
   tempo <- D.qs "#scTempo"
   unless (D.isSameEl active tempo) $ D.setValue tempo (fmtNum (maybe Mml.defaultBpm _.bpm (A.head s.tempos)))
   bars <- D.qs "#scBars"
-  unless (D.isSameEl active bars) $ D.setValue bars (show (Int.ceil (songEnd s / barTicks s)))
+  unless (D.isSameEl active bars) $ D.setValue bars (show (SM.barAt s (max 0.0 (songEnd s - 1.0)) + 1))
   setCursorStyle env (if st.mode == "input" then "crosshair" else "default")
   where
   for' xs f = A.foldM (\acc x -> A.snoc acc <$> f x) [] xs
@@ -509,15 +509,14 @@ lenJa t = case A.find (\(Tuple k _) -> k == t) table of
 posText :: Score -> Number -> String
 posText s tick =
   let
-    bar = barTicks s
-    beat = whole / toN s.meter.den
+    beat = whole / toN (SM.localAt tick s).meter.den
     -- b 小節、bt 拍 (どちらも 0 始まり。表示は 1 から)、rest 拍に収まらない端数
-    b = N.floor (tick / bar)
-    inBar = tick - b * bar
+    b = SM.barAt s tick
+    inBar = tick - SM.barStart s b
     bt = N.floor (inBar / beat)
     rest = inBar - bt * beat
   in
-    Txt.score.position { bar: show (truncI b + 1), beat: show (truncI bt + 1) } <> (if rest /= 0.0 then "+" <> fmtNum rest else "")
+    Txt.score.position { bar: show (b + 1), beat: show (truncI bt + 1) } <> (if rest /= 0.0 then "+" <> fmtNum rest else "")
 
 -- | ステータス行を更新する。カーソル位置・入力の音長・和音入力か・選択中の音 (1 つなら音名と長さ、和音ならその音名、複数なら個数) を表示する
 updateStatus :: Env -> Effect Unit
@@ -525,7 +524,7 @@ updateStatus env = do
   st <- Ref.read env.st
   let
     p = curPart st
-    k = curKeyOf st.score
+    k = SM.keyAt st.score st.cursor
     sel = selected st
     -- 入力位置と音の長さ。選んでいる音があれば、その後ろに音名か数を足す
     base = Txt.score.status { position: posText st.score st.cursor, length: lenJa (curLen st) }

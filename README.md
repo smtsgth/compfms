@@ -86,7 +86,7 @@ WebAssembly 版と JS 版の出力はビット単位で一致します (`npm run
 
 ## MML
 
-行頭にトラック名 + 空白、続けて MML。トラック名は大文字 1 文字か大文字 + 数字 (`A` `B` … `A2` `C10`) で、メロディは 64 トラックまで (`R` はリズム)。`;` 以降はコメント、`#` で始まる行は楽譜エディタ用の設定 (`#meter 3/4` 拍子、`#key -2` 調号)。`'ceg'4` のように ' で囲むと和音。詳しくは画面の「MML の書き方」を参照。
+行頭にトラック名 + 空白、続けて MML。トラック名は大文字 1 文字か大文字 + 数字 (`A` `B` … `A2` `C10`) で、メロディは 64 トラックまで (`R` はリズム)。`;` 以降はコメント、`#` で始まる行は楽譜エディタ用の設定 (`#meter 3/4` 拍子、`#key -2` 調号、`#section 384 3/4 -1 第 2 楽章` 区切り: 始まりの位置 (4 分音符の数)・拍子・調号・名前)。`'ceg'4` のように ' で囲むと和音。詳しくは画面の「MML の書き方」を参照。
 
 ```
 A t132 @4 v12 o4 l8 e4 a b >c4< b a 'a>ce'2
@@ -169,6 +169,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `spago.yaml` / `package.json` | PureScript (spago) と npm の設定 |
 | `icons/` | ファビコン (`favicon.svg` と 16・32・180px の PNG) |
 | `tools/make-icons.js` | 上の PNG を作る開発用スクリプト (Playwright を使う) |
+| `tools/merge_movements.mjs` | 楽章ごとに分かれた曲を 1 曲につなぎ、楽章の頭に区切り (`#section`) を付ける |
 | `tools/simplify_tempo.mjs` | 演奏を記録した MIDI から作った曲の、細かく刻まれたテンポ変更をまとめる。音の時刻のずれは既定で 0.03 秒以内 (`node tools/simplify_tempo.mjs [--tolerance 秒] songs/曲.mml …`。1 曲に 1 回だけ使う) |
 | `tools/gen_data.mjs` | `src/Songs/`・`src/Icons.json`・`src/Presets.json`・`src/Instruments.json`・`src/Score/sheet.tex`・`src/UiText.json` を、ビルドのときにアプリに取り込める形にまとめる |
 

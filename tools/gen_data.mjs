@@ -81,7 +81,10 @@ for (const f of readdirSync(file('src/Songs/'))) {
 write('output-es/builtin-songs.js', songs);
 // 曲名を直した曲。今の名前の曲がなければ、書き間違いとみなす
 const allNames = [...songs, ...readJson('songs/index.json')].map((s) => s.name);
-write('output-es/renamed-songs.js', readJson('src/Songs/renamed.json').map((r) => {
+const renamed = readJson('src/Songs/renamed.json');
+// 名前を 2 回直した曲は、途中の名前 (後の行の old) へ読み替えてよい
+allNames.push(...renamed.map((r) => r.old));
+write('output-es/renamed-songs.js', renamed.map((r) => {
   if (!r.old || !r.new || !allNames.some((name) => name.startsWith(r.new))) fail(`src/Songs/renamed.json: "${r.new}" で始まる曲がありません`);
   return { old: r.old, new: r.new };
 }));

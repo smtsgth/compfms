@@ -1,5 +1,6 @@
 {
   "app": {
+    "sectionStart": "冒頭",
     "libraryLoadFailed": "曲を読み込めませんでした ({file}): {error} ※ファイルを直接開いた場合は読み込めません",
     "editingSong": "編集中の曲 (自動保存)",
     "confirmDiscardForSample": "編集中の曲を破棄してサンプル曲を読み込みます。よろしいですか?\n(残したい場合は先に「保存」の「MML」でファイルに保存してください)",
@@ -176,6 +177,10 @@
   },
 
   "score": {
+    "sectionPrompt": "{position} の小節の頭に付ける区切りの名前",
+    "sectionDefault": "第{n}楽章",
+    "sectionRemoveConfirm": "区切り「{name}」を外しますか?",
+    "sectionAtStart": "曲の頭には区切りを付けません。2 小節目より後にカーソルを置いてください。",
     "addPart": "パート",
     "addDrum": "ドラム",
     "drumPartLabel": "ドラム",

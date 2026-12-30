@@ -21,6 +21,13 @@ module Score.Model
   , emptyScore
   , newPart
   , barTicksOf
+  , barAt
+  , barStart
+  , barCeil
+  , isBarHead
+  , sectionAt
+  , localAt
+  , keyAt
   , keyAccs
   , spell
   , naturalPC
@@ -60,7 +67,7 @@ import Data.Array.NonEmpty as NEA
 import Data.Tuple (Tuple(..), fst, snd)
 import Mml as Mml
 import Presets (centerPan, middleC)
-import Util (clampI, clampN, divF, modP, sortWithImpl, toN, truncI)
+import Util (fmtNum, clampI, clampN, divF, modP, sortWithImpl, toN, truncI)
 import UiText as Txt
 
 -- | 楽譜の音符 1 つ。
@@ -107,7 +114,61 @@ type Score =
   , tempos :: Array Mml.Tempo
   , endTick :: Number
   , parts :: Array Part
+  , sections :: Array Mml.Section
   }
+
+-- ---------------------------------------------------------------- 区切りと小節
+-- meter と key は曲の頭のもの。区切り (sections) があれば、そこから後は区切りの拍子と調になる。
+-- 小節は区切りの位置から数え直す (番号は通し)。区切りのない楽譜では、どの小節も同じ長さ
+
+-- | 同じ拍子が続く範囲: 始まりの位置と小節番号 (0 から)、1 小節の長さ
+type Span = { tick :: Number, bar :: Int, len :: Number }
+
+spansOf :: Score -> Array Span
+spansOf s = foldl add [ { tick: 0.0, bar: 0, len: barTicksOf s.meter } ] s.sections
+  where
+  add acc sec = case A.last acc of
+    Just p | sec.tick > p.tick -> A.snoc acc { tick: sec.tick, bar: p.bar + max 1 (truncI (N.ceil ((sec.tick - p.tick) / p.len))), len: barTicksOf { num: sec.num, den: sec.den } }
+    _ -> acc
+
+-- | tick を含む小節の番号 (0 から)
+barAt :: Score -> Number -> Int
+barAt s tick = case A.last (A.takeWhile (\p -> p.tick <= tick) spans) of
+  Just p ->
+    let b = p.bar + truncI (N.floor ((tick - p.tick) / p.len))
+    -- 区切りの直前の半端な小節は、次の範囲の番号を超えないようにする
+    in maybe b (\q -> min b (q.bar - 1)) (A.find (\q -> q.tick > tick) spans)
+  Nothing -> 0
+  where
+  spans = spansOf s
+
+-- | i 番目 (0 から) の小節が始まる位置
+barStart :: Score -> Int -> Number
+barStart s i = case A.last (A.takeWhile (\p -> p.bar <= i) (spansOf s)) of
+  Just p -> p.tick + toN (i - p.bar) * p.len
+  Nothing -> toN i * barTicksOf s.meter
+
+-- | tick が小節の頭か
+isBarHead :: Score -> Number -> Boolean
+isBarHead s tick = N.abs (barStart s (barAt s tick) - tick) < 0.5
+
+-- | tick 以後の、最初の小節の頭
+barCeil :: Score -> Number -> Number
+barCeil s tick = let b = barAt s tick in if isBarHead s tick then tick else barStart s (b + 1)
+
+-- | tick で有効な区切り (曲の頭の範囲なら Nothing)
+sectionAt :: Score -> Number -> Maybe Mml.Section
+sectionAt s tick = A.last (A.takeWhile (\x -> x.tick <= tick) s.sections)
+
+-- | tick で有効な拍子と調号を持つ楽譜にする (描く・書き出すときに、その位置の指定を使う)
+localAt :: Number -> Score -> Score
+localAt tick s = case sectionAt s tick of
+  Just x -> s { meter = { num: x.num, den: x.den }, key = Just x.key }
+  Nothing -> s
+
+-- | tick で有効な調号
+keyAt :: Score -> Number -> Int
+keyAt s tick = fromMaybe 0 (localAt tick s).key
 
 -- | MML で書ける範囲 (o0 c 〜 o8 b)。楽譜エディタで置ける音の範囲
 noteMin :: Int
@@ -168,6 +229,7 @@ emptyScore :: Score
 emptyScore =
   { meter: defaultMeter, key: Just 0, tempos: [ { tick: 0.0, bpm: Mml.defaultBpm } ], endTick: whole * defaultBars
   , parts: [ newPart "A" false 0 ]
+  , sections: []
   }
 
 -- | 1 小節の長さ (ティック)。拍子 num/den から (4/4 なら全音符 = 192)
@@ -376,6 +438,7 @@ importMML text =
         , tempos: if A.null res.tempos then [ { tick: 0.0, bpm: Mml.defaultBpm } ] else res.tempos
         , endTick
         , parts
+        , sections: res.sections
         }
     , errors: res.errors
     }
@@ -466,6 +529,7 @@ exportMML s title = S.joinWith "\n" (header <> A.concat (A.mapWithIndex partLine
     , "#key " <> show key <> "   ; " <> keyName key
     ]
       <> A.mapMaybe (\p -> if not p.rhythm && (p.clef == "treble" || p.clef == "bass") then Just ("#clef " <> p.name <> " " <> p.clef) else Nothing) s.parts
+      <> map (\x -> "#section " <> fmtNum (x.tick / toN Mml.tpq) <> " " <> show x.num <> "/" <> show x.den <> " " <> show x.key <> " " <> x.name) s.sections
       <> [ "; " <> (if title == "" then Txt.score.mmlTitle else title) ]
   -- 曲の終わり (楽譜の長さと、はみ出した音の終わりの遅い方)
   end = foldl max s.endTick (map (\p -> foldl (\m n -> max m (n.tick + n.len)) 0.0 p.notes) s.parts)
@@ -475,7 +539,7 @@ exportMML s title = S.joinWith "\n" (header <> A.concat (A.mapWithIndex partLine
   -- 曲の終わりまで休符で埋めるのは先頭のパートだけ (曲の長さを残すには 1 パートで足りる)
   partLines i p =
     let tempos = map _.tempo (A.filter (\t -> t.part == i) placed)
-    in wrapLines p (emitPart p (barTicksOf s.meter) (map _.tick tempos) tempos (if i == 0 then end else 0.0) key)
+    in wrapLines p (emitPart p s (map _.tick tempos) tempos (if i == 0 then end else 0.0) key)
 
 -- | テンポ変更を、どのパートに書くか決める。テンポは「音の切れ目」にしか書けないので、その時刻に音が鳴っていない
 -- | 最初のパートにする (リズムは休符に分けて書けるので、いつでも置ける)。
@@ -508,7 +572,7 @@ wrapLines p tokens = r.lines <> (if S.trim r.line /= "" || A.null p.notes then [
 -- | パート 1 つを書き出すときの、途中で変わらない値
 type EmitCtx =
   { part :: Part -- 書き出すパート
-  , bar :: Number -- 1 小節の長さ
+  , score :: Score -- 小節線の位置を調べる楽譜
   , cutTicks :: Array Number -- ここでタイを切る位置 (このパートに書くテンポ変更の時刻)
   , tempos :: Array Mml.Tempo -- このパートに書くテンポ変更
   , key :: Int -- 調号 (音名の綴り方に使う)
@@ -535,11 +599,11 @@ type Emit =
 -- |      l には一番よく使う音長を指定して、同じ長さの音符は長さを省く
 -- |   2. 同じ時刻の音をまとめ (groupsOf)、順に書く (rhythmGroup か melodyGroup)。間が空けば休符を入れる
 -- |   3. 最後の音の後は padTo0 (と、書き残したテンポ変更の時刻) まで休符で埋め、残りのテンポを書く
-emitPart :: Part -> Number -> Array Number -> Array Mml.Tempo -> Number -> Int -> Array String
-emitPart p bar cutTicks tempos padTo0 key =
+emitPart :: Part -> Score -> Array Number -> Array Mml.Tempo -> Number -> Int -> Array String
+emitPart p score cutTicks tempos padTo0 key =
   let
     defTok = fromMaybe "4" (tokOf (mostCommonLen p))
-    ctx = { part: p, bar, cutTicks, tempos, key, defTok }
+    ctx = { part: p, score, cutTicks, tempos, key, defTok }
     head =
       (if p.rhythm then [] else [ "@" <> show p.patch ])
         <> [ "v" <> show p.vol ]
@@ -576,14 +640,15 @@ lenTok ctx ticks = A.mapWithIndex (\i x -> if i == 0 && x == ctx.defTok then "" 
 cuts :: EmitCtx -> Number -> Number -> Array Number
 cuts ctx a b =
   let
-    bars = A.filter (_ < b) (map (\k -> N.floor (a / ctx.bar) * ctx.bar + ctx.bar * toN k) (A.range 1 (max 1 (truncI ((b - a) / ctx.bar) + 2))))
+    i0 = barAt ctx.score a
+    bars = A.filter (_ < b) (map (\k -> barStart ctx.score (i0 + k)) (A.range 1 (max 1 (barAt ctx.score b - i0 + 1))))
     cs = A.filter (\c -> c > a && c < b) ctx.cutTicks
   in
     A.nub (A.sort (bars <> cs))
 
 -- | t が小節の頭なら '|' を書く
 barMark :: EmitCtx -> Number -> Emit -> Emit
-barMark ctx t st = if t > 0.0 && fmod t ctx.bar == 0.0 then push "|" st else st
+barMark ctx t st = if t > 0.0 && isBarHead ctx.score t then push "|" st else st
 
 -- | 時刻 a〜b の休符 (小節線とテンポ変更の位置で区切る)。区切りごとに、小節線とテンポ変更を書いてから
 -- | r を書く。1 つの記号で書けない長さは r…&… にする
@@ -747,9 +812,6 @@ groupsOf notes = map group (A.groupBy (\a b -> a.tick == b.tick) notes)
     let first = NEA.head g
     in { tick: first.tick, len: foldl (\m n -> max m n.len) first.len g, notes: NEA.toArray g }
 
--- | 小数の余り (a mod b)
-fmod :: Number -> Number -> Number
-fmod a b = a - b * N.trunc (a / b)
 
 -- ---------------------------------------------------------------- 重なりの解決
 -- | 置いた音符 (placed の id) と重なる他の音符を消す・切り詰める。

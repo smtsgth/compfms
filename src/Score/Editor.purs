@@ -33,13 +33,13 @@ import Effect.Ref as Ref
 import Icons as Icons
 import Mml as Mml
 import Presets (extFirst, familySize)
-import Score.Editor.Base (Env, barTicks, curPart, eighth, findLast, getView, loadGlyphFont, melodicCount, modifyPart)
+import Score.Editor.Base (Env, curPart, eighth, findLast, getView, loadGlyphFont, melodicCount, modifyPart)
 import Score.Editor.Draw (fitCanvas, render, setupMap, updateSize)
 import Score.Editor.Edit (afterLenChange, changed, deleteSelection, edit, posText, pushUndo, redo, selectPart, setBaseLen, setMode, toggleChord, transposeScope, transposeSel, undo, updateStatus)
 import Score.Editor.Input (followPlayback, lastPitchBefore, onKeyDown, onPointerDown, onPointerMove, onPointerUp, playFrom, restInput, setZoom)
 import Score.Model as SM
 import Score.Model (Score)
-import Util (AppApi, clampI, fmtNum, parseNum, storageKeys, toN, truncI)
+import Util (AppApi, clampI, fmtNum, parseNum, storageKeys, truncI)
 import Web.Dom as D
 import UiText as Txt
 
@@ -374,7 +374,7 @@ setupSongSettings env = do
       [ Just num, Just den ] -> editScore \s ->
         -- 小節数を保ったまま拍子を変える
         let s1 = s { meter = { num, den } }
-        in s1 { endTick = max (barTicks s1 * N.ceil (s.endTick / barTicks s)) 1.0 }
+        in s1 { endTick = max (SM.barStart s1 (SM.barAt s (max 0.0 (s.endTick - 1.0)) + 1)) 1.0 }
       _ -> pure unit
   -- 曲頭のテンポ: 時刻 0 の指定があれば書き換え、なければ足す (空欄などは既定の速さ。範囲は Mml.clampBpm)
   tempoEl <- D.qs "#scTempo"
@@ -388,11 +388,12 @@ setupSongSettings env = do
           _ -> A.cons { tick: 0.0, bpm } s.tempos
       }
   D.on' "#scTempoAt" "click" (tempoAtCursor env)
+  D.on' "#scSection" "click" (sectionAtCursor env)
   -- 小節数 (1〜maxBars) を変える = 楽譜の終わりの位置を変える
   barsEl <- D.qs "#scBars"
   D.on barsEl "change" \_ -> do
     n0 <- maybe 0 (truncI <<< N.round) <$> numberIn barsEl
-    editScore \s -> s { endTick = toN (clampI 1 maxBars (if n0 == 0 then 1 else n0)) * barTicks s }
+    editScore \s -> s { endTick = SM.barStart s (clampI 1 maxBars (if n0 == 0 then 1 else n0)) }
   where
   -- 楽譜だけを変える編集 (選択やカーソルはそのまま)
   editScore f = edit env \st -> st { score = f st.score }
@@ -424,6 +425,25 @@ tempoAtCursor env = do
             Nothing -> A.snoc ts1 { tick: cursor, bpm }
         _ -> ts1
     edit env (_ { score = st.score { tempos = A.sortWith _.tick ts2 } })
+
+-- | カーソルのある小節の頭に区切りを付ける。すでにあれば、確かめて外す。拍子と調は、その位置のものを引き継ぐ
+sectionAtCursor :: Env -> Effect Unit
+sectionAtCursor env = do
+  st <- Ref.read env.st
+  let
+    s = st.score
+    t = SM.barStart s (SM.barAt s st.cursor)
+    put xs = edit env (_ { score = s { sections = A.sortWith _.tick xs } })
+  if t <= 0.0 then D.alert Txt.score.sectionAtStart
+  else case A.find (\x -> x.tick == t) s.sections of
+    Just x -> do
+      ok <- D.confirm (Txt.score.sectionRemoveConfirm { name: x.name })
+      when ok $ put (A.filter (\y -> y.tick /= t) s.sections)
+    Nothing -> do
+      let local = SM.localAt t s
+      ans <- D.prompt (Txt.score.sectionPrompt { position: posText s t }) (Txt.score.sectionDefault { n: show (A.length s.sections + 2) })
+      for_ (toMaybe ans) \name -> when (S.trim name /= "") $
+        put (A.snoc s.sections { tick: t, num: local.meter.num, den: local.meter.den, key: SM.keyAt s t, name: S.trim name })
 
 -- | 横方向の拡大率 (画面の中央の位置を保つ)
 setupZoom :: Env -> Effect Unit
