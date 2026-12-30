@@ -32,9 +32,9 @@ const seen = new Set();
 for (const m of JSON.parse(fs.readFileSync(listFile, 'utf8'))) {
   if (seen.has(m.id)) continue; // 同じ id は最初の 1 つだけ
   seen.add(m.id);
-  // アプリの MIDI 読み込みに渡し (32 パートまで)、できた楽譜を MML にする。読めない曲は NG と出して次へ
+  // アプリの MIDI 読み込みに渡し (64 パートまで)、できた楽譜を MML にする。読めない曲は NG と出して次へ
   const bytes = Array.from(fs.readFileSync(path.join(src, m.file || m.id + '.mid')));
-  const r = Midi.toScore(bytes)({ maxParts: 32, keepLeadingRest: false });
+  const r = Midi.toScore(bytes)({ maxParts: 64, keepLeadingRest: false });
   if (r.tag !== 'Right') { console.log('NG', m.id, JSON.stringify(r).slice(0, 80)); continue; }
   const credit = m.credit ?? defaultCredit;
   const mml = SM.exportMML(r._1.score)(credit ? `${m.name} (${credit})` : m.name);
