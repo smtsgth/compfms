@@ -16,6 +16,9 @@
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="icons/favicon-16.png" sizes="16x16" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <!-- スマホのホーム画面に追加したときの名前とアイコン -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="compfms">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -340,6 +343,8 @@
       <!-- 鍵盤。kbd-wrap が横スクロール、kbd-inner が実際の幅。落下式ピアノロール (canvas) の下に、キー表示と鍵盤を重ねる -->
       <div class="kbd-wrap"><div class="kbd-inner"><canvas id="kbdFall" class="kbd-fall" aria-hidden="true"></canvas><div class="kbd-keys"><div id="kbdHintsTop" class="kbd-hints" aria-hidden="true"></div><div id="keyboard" class="keyboard"></div></div></div></div>
     </section>
+    <!-- オフライン用の保存の進み具合 (下の script が書く) -->
+    <p id="offlineStatus" class="offline" hidden></p>
   </main>
 
   <!-- ダイアログ ① 曲の選択: 絞り込み欄、作曲者のタブ (cats)・グループのタブ (subtabs)、曲の一覧 -->
@@ -443,5 +448,22 @@
 
   <!-- PureScript (src/) から作った本体。作り直すには npm run build -->
   <script src="dist/app.js"></script>
+  <!-- オフライン対応: sw.js を登録し、内蔵曲の保存を頼む -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      const status = document.getElementById('offlineStatus');
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        const { done, total } = e.data;
+        status.hidden = false;
+        status.textContent = done === total
+          ? `オフラインで使えます (内蔵曲 ${total} 曲を保存済み)`
+          : `オフライン用に内蔵曲を保存しています… ${done} / ${total}`;
+      });
+      navigator.serviceWorker.register('sw.js')
+        .then(() => navigator.serviceWorker.ready)
+        .then((r) => r.active.postMessage('save-songs'))
+        .catch(() => {});
+    }
+  </script>
 </body>
 </html>
