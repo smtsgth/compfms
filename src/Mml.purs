@@ -48,7 +48,7 @@ module Mml
 
 import Prelude
 
-import Control.Monad.ST (ST, run, while)
+import Control.Monad.ST (ST, foreach, run, while)
 import Data.Array as A
 import Data.Array.ST as STA
 import Data.Char (toCharCode)
@@ -446,7 +446,8 @@ splitTracks text = run do
     reSkip = Re.unsafeRegex "^\\s*(#|\\/\\/)" Re.noFlags
     -- 行の先頭の「A 」「B1 」のような名前。名前のない行は、前の行の続きとみなす
     reHead = Re.unsafeRegex "^\\s*([A-Z]\\d*)(?:\\s+|$)(.*)$" Re.noFlags
-  for_ (A.mapWithIndex (\i l -> { i, l }) lines) \{ i: li, l: raw } -> do
+  -- 行が 1 万を超える MML もある。for_ は行の数だけ呼び出しが深くなってスタックがあふれるので、foreach (繰り返し) を使う
+  foreach (A.mapWithIndex (\i l -> { i, l }) lines) \{ i: li, l: raw } -> do
     let line = Re.replace reComment "" raw
     if S.trim line == "" || Re.test reSkip line then pure unit
     else do
