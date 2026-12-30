@@ -6,6 +6,7 @@ import Prelude
 
 import App.Bank (preset)
 import App.Env (Env, HeldKey(..), getPatch, newEnv, showErrors)
+import App.Library as Lib
 import App.Keyboard (setupKeyboard, updateKeyboardUI, voiceOff, voiceOn)
 import App.PatchEditor (initPatchPicker, setupPatchEditor)
 import App.Player (ensureAudio, exportWav, fmtTime, masterGain, play, renderSong, safeName, songTime, stop, updateAudioBadge, updatePlayerUI)
@@ -14,7 +15,7 @@ import App.SongPicker as SP
 import Audio as Au
 import Data.Array as A
 import Data.Either (Either(..))
-import Data.Foldable (for_, lookup)
+import Data.Foldable (for_, lookup, traverse_)
 import Data.FoldableWithIndex (forWithIndex_)
 import Data.Int as Int
 import Data.Map as Map
@@ -179,25 +180,30 @@ setSongText env text = do
   ls <- Ref.read env.songLoaded
   foreachE ls identity
 
--- | 曲を読み込む。sampleSongs の後ろの番号は songs/ のファイルの曲 (選んだときに取得する)。
--- | lib は songs/ の曲の一覧 (setupSongList が読み込む)。読み込んだ曲は「編集していない」状態になる
-loadSong :: Env -> Ref.Ref (Array SP.LibSong) -> Int -> Effect Unit
-loadSong env lib i = do
+-- | 曲の一覧。files は songs/ の一覧 (読み込めるまで空)、items は変更を重ねた、いま出している曲 (添字が曲の番号)、
+-- | rebuild は一覧を作り直す (曲を追加・変更・削除したあとに呼ぶ)
+type Catalog = { files :: Ref.Ref (Array SP.LibSong), items :: Ref.Ref (Array Lib.Item), rebuild :: Effect Unit }
+
+-- | 曲の MML を取り出す (内蔵の曲、songs/ のファイル、追加した曲)
+itemText :: Lib.Item -> (String -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+itemText item onText onError = case item.source of
+  Lib.Sample i -> maybe (onError "") (onText <<< _.mml) (A.index sampleSongs i)
+  Lib.File f -> D.fetchText ("songs/" <> f) onText onError
+  Lib.User id -> Lib.getText id onText onError
+
+-- | 曲を読み込む (i は曲の番号)。読み込んだ曲は「編集していない」状態になる
+loadSong :: Env -> Catalog -> Int -> Effect Unit
+loadSong env cat i = do
   Ref.write false env.songDirty
-  let n = A.length sampleSongs
-  if i < n then do
-    for_ (A.index sampleSongs i) \s -> setSongText env s.mml
-    saveSongSoon env
-  else do
-    songs <- Ref.read lib
-    for_ (A.index songs (i - n)) \s -> D.fetchText ("songs/" <> s.file)
-      (\text -> do
-        -- 取得している間に別の曲に変えていたら読み込まない
-        sel <- D.getValue =<< D.qs "#songSelect"
-        when (sel == show i) do
-          setSongText env text
-          saveSongSoon env)
-      (\err -> showErrors [ Txt.app.libraryLoadFailed { file: s.file, error: err } ])
+  list <- Ref.read cat.items
+  for_ (A.index list i) \item -> itemText item
+    (\text -> do
+      -- 取得している間に別の曲に変えていたら読み込まない
+      sel <- D.getValue =<< D.qs "#songSelect"
+      when (sel == show i) do
+        setSongText env text
+        saveSongSoon env)
+    (\err -> showErrors [ Txt.app.libraryLoadFailed { file: item.name, error: err } ])
 
 -- | MIDI に書き出すときの GM の楽器番号 (拡張音色は近い GM 楽器、ドラム音色は 0)
 gmOf :: Array Patch -> Int -> Int
@@ -218,17 +224,17 @@ init = do
   env <- newEnv -- 状態 (保存した音色バンクもここで読み込む)
   songSel <- D.qs "#songSelect"
   mml <- D.qs "#mml"
-  D.addOption songSel Txt.app.editingSong editingValue
   -- 音色の選択欄 (楽譜エディタと音色エディタ) を、押すとダイアログが開くようにする
   initPatchPicker "#scPatch"
   initPatchPicker "#patchSelect"
   -- 曲: 一覧・曲選択画面・曲リスト → 保存した曲の復元 → 選び直し・ファイル・再生
   pk <- SP.newPicker songSel
-  lib <- setupSongList songSel pk
+  cat <- setupSongList env songSel pk
+  setupLibrary env cat songSel pk
   setupPlaylist env pk
-  setupListExport env lib pk
-  restoreSong env lib songSel
-  setupSongSelect env lib songSel mml
+  setupListExport env cat pk
+  restoreSong env cat songSel
+  setupSongSelect env cat songSel mml
   setupSongFiles env pk songSel mml
   setupPlayback env mml
   -- 音色エディタと鍵盤
@@ -247,42 +253,165 @@ setupCredits = do
   D.on' "#btnCredits" "click" (D.setHidden dlg false)
   D.dismissible dlg "#creditsClose"
 
--- | 選択欄と曲選択画面に曲の一覧を入れる。内蔵の曲に続けて、songs/index.json の曲 (全曲版) を足す。
--- | 返すのは全曲版の一覧 (読み込めるまで空)。
--- | 曲の番号 (選択欄の値) は内蔵の曲が 0 から、全曲版はその続き (loadSong はこの番号で見分ける)
-setupSongList :: D.Element -> SP.Picker -> Effect (Ref.Ref (Array SP.LibSong))
-setupSongList songSel pk = do
-  groups <- Ref.new (Map.empty :: Map.Map String D.Element) -- 選択欄のグループ名 → <optgroup>
+-- | 選択欄と曲選択画面に曲の一覧を入れる。内蔵の曲と追加した曲に続けて、songs/index.json の曲 (全曲版) を足す。
+-- | 曲の番号 (選択欄の値) は、この並びの 0 からの番号
+setupSongList :: Env -> D.Element -> SP.Picker -> Effect Catalog
+setupSongList env songSel pk = do
+  files <- Ref.new ([] :: Array SP.LibSong)
+  items <- Ref.new ([] :: Array Lib.Item)
   let
-    -- 1 曲を選択欄と曲選択画面の両方に足す。<optgroup> はグループ名ごとに 1 つ作る
-    -- number は曲の番号。曲の型は、内蔵の曲 (SongEntry) と全曲版 (LibSong) で違うので、
-    -- 共通の項目を持つレコードなら何でも受け取れるようにしてある (r は、使わない残りの項目)
-    add :: forall r. Int -> { composer :: String, group :: String, name :: String, reading :: String, seconds :: Int | r } -> Effect Unit
-    add number { composer, group, name, reading, seconds } = do
-      g <- Map.lookup group <$> Ref.read groups >>= case _ of
-        Just g -> pure g
-        Nothing -> do
-          g <- D.addOptGroup songSel group
-          Ref.modify_ (Map.insert group g) groups
-          pure g
-      let value = show number
-      D.addOption g name value
-      SP.addEntry pk { composer, group, name, reading, seconds, value }
-  -- 内蔵の曲は app.js に入っているので、すぐに並べられる。番号は 0 から
-  forWithIndex_ sampleSongs add
-  SP.renderLists pk
+    -- 一覧を作り直す。選んでいた曲は、番号が変わっても選んだままにする
+    rebuild = do
+      before <- D.getInt (-1) songSel
+      old <- Ref.read items
+      lib <- Lib.loadLibrary
+      list <- Lib.items lib sampleSongs <$> Ref.read files
+      Ref.write list items
+      D.setHTML songSel ""
+      D.addOption songSel Txt.app.editingSong editingValue
+      SP.clearEntries pk
+      -- 1 曲を選択欄と曲選択画面の両方に足す。<optgroup> はグループ名ごとに 1 つ作る
+      groups <- Ref.new (Map.empty :: Map.Map String D.Element)
+      forWithIndex_ list \number { composer, group, name, reading, seconds } -> do
+        g <- Map.lookup group <$> Ref.read groups >>= case _ of
+          Just g -> pure g
+          Nothing -> do
+            g <- D.addOptGroup songSel group
+            Ref.modify_ (Map.insert group g) groups
+            pure g
+        let value = show number
+        D.addOption g name value
+        SP.addEntry pk { composer, group, name, reading, seconds, value }
+      let now = A.index old before >>= \o -> A.findIndex (\x -> x.key == o.key) list
+      D.setValue songSel (maybe editingValue show now)
+      Ref.write (maybe editingValue show now) env.lastSel
+      SP.renderLists pk
+  rebuild
   SP.setupListFolding
-  -- songs/ の曲の一覧は、後から届く。届くまでは空のままで、届いたら内蔵の曲の続きの番号で足し、曲リストの表示も作り直す
-  lib <- Ref.new ([] :: Array SP.LibSong)
+  -- songs/ の曲の一覧は、後から届く。届くまでは空のままで、届いたら一覧を作り直す
   D.fetchText "songs/index.json"
     (\text -> do
-      let songs = SP.parseLibrary text
-      Ref.write songs lib
-      forWithIndex_ songs \k -> add (A.length sampleSongs + k)
-      SP.renderLists pk)
-    -- 読めないとき (index.html を直接開いたときなど) は、内蔵の曲だけで使う
+      Ref.write (SP.parseLibrary text) files
+      rebuild)
+    -- 読めないとき (index.html を直接開いたときなど) は、app.js の中の曲だけで使う
     (\_ -> pure unit)
-  pure lib
+  pure { files, items, rebuild }
+
+-- | 曲の管理: 追加 (MML 欄の内容)・曲情報の変更・削除・元に戻す・変更の書き出しと読み込み
+setupLibrary :: Env -> Catalog -> D.Element -> SP.Picker -> Effect Unit
+setupLibrary env cat songSel pk = do
+  dlg <- D.qs "#songEditDlg"
+  D.dismissible dlg "#songEditClose"
+  -- 入力欄で変えている曲 (Nothing は追加)
+  target <- Ref.new (Nothing :: Maybe Lib.Item)
+  let
+    selected = do
+      i <- D.getInt (-1) songSel
+      list <- Ref.read cat.items
+      case A.index list i of
+        Just item -> pure (Just item)
+        Nothing -> D.alert Txt.library.chooseFirst $> Nothing
+    field id = D.qs id >>= D.getValue
+    fill id v = D.qs id >>= \el -> D.setValue el v
+    open t title info = do
+      Ref.write t target
+      D.qs "#songEditTitle" >>= \el -> D.setText el title
+      fill "#songEditName" info.name
+      fill "#songEditComposer" info.composer
+      fill "#songEditGroup" info.group
+      fill "#songEditReading" info.reading
+      D.setHidden dlg false
+    store lib = do
+      ok <- Lib.storeLibrary lib
+      unless ok $ D.alert Txt.library.saveFailed
+      pure ok
+    done = do
+      cat.rebuild
+      D.setHidden dlg true
+    keyOf :: forall r. { group :: String, name :: String | r } -> String
+    keyOf x = x.group <> "\t" <> x.name
+    save = do
+      t <- Ref.read target
+      name <- S.trim <$> field "#songEditName"
+      composer <- S.trim <$> field "#songEditComposer"
+      group <- S.trim <$> field "#songEditGroup"
+      reading <- S.trim <$> field "#songEditReading"
+      list <- Ref.read cat.items
+      let
+        info =
+          { name
+          , composer: if composer == "" then Txt.library.ownSongs else composer
+          , group: if group == "" then (if composer == "" then Txt.library.ownSongs else composer) else group
+          , reading
+          }
+        taken = A.any (\x -> keyOf x == keyOf info && Just x.key /= map _.key t) list
+      if name == "" then D.alert Txt.library.needName
+      else if taken then D.alert Txt.library.duplicate
+      else do
+        lib <- Lib.loadLibrary
+        case t of
+          Nothing -> do
+            text <- field "#mml"
+            id <- Lib.newId
+            let seconds = Int.round (Mml.compile text).duration
+            Lib.putText id text
+              ( do
+                  ok <- store lib { added = A.snoc lib.added { id, name, composer: info.composer, group: info.group, reading, seconds } }
+                  when ok do
+                    done
+                    -- 追加した曲を選んだ状態にする
+                    added <- Ref.read cat.items
+                    for_ (A.findIndex (\x -> x.key == "user:" <> id) added) \i -> do
+                      D.setValue songSel (show i)
+                      Ref.write (show i) env.lastSel
+                      Ref.write false env.songDirty
+                      saveSongSoon env
+                      SP.renderLists pk
+              )
+              (\_ -> D.alert Txt.library.saveFailed)
+          Just item -> do
+            ok <- store case item.source of
+              Lib.User id -> lib { added = map (\a -> if a.id == id then a { name = info.name, composer = info.composer, group = info.group, reading = info.reading } else a) lib.added }
+              _ -> lib { info = A.snoc (A.filter (\e -> e.key /= item.key) lib.info) { key: item.key, name: info.name, composer: info.composer, group: info.group, reading: info.reading } }
+            when ok do
+              -- 曲リストは曲名で曲を覚えているので、新しい名前に付け替える
+              SP.renameKey pk (keyOf item) (keyOf info)
+              done
+  D.on' "#btnSongAdd" "click" do
+    text <- field "#mml"
+    if S.trim text == "" then D.alert Txt.library.emptySong
+    else open Nothing Txt.library.addTitle { name: "", composer: Txt.library.ownSongs, group: Txt.library.ownSongs, reading: "" }
+  D.on' "#btnSongEdit" "click" do
+    selected >>= traverse_ \item -> open (Just item) Txt.library.editTitle { name: item.name, composer: item.composer, group: item.group, reading: item.reading }
+  D.on' "#songEditSave" "click" save
+  D.on' "#btnSongDelete" "click" do
+    selected >>= traverse_ \item -> do
+      ok <- D.confirm (Txt.library.deleteConfirm { name: item.name })
+      when ok do
+        lib <- Lib.loadLibrary
+        case item.source of
+          Lib.User id -> do
+            stored <- store lib { added = A.filter (\a -> a.id /= id) lib.added }
+            when stored $ Lib.deleteText id
+          _ -> void $ store lib { hidden = A.snoc lib.hidden item.key }
+        cat.rebuild
+  D.on' "#btnSongReset" "click" do
+    ok <- D.confirm Txt.library.resetConfirm
+    when ok do
+      lib <- Lib.loadLibrary
+      stored <- store lib { hidden = [], info = [] }
+      when stored do
+        for_ lib.info \e -> SP.renameKey pk (keyOf e) e.key
+        cat.rebuild
+  D.on' "#btnSongExport" "click" do
+    lib <- Lib.loadLibrary
+    Lib.exportJson lib (\json -> D.downloadText "compfms-songs.json" json "application/json") (\_ -> D.alert Txt.library.saveFailed)
+  input <- D.qs "#fileSongs"
+  D.onPickFile input \f -> D.readFileBytes f \bytes -> do
+    lib <- Lib.loadLibrary
+    Lib.importJson (D.decodeUtf8 bytes) lib
+      (\next -> store next >>= \ok -> when ok cat.rebuild)
+      (\_ -> D.alert Txt.library.importFailed)
 
 -- | 曲リスト: 読み込んだ曲を再生する予定なら再生し、曲が終わったら次へ進む。◀ ▶ で前後の曲。
 -- | 曲の読み込みは取得を待つことがあるので、再生は「読み込んだあと」の処理 (songLoaded) に登録する
@@ -302,14 +431,17 @@ setupPlaylist env pk = do
 
 -- | 自動保存した曲があれば戻し、なければ最初の内蔵曲を読み込む。
 -- | 保存した内容が内蔵の曲と同じで、編集していなければ、その曲を選んだ状態にする
-restoreSong :: Env -> Ref.Ref (Array SP.LibSong) -> D.Element -> Effect Unit
-restoreSong env lib songSel = do
+restoreSong :: Env -> Catalog -> D.Element -> Effect Unit
+restoreSong env cat songSel = do
+  list <- Ref.read cat.items
   saved <- readSavedSong <<< fromMaybe "null" <<< toMaybe <$> D.lsGet storageKeys.song
   if saved.ok && S.trim saved.text /= "" then do
     Ref.write saved.dirty env.songDirty
     let
       -- idx 保存した内容とまったく同じ内蔵曲の番号、ls 選択欄に入れる値 (編集した曲は「編集中の曲」)
-      idx = A.findIndex (\s -> s.mml == saved.text) sampleSongs
+      idx = A.findIndex (\x -> case x.source of
+        Lib.Sample k -> map _.mml (A.index sampleSongs k) == Just saved.text
+        _ -> false) list
       ls = case idx of
         Just i | not saved.dirty -> show i
         _ -> editingValue
@@ -318,12 +450,12 @@ restoreSong env lib songSel = do
     setSongText env saved.text
   else do
     D.setValue songSel "0"
-    loadSong env lib 0
+    loadSong env cat 0
 
 -- | 曲の選択 (編集中の曲を捨てるときは確認する) と、MML 欄の編集。
 -- | env.lastSel は直前の選択。「編集中の曲」を選んだときや、確認でやめたときは、そこへ戻す
-setupSongSelect :: Env -> Ref.Ref (Array SP.LibSong) -> D.Element -> D.Element -> Effect Unit
-setupSongSelect env lib songSel mml = do
+setupSongSelect :: Env -> Catalog -> D.Element -> D.Element -> Effect Unit
+setupSongSelect env cat songSel mml = do
   D.on songSel "change" \_ -> do
     -- 値は曲の番号。「編集中の曲」は負の数
     i <- D.getInt (-1) songSel
@@ -335,7 +467,7 @@ setupSongSelect env lib songSel mml = do
       if not ok then D.setValue songSel last
       else do
         Ref.write (show i) env.lastSel
-        loadSong env lib i
+        loadSong env cat i
   D.on mml "input" \_ -> do
     Ref.write editingValue env.lastSel
     markEdited env
@@ -395,22 +527,19 @@ fileOf env format song@{ title } text onDone onError = do
 crlf :: String -> String
 crlf = Re.replace (Re.unsafeRegex "\\r?\\n" Re.global) "\r\n"
 
--- | 曲の MML: 内蔵の曲はそのまま、全曲版の曲は songs/ から取得する (選択欄の値は、内蔵の曲から続けて数えた番号)
-songText :: Ref.Ref (Array SP.LibSong) -> SP.Entry -> (String -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
-songText lib e onText onError = case Int.fromString e.value of
-  Just i | Just s <- A.index sampleSongs i -> onText s.mml
-  Just i -> do
-    songs <- Ref.read lib
-    case A.index songs (i - A.length sampleSongs) of
-      Just s -> D.fetchText ("songs/" <> s.file) onText onError
-      Nothing -> onError ""
-  Nothing -> onError ""
+-- | 曲リストの曲の MML (選択欄の値は曲の番号)
+songText :: Catalog -> SP.Entry -> (String -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+songText cat e onText onError = do
+  list <- Ref.read cat.items
+  case Int.fromString e.value >>= A.index list of
+    Just item -> itemText item onText onError
+    Nothing -> onError ""
 
 -- | 曲リストの一括出力。1 曲ずつファイルにして、最後に 1 つの ZIP で保存する。
 -- | 進み具合は曲リスト一覧の上 (#listExport) に出す。始めた後に「中止」を押すと、作りかけの曲が終わった所でやめる。
 -- | run は出力の番号で、中止や次の出力で進む (番号が変わっていたら、古い出力は止まる)
-setupListExport :: Env -> Ref.Ref (Array SP.LibSong) -> SP.Picker -> Effect Unit
-setupListExport env lib pk = do
+setupListExport :: Env -> Catalog -> SP.Picker -> Effect Unit
+setupListExport env cat pk = do
   box <- D.qs "#listExport"
   label <- D.qs "#listExportText"
   cancel <- D.qs "#listExportCancel"
@@ -424,7 +553,7 @@ setupListExport env lib pk = do
     start name format entries = do
       id <- Ref.modify (_ + 1) run
       let alive k = Ref.read run >>= \now -> when (now == id) k
-      exportSongs { alive, say, textOf: songText lib, fileOf: fileOf env format } name format entries
+      exportSongs { alive, say, textOf: songText cat, fileOf: fileOf env format } name format entries
   D.on cancel "click" \_ -> do
     Ref.modify_ (_ + 1) run
     say false Txt.songPicker.exportCancelled

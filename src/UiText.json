@@ -274,5 +274,18 @@
       "C-Dur / a-Moll",
       "G-Dur / e-Moll", "D-Dur / h-Moll", "A-Dur / fis-Moll", "E-Dur / cis-Moll", "H-Dur / gis-Moll", "Fis-Dur / dis-Moll", "Cis-Dur / ais-Moll"
     ]
+  },
+  "library": {
+    "ownSongs": "自分の曲",
+    "chooseFirst": "曲を選んでから押してください。",
+    "emptySong": "MML 欄が空です。曲を入れてから追加してください。",
+    "addTitle": "曲を追加",
+    "editTitle": "曲情報を変更",
+    "needName": "曲名を入れてください。",
+    "duplicate": "同じグループに同じ名前の曲があります。",
+    "deleteConfirm": "「{name}」を曲の一覧から削除しますか。",
+    "resetConfirm": "削除した内蔵曲と、変更した曲情報を元に戻しますか。(追加した曲はそのままです)",
+    "saveFailed": "保存できませんでした (ブラウザの保存容量や設定を確かめてください)。",
+    "importFailed": "曲の変更の JSON ではありません。"
   }
 }

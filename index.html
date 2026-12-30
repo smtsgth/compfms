@@ -86,6 +86,19 @@
           </span>
         </div>
       </div>
+      <!-- 曲の管理: 内蔵曲の追加・削除・曲情報の変更 (このブラウザに保存する。src/App/Library.purs) -->
+      <details class="manage">
+        <summary>曲の管理</summary>
+        <div class="manage-row">
+          <button id="btnSongAdd" title="MML 欄の曲を、曲の一覧に追加する">曲を追加…</button>
+          <button id="btnSongEdit" title="選んでいる曲の曲名・作曲者・グループ・読みを変える">曲情報を変更…</button>
+          <button id="btnSongDelete" title="選んでいる曲を一覧から削除する">削除…</button>
+          <button id="btnSongReset" title="削除した内蔵曲と、変更した曲情報を元に戻す">元に戻す</button>
+          <button id="btnSongExport" title="追加した曲と変更を JSON ファイルに書き出す">変更の書き出し</button>
+          <label class="togglebtn" title="書き出した JSON を読み込んで、同じ変更を加える">変更の読み込み<input type="file" id="fileSongs" accept=".json,application/json" hidden></label>
+        </div>
+        <p class="note">変更はこのブラウザに保存されます。ほかの端末には、書き出したファイルを読み込んで反映します。</p>
+      </details>
       <!-- 曲リスト一覧: 作業中の曲リストと、名前を付けて保存した曲リスト。見出しで一覧の全体を、リストごとの見出しで曲の一覧を開閉できる (中身は src/App/SongPicker.purs の renderLists が作る) -->
       <div class="playlists">
         <h3><button type="button" id="playListsToggle" class="pltoggle" aria-expanded="true" aria-controls="playLists" title="曲リスト一覧を開く / 閉じる">曲リスト一覧</button></h3>
@@ -360,6 +373,21 @@
       </div>
       <div id="songTabs" class="tabs subtabs"></div>
       <div id="songList" class="songlist"></div>
+    </div>
+  </div>
+
+  <!-- 曲の追加と曲情報の変更の入力欄 -->
+  <div id="songEditDlg" class="dlg" hidden>
+    <div class="dlg-box songedit" role="dialog" aria-labelledby="songEditTitle">
+      <div class="patch-top">
+        <h3 id="songEditTitle"></h3>
+        <button id="songEditClose" class="xbtn" title="閉じる" aria-label="閉じる"><svg data-icon="close" width="16" height="16"></svg></button>
+      </div>
+      <label>曲名 <input type="text" id="songEditName"></label>
+      <label>作曲者 <input type="text" id="songEditComposer"></label>
+      <label>グループ <input type="text" id="songEditGroup"></label>
+      <label>読み (ひらがな) <input type="text" id="songEditReading"></label>
+      <button id="songEditSave">保存</button>
     </div>
   </div>
 

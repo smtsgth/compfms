@@ -8,7 +8,7 @@
 -- |   中ほど: 再生パネルの曲リスト一覧 (renderLists)
 -- |   後半: ダイアログの組み立てと描画 (newPicker → render → renderSongs か renderPlaylist)
 -- | 描画は、操作のたびに中身を作り直す方式 (render)。行やボタンの処理は、描いた時点の値を使う
-module App.SongPicker (Entry, LibSong, Saved, Picker, exportFormats, fileSafe, parseLibrary, parseNames, newPicker, addEntry, advance, renderLists, setupListFolding, takePending) where
+module App.SongPicker (Entry, LibSong, Saved, Picker, exportFormats, fileSafe, parseLibrary, parseNames, newPicker, addEntry, clearEntries, renameKey, advance, renderLists, setupListFolding, takePending) where
 
 import Prelude
 
@@ -419,6 +419,21 @@ subLabel composer g
   | otherwise = case S.stripPrefix (Pattern (composer <> " ")) g of
       Just r -> r
       Nothing -> g
+
+-- | 一覧を空にする (作り直すとき)
+clearEntries :: Picker -> Effect Unit
+clearEntries pk = Ref.write [] pk.entries
+
+-- | 曲名などを変えた曲を、曲リストでも新しい鍵にする
+renameKey :: Picker -> String -> String -> Effect Unit
+renameKey pk old new = do
+  let swap = map \k -> if k == old then new else k
+  ks <- swap <$> Ref.read pk.keys
+  Ref.write ks pk.keys
+  saveKeys ks
+  sv <- map (\s -> s { keys = swap s.keys }) <$> Ref.read pk.saved
+  Ref.write sv pk.saved
+  storeSaved sv
 
 -- | 曲を一覧に足す
 addEntry :: Picker -> Entry -> Effect Unit
