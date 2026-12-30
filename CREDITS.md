@@ -9,7 +9,7 @@
 | 出典 | 曲数 | 内容 | ライセンス・権利 |
 |---|---|---|---|
 | [music21 コーパス](https://github.com/cuthbertLab/music21) | 212 | バッハの 4 声のコラール、弦楽四重奏曲、歌曲など | music21 は「各曲は米国で著作権が切れているか、利用を許諾されたもの」としている。商用利用に制限のある符号化が含まれる場合があり、詳細は music21 の `corpus/license.txt` を参照 |
-| [Mutopia Project](https://www.mutopiaproject.org/) | 335 | バッハのインヴェンション、シンフォニア (定位つき版を含む)、平均律クラヴィーア曲集、オルガン曲 (コラール前奏曲など)、ヘンデルのオルガン曲、名曲集、モーツァルト・ベートーヴェン・シューベルト・メンデルスゾーン・シューマン・ドビュッシーの管弦楽曲、室内楽曲、歌曲、ピアノ曲など | パブリックドメイン (各曲の個別ライセンスは Mutopia の曲ページで確認できる)。パッヘルベルのカノンは CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)、楽譜入力 Michael Fischer v. Mollard、MML に変換。ほかに CC BY / CC BY-SA の曲があり、各 MML の冒頭 (曲名の行) に Mutopia の番号・ライセンス・楽譜入力者を書いた (アヴェ・ヴェルム・コルプス K. 618: CC BY 4.0, Klaus Rettinghaus。ホルン協奏曲 K. 447・K. 495、英雄交響曲: CC BY-SA 3.0, Jay Anderson。月光 第 1 楽章: CC BY-SA 2.5, Stewart Holmes。無言歌 Op. 19-6: CC BY 3.0, Ryan Prince。弦楽八重奏曲 Op. 20: CC BY-SA 4.0, Alexander Klein。子供のためのアルバム Op. 68: CC BY-SA 2.5 / 3.0, Philippe Hézaine。アラベスク 第 2 番: CC BY-SA 4.0, Knute Snortum)。テンポ・強弱・音色を調整して MML に変換し、CC BY-SA の曲は MML も同じライセンス |
+| [Mutopia Project](https://www.mutopiaproject.org/) | 334 | バッハのインヴェンション、シンフォニア (定位つき版を含む)、平均律クラヴィーア曲集、オルガン曲 (コラール前奏曲など)、ヘンデルのオルガン曲、名曲集、モーツァルト・ベートーヴェン・シューベルト・メンデルスゾーン・シューマン・ドビュッシーの管弦楽曲、室内楽曲、歌曲、ピアノ曲など | パブリックドメイン (各曲の個別ライセンスは Mutopia の曲ページで確認できる)。パッヘルベルのカノンは CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)、楽譜入力 Michael Fischer v. Mollard、MML に変換。ほかに CC BY / CC BY-SA の曲があり、各 MML の冒頭 (曲名の行) に Mutopia の番号・ライセンス・楽譜入力者を書いた (アヴェ・ヴェルム・コルプス K. 618: CC BY 4.0, Klaus Rettinghaus。ホルン協奏曲 K. 447・K. 495、英雄交響曲: CC BY-SA 3.0, Jay Anderson。月光 第 1 楽章: CC BY-SA 2.5, Stewart Holmes。無言歌 Op. 19-6: CC BY 3.0, Ryan Prince。弦楽八重奏曲 Op. 20: CC BY-SA 4.0, Alexander Klein。子供のためのアルバム Op. 68: CC BY-SA 2.5 / 3.0, Philippe Hézaine。アラベスク 第 2 番: CC BY-SA 4.0, Knute Snortum)。テンポ・強弱・音色を調整して MML に変換し、CC BY-SA の曲は MML も同じライセンス |
 | [フレデリック・ショパン研究所 (NIFC) の初版譜データ (Humdrum)](https://github.com/pl-wnifc/humdrum-chopin-first-editions) | 38 | ショパンのワルツ (14 曲)、練習曲 Op. 10・Op. 25 (全 24 曲) | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)。First Editions of Fryderyk Chopin's Music, Copyright 2017-2021 The Fryderyk Chopin Institute (https://nifc.pl), https://chopinscores.org 。楽譜データを演奏用に変換し、テンポ・装飾音・強弱を補った |
 | [Digital and Cognitive Musicology Lab (DCMLab, EPFL) の楽譜データ](https://github.com/DCMLab) | 89 | ドビュッシーのピアノ曲、シューマンの子供の情景・リーダークライス、シューベルトの冬の旅、ベートーヴェンのピアノソナタの一部 | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。元データは debussy_*、schumann_kinderszenen、schumann_liederkreis、schubert_winterreise、beethoven_piano_sonatas の各リポジトリ。楽譜データを演奏用に変換し、一部のテンポを補った。変換した MML も同じライセンス |
 | [ASAP dataset (Foscarin ほか, ISMIR 2020) の楽譜 MIDI](https://github.com/fosfrancesco/asap-dataset) | 27 | ベートーヴェンのピアノソナタ、シューベルトの即興曲・ソナタ、シューマンのクライスレリアーナなど | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。一部のテンポと強弱を調整した。変換した MML も同じライセンス |
@@ -25,7 +25,7 @@
 | [chiptune.app の MIDI](https://chiptune.app/browse/Classical%20MIDI/Ravel) | 1 | ラヴェルのピアノ協奏曲 ト長調 (全 3 楽章。作者表記「J. Nishio」) | 利用者がサイトから用意したファイル (https://chiptune.app/browse/Classical MIDI/Ravel)。再配布の可否はサイトの利用条件を要確認 |
 | [gifx.co の MIDI](https://gifx.co/) | 76 | ポーランド民謡のクラリネットポルカ (バンド版)、メンデルスゾーンの無言歌集 Op. 38・53・62・67・85・102 のうち 33 曲 (データ作成: J. A. Gangi、G. Giulimondi、C. Mote、Angelo Ovidi。Ovidi の 6 曲は「Angelo Ovidi, 1999」の著作権表示あり)、ショパンの 3 つの新しい練習曲 第 2・3 番 (データ作成: Neil Martinez、Brian Bachelder。第 2 番は「(C) Neil Martinez」の著作権表示あり)、ショパンのワルツ第 15〜19 番 (第 15〜18 番は、アシュケナージの録音 (Decca) を採譜したとみられるデータ。拍を検出して小節に揃え、第 18 番は変ホ長調に移した。第 19 番のデータ作成は Antonio Laviano で「Copyright © 2003」の著作権表示あり)、モーツァルトのクラリネット協奏曲 K. 622 全 3 楽章 (データ作成: Reinier Bakels、1996 年)、メンデルスゾーンの「真夏の夜の夢」序曲 Op. 21 と劇音楽 Op. 61 の 13 曲 (データ作成: J. F. Lucarelli。「Copyright © 2001 by J.F. Lucarelli」の著作権表示あり)、メンデルスゾーンのヴァイオリン協奏曲 Op. 64 全 3 楽章 (データ作成: B. Fisher)、ピアノ協奏曲 第 1 番 Op. 25 全 3 楽章 (データ作成: M. G. Redding。強弱はこのプロジェクトで補った)、グリーグの朝・ソルヴェイグの歌、チャイコフスキーの白鳥の湖の情景と花のワルツ、ドヴォルザークの 8 つのユーモレスク Op. 101、ラヴェルのクープランの墓 (ピアノ版全 6 曲) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [piano-midi.de の MIDI (データ作成: Bernd Krueger)](http://www.piano-midi.de/) | 9 | メンデルスゾーンの無言歌集 Op. 19-1〜4・Op. 30-1〜5 | Copyright © 2004–2015 by Bernd Krueger。利用者がサイトから用意したファイル。強弱を調整して MML に変換した。再配布の条件はサイトの利用条件を要確認 |
-| [Tirol's midi works の MIDI (データ作成: Tirol)](http://tirolmusic.blogspot.com/2010/05/schumann-piano-concerto-in-minor-op54.html) | 1 | シューマンのピアノ協奏曲 イ短調 Op. 54 | Copyright (C) 2010 Tirol。CC BY-NC-SA 2.1 JP (表示・非営利・継承、http://creativecommons.org/licenses/by-nc-sa/2.1/jp/)。楽章ごとに分け、強弱とテンポの指定をまとめて MML に変換した。変換した MML にも同じ条件が適用される |
+| [Tirol's midi works の MIDI (データ作成: Tirol)](https://tirolmusic.blogspot.com/) | 2 | シューマンのピアノ協奏曲 イ短調 Op. 54、ベートーヴェンの交響曲第 5 番「運命」Op. 67 (全 4 楽章) | Copyright (C) 2006, 2010 Tirol。CC BY-NC-SA 2.1 JP (表示・非営利・継承、http://creativecommons.org/licenses/by-nc-sa/2.1/jp/)。楽章ごとに分け、強弱とテンポの指定をまとめて MML に変換した。変換した MML にも同じ条件が適用される |
 | [papageno620.sakura.ne.jp の MIDI (データ作成: 島田哲夫)](https://papageno620.sakura.ne.jp/sub6/dvosym9/dvosym9_1.mid) | 1 | ドヴォルザークの交響曲第 9 番「新世界より」全 4 楽章 | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [Wikimedia Commons の MIDI (データ作成: Michael A. Abelson、D.L. Viens、改訂: wangyichi)](https://commons.wikimedia.org/wiki/File:Sym_9_Fourth_Movement.mid) | 1 | ベートーヴェンの交響曲第 9 番 全 4 楽章 | 掲載ページの表示はパブリックドメイン (PD-old)。データ作成者の許諾の記載はないので要確認 |
 | [IMSLP の MIDI (データ作成: Robert A. Hudson)](https://imslp.org/wiki/The_One_Horse_Open_Sleigh_(Pierpont%2C_James)) | 1 | ピアポントのジングルベル (原題 The One Horse Open Sleigh) | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)。MML に変換 |
@@ -666,7 +666,7 @@
 |---|---|
 | ピアノソナタ 第 14 番 「月光」 Op. 27 No. 2 | `songs/beethoven-ps14.mml` |
 
-### ベートーヴェン 名曲 — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / Mutopia Project (17 曲)
+### ベートーヴェン 名曲 — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / Mutopia Project (16 曲)
 
 | 曲名 | ファイル |
 |---|---|
@@ -682,7 +682,6 @@
 | ヴァイオリン協奏曲 ニ長調 Op. 61 | `songs/beethoven-vc.mml` |
 | ピアノ協奏曲 第 3 番 ハ短調 Op. 37 第 1 楽章 | `songs/beethoven-pc3-1.mml` |
 | 交響曲 第 3 番「英雄」 Op. 55 | `songs/beethoven-sym3.mml` |
-| 交響曲 第 5 番「運命」 Op. 67 (オーケストラ) | `songs/beethoven-sym5.mml` |
 | 交響曲 第 7 番 イ長調 Op. 92 | `songs/beethoven-sym7.mml` |
 | 「エグモント」序曲 Op. 84 | `songs/beethoven-egmont.mml` |
 | 「コリオラン」序曲 Op. 62 | `songs/beethoven-coriolan.mml` |
@@ -1534,6 +1533,12 @@
 | 曲名 | ファイル |
 |---|---|
 | ピアノ協奏曲 イ短調 Op. 54 | `songs/schumann-pc.mml` |
+
+### ベートーヴェン 名曲 — ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven, 1770–1827) / tirolmusic.blogspot.com (1 曲)
+
+| 曲名 | ファイル |
+|---|---|
+| 交響曲 第 5 番「運命」 Op. 67 (オーケストラ) | `songs/beethoven-sym5.mml` |
 
 ### J. シュトラウス I 名曲 — J. シュトラウス I / windy-vis.com (1 曲)
 

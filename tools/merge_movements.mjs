@@ -73,6 +73,8 @@ function merge(item) {
     // 次の楽章は小節の頭から。終わりとの間が 1 拍より短いときは、1 小節あける
     let len = Math.ceil(end / bar) * bar;
     if (len - end < tpq) len += bar;
+    // 切れ目なく続く所 (len に長さを指定した部分) は、間をあけない
+    if (m.len) len = m.len * tpq;
     at += mi === movements.length - 1 ? end : len;
   });
   // パートは、メロディ (出てきた順)、リズムの順に並べる。名前は付け直す
