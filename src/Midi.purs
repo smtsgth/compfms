@@ -731,7 +731,8 @@ steadyVol vols = { vol, own: if near >= uniformVolumeRatio then const (-1) else 
 mkRhythmPart :: Array Hit -> SM.Part
 mkRhythmPart hits =
   let level = steadyVol (map _.vol hits)
-  in (SM.newPart "R" true 0) { vol = level.vol, notes = map (\h -> (SM.mkNote h.tick h.len (-1) h.drum) { vol = level.own h.vol }) hits }
+  -- 打楽器が複数のトラックに分かれていると時刻順でないので、並べ直す (楽譜の音は時刻順が前提)
+  in (SM.newPart "R" true 0) { vol = level.vol, notes = map (\h -> (SM.mkNote h.tick h.len (-1) h.drum) { vol = level.own h.vol }) (A.sortWith _.tick hits) }
 
 -- | チャンネル 1 つ分の音を、和音 (同時に始まり同じ長さ) ごとにまとめ、重なる音は別のレーンへ。
 -- |   1. 開始と長さを、格子と音価にそろえる (下の q)

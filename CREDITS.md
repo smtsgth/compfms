@@ -1,6 +1,6 @@
 # 外部から取り込んだ曲の出典
 
-`songs/` の外部から取り込んだ曲 (全 860 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
+`songs/` の外部から取り込んだ曲 (全 868 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
 
 いずれも元のデータを MML に変換したもので、読みやすくするための手直し (小節の頭の揃え直し、細かいテンポ変更の整理など) を含む曲があります。
 
@@ -23,7 +23,7 @@
 | [ne.jp/asahi/yyy/simarisu の MIDI](http://www.ne.jp/asahi/yyy/simarisu/midi/009/049.lzh) | 1 | ヘンデルのオンブラ・マイ・フ | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [home.g07.itscom.net/chappy の MIDI](http://home.g07.itscom.net/chappy/) | 1 | ハイドンのセレナーデ | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [chiptune.app の MIDI](https://chiptune.app/browse/Classical%20MIDI/Ravel) | 1 | ラヴェルのピアノ協奏曲 ト長調 (全 3 楽章。作者表記「J. Nishio」) | 利用者がサイトから用意したファイル (https://chiptune.app/browse/Classical MIDI/Ravel)。再配布の可否はサイトの利用条件を要確認 |
-| [gifx.co の MIDI](https://gifx.co/) | 68 | ポーランド民謡のクラリネットポルカ (バンド版)、メンデルスゾーンの無言歌集 Op. 38・53・62・67・85・102 のうち 33 曲 (データ作成: J. A. Gangi、G. Giulimondi、C. Mote、Angelo Ovidi。Ovidi の 6 曲は「Angelo Ovidi, 1999」の著作権表示あり)、ショパンの 3 つの新しい練習曲 第 2・3 番 (データ作成: Neil Martinez、Brian Bachelder。第 2 番は「(C) Neil Martinez」の著作権表示あり)、ショパンのワルツ第 15〜19 番 (第 15〜18 番は、アシュケナージの録音 (Decca) を採譜したとみられるデータ。拍を検出して小節に揃え、第 18 番は変ホ長調に移した。第 19 番のデータ作成は Antonio Laviano で「Copyright © 2003」の著作権表示あり)、モーツァルトのクラリネット協奏曲 K. 622 全 3 楽章 (データ作成: Reinier Bakels、1996 年)、メンデルスゾーンの「真夏の夜の夢」序曲 Op. 21 と劇音楽 Op. 61 の 13 曲 (データ作成: J. F. Lucarelli。「Copyright © 2001 by J.F. Lucarelli」の著作権表示あり)、メンデルスゾーンのヴァイオリン協奏曲 Op. 64 全 3 楽章 (データ作成: B. Fisher)、ピアノ協奏曲 第 1 番 Op. 25 全 3 楽章 (データ作成: M. G. Redding。強弱はこのプロジェクトで補った)、グリーグの朝・ソルヴェイグの歌、チャイコフスキーの白鳥の湖の情景、ドヴォルザークのユーモレスク第 5 番、ラヴェルのクープランの墓 (ピアノ版全 6 曲) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
+| [gifx.co の MIDI](https://gifx.co/) | 76 | ポーランド民謡のクラリネットポルカ (バンド版)、メンデルスゾーンの無言歌集 Op. 38・53・62・67・85・102 のうち 33 曲 (データ作成: J. A. Gangi、G. Giulimondi、C. Mote、Angelo Ovidi。Ovidi の 6 曲は「Angelo Ovidi, 1999」の著作権表示あり)、ショパンの 3 つの新しい練習曲 第 2・3 番 (データ作成: Neil Martinez、Brian Bachelder。第 2 番は「(C) Neil Martinez」の著作権表示あり)、ショパンのワルツ第 15〜19 番 (第 15〜18 番は、アシュケナージの録音 (Decca) を採譜したとみられるデータ。拍を検出して小節に揃え、第 18 番は変ホ長調に移した。第 19 番のデータ作成は Antonio Laviano で「Copyright © 2003」の著作権表示あり)、モーツァルトのクラリネット協奏曲 K. 622 全 3 楽章 (データ作成: Reinier Bakels、1996 年)、メンデルスゾーンの「真夏の夜の夢」序曲 Op. 21 と劇音楽 Op. 61 の 13 曲 (データ作成: J. F. Lucarelli。「Copyright © 2001 by J.F. Lucarelli」の著作権表示あり)、メンデルスゾーンのヴァイオリン協奏曲 Op. 64 全 3 楽章 (データ作成: B. Fisher)、ピアノ協奏曲 第 1 番 Op. 25 全 3 楽章 (データ作成: M. G. Redding。強弱はこのプロジェクトで補った)、グリーグの朝・ソルヴェイグの歌、チャイコフスキーの白鳥の湖の情景と花のワルツ、ドヴォルザークの 8 つのユーモレスク Op. 101、ラヴェルのクープランの墓 (ピアノ版全 6 曲) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [piano-midi.de の MIDI (データ作成: Bernd Krueger)](http://www.piano-midi.de/) | 9 | メンデルスゾーンの無言歌集 Op. 19-1〜4・Op. 30-1〜5 | Copyright © 2004–2015 by Bernd Krueger。利用者がサイトから用意したファイル。強弱を調整して MML に変換した。再配布の条件はサイトの利用条件を要確認 |
 | [Tirol's midi works の MIDI (データ作成: Tirol)](http://tirolmusic.blogspot.com/2010/05/schumann-piano-concerto-in-minor-op54.html) | 1 | シューマンのピアノ協奏曲 イ短調 Op. 54 | Copyright (C) 2010 Tirol。CC BY-NC-SA 2.1 JP (表示・非営利・継承、http://creativecommons.org/licenses/by-nc-sa/2.1/jp/)。楽章ごとに分け、強弱とテンポの指定をまとめて MML に変換した。変換した MML にも同じ条件が適用される |
 | [papageno620.sakura.ne.jp の MIDI (データ作成: 島田哲夫)](https://papageno620.sakura.ne.jp/sub6/dvosym9/dvosym9_1.mid) | 1 | ドヴォルザークの交響曲第 9 番「新世界より」全 4 楽章 | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
@@ -66,8 +66,8 @@
 | サン=サーンス | カミーユ・サン=サーンス (Camille Saint-Saëns) | 1835–1921 | 2 |
 | ビゼー | ジョルジュ・ビゼー (Georges Bizet) | 1838–1875 | 3 |
 | ムソルグスキー | モデスト・ムソルグスキー (Modest Mussorgsky) | 1839–1881 | 2 |
-| チャイコフスキー | ピョートル・チャイコフスキー (Pyotr Tchaikovsky) | 1840–1893 | 6 |
-| ドヴォルザーク | アントニーン・ドヴォルザーク (Antonín Dvořák) | 1841–1904 | 2 |
+| チャイコフスキー | ピョートル・チャイコフスキー (Pyotr Tchaikovsky) | 1840–1893 | 7 |
+| ドヴォルザーク | アントニーン・ドヴォルザーク (Antonín Dvořák) | 1841–1904 | 9 |
 | グリーグ | エドヴァルド・グリーグ (Edvard Grieg) | 1843–1907 | 3 |
 | リムスキー=コルサコフ | ニコライ・リムスキー=コルサコフ (Nikolai Rimsky-Korsakov) | 1844–1908 | 2 |
 | ドビュッシー | クロード・ドビュッシー (Claude Debussy) | 1862–1918 | 61 |
@@ -856,17 +856,25 @@
 | 3 つの新しい練習曲 第 2 番 変イ長調 | `songs/chopin-3ne-2.mml` |
 | 3 つの新しい練習曲 第 3 番 変ニ長調 | `songs/chopin-3ne-3.mml` |
 
-### チャイコフスキー 名曲 — ピョートル・チャイコフスキー (Pyotr Tchaikovsky, 1840–1893) / gifx.co (1 曲)
+### チャイコフスキー 名曲 — ピョートル・チャイコフスキー (Pyotr Tchaikovsky, 1840–1893) / gifx.co (2 曲)
 
 | 曲名 | ファイル |
 |---|---|
 | 白鳥の湖 第2幕第10番 情景 Op. 20 (チャイコフスキー) | `songs/tchaikovsky-swanlake-2-10.mml` |
+| 花のワルツ Op. 71 (チャイコフスキー) | `songs/tchaikovsky-waltz-flowers.mml` |
 
-### ドヴォルザーク 名曲 — アントニーン・ドヴォルザーク (Antonín Dvořák, 1841–1904) / gifx.co (1 曲)
+### ドヴォルザーク 名曲 — アントニーン・ドヴォルザーク (Antonín Dvořák, 1841–1904) / gifx.co (8 曲)
 
 | 曲名 | ファイル |
 |---|---|
-| ユーモレスク イ短調 Op. 101 No. 5 | `songs/dvorak-op101-5.mml` |
+| ユーモレスク 変ホ短調 Op. 101 No. 1 (ドヴォルザーク) | `songs/dvorak-op101-1.mml` |
+| ユーモレスク ロ長調 Op. 101 No. 2 (ドヴォルザーク) | `songs/dvorak-op101-2.mml` |
+| ユーモレスク 変イ長調 Op. 101 No. 3 (ドヴォルザーク) | `songs/dvorak-op101-3.mml` |
+| ユーモレスク ヘ長調 Op. 101 No. 4 (ドヴォルザーク) | `songs/dvorak-op101-4.mml` |
+| ユーモレスク イ短調 Op. 101 No. 5 (ドヴォルザーク) | `songs/dvorak-op101-5.mml` |
+| ユーモレスク ロ長調 Op. 101 No. 6 (ドヴォルザーク) | `songs/dvorak-op101-6.mml` |
+| ユーモレスク 変ト長調 Op. 101 No. 7 (ドヴォルザーク) | `songs/dvorak-op101-7.mml` |
+| ユーモレスク 変ロ短調 Op. 101 No. 8 (ドヴォルザーク) | `songs/dvorak-op101-8.mml` |
 
 ### メンデルスゾーン 名曲 — フェリックス・メンデルスゾーン (Felix Mendelssohn Bartholdy, 1809–1847) / gifx.co (2 曲)
 

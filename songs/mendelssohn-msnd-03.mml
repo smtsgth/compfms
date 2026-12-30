@@ -437,45 +437,27 @@ R  r2 | r2 | r2 | r2
 R  r2 | r2 | r2 | r2
 R  r2 | r2 | r2 | r2
 R  v5 K4 r4 | K4 r4 | K4 r4 | K4 r4
-R  r2 | r2 | r2 | r2
+R  v6 C4 r4 | C4 r4 | C4 r4 | C4 r4
+R  v5 K4 r4 | K4 r4 | K4 r4 | K4 r4
+R  v6 C4 r4 | C4 r4 | C4 r4 | C4 K r
+R  CK4 K r | K r K r | CK4 K r | K r K r
+R  CK K16 r16 K16 r16 K16 r16 | K16 r16 K16 r16 K16 r16 K16 r16 | CK4 r4 | r4 K r
+R  CK4 K r | K r K r | CK4 K r | K r K r
+R  CK K16 r16 K16 r16 K16 r16 | K16 r16 K16 r16 K16 r16 K16 r16 | CK4 r4 | r2
 R  K4 r4 | K4 r4 | K4 r4 | K4 r4
-R  r2 | r2 | r2 | r4 v6 K r
-R  K r K r | K r K r | K r K r | K r K r
-R  K16 r16 K16 r16 K16 r16 K16 r16 | K16 r16 K16 r16 K16 r16 K16 r16 | K r4. | r4 K r
-R  K r K r | K r K r | K r K r | K r K r
-R  K16 r16 K16 r16 K16 r16 K16 r16 | K16 r16 K16 r16 K16 r16 K16 r16 | K r4. | r2
-R  K4 r4 | K4 r4 | K4 r4 | K4 r4
+R  C4 r4 | C4 r4 | C4 r4 | C4 r4
 R  r2 | r2 | r2 | r2
 R  r2 | r2 | r2 | r2
 R  r2 | r2 | r2 | r2
+R  CK K K K | K K K K | CK K K K | K r4.
 R  r2 | r2 | r2 | r2
-R  K K K K | K K K K | K K K K | K r4.
-R  r2 | r2 | r2 | r2
-R  v7 K K K K | K K K K | K K K K | K r4.
-R  K K K K | K K K K | K K K K | K r4.
-R  v8 K K K v9 K | K K K K | v10 K K K K | K K K K
-R  K16 K16 K16 K16 K16 K16 K16 K16 | K16 K16 K16 K16 K16 K16 K16 K16 | K16 K16 K16 K16 K16 K16 K16 K16 | K16 v9 K16 K16 K16 K16 v8 K16 K16 K16
+R  v7 CK K K K | K K K K | CK K K K | K r4.
+R  CK K K K | K K K K | v8 CK v7 K K K | K r4.
+R  v9 CK v8 K K v9 K | K K K K | v10 CK K K K | K K K K
+R  CK16 K16 K16 K16 K16 K16 K16 K16 | K16 K16 K16 K16 K16 K16 K16 K16 | K16 K16 K16 K16 K16 K16 K16 K16 | K16 v9 K16 K16 K16 K16 v8 K16 K16 K16
 R  v7 K r4. | r2 | v6 K4 r4 | K4 r4
 R  K4 r4 | K4 r4 | K4 r4 | K4 r4
 R  K4 r4 | K4 r4 | K4 r4 | r2
 R  K4 r4 | r2 | K4 r4 | r2
 R  r2 | r2 | r2 | v4 K24 K24 v5 K24 K24 K24 K24 K24 v6 K24 K24 K24 K24 v7 K24
 R  K24 K24 K24 K24 K24 v8 K24 K24 K24 K24 K24 K24 K24 | v9 K24 K24 K24 K24 K24 K24 K24 K24 v10 K24 K24 K24 K24 | K24 K24 K24 K24 K24 K24 K24 K24 K24 K24 K24 K24 | K
-R  v6 C4 r4 | C4 r4 | C4 r4 | C4 r4
-R  r2 | r2 | r2 | r2
-R  C4 r4 | C4 r4 | C4 r4 | C4 r4
-R  C4 r4 | r2 | C4 r4 | r2
-R  C4 r4 | r2 | C4 r4 | r2
-R  C4 r4 | r2 | C4 r4 | r2
-R  C4 r4 | r2 | C4 r4 | r2
-R  r2 | r2 | r2 | r2
-R  C4 r4 | C4 r4 | C4 r4 | C4 r4
-R  r2 | r2 | r2 | r2
-R  r2 | r2 | r2 | r2
-R  r2 | r2 | r2 | r2
-R  C4 r4 | r2 | C4 r4 | r2
-R  r2 | r2 | r2 | r2
-R  C4 r4 | r2 | C4 r4 | r2
-R  C4 r4 | r2 | v8 C4 r4 | r2
-R  v9 C4 r4 | r2 | v10 C4 r4 | r2
-R  C4
