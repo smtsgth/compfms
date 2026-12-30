@@ -616,6 +616,10 @@ inputDrum env st di shift = do
   changed env false
   followCursor env
 
+-- | tick より前で、一番近い音の時刻 (なければ -1)。和音を重ねる相手を決めるのに使う
+lastTickBefore :: Part -> Number -> Number
+lastTickBefore p tick = foldl (\m n -> if n.tick < tick && n.tick > m then n.tick else m) (-1.0) p.notes
+
 -- | 音名 l (C = 0 … B = 6) の音を置く。調号どおりで、Shift は半音上げる。
 -- | chord なら直前の和音の一番上の音より上に重ね、そうでなければ直前の音に一番近いオクターブに置く
 inputPitch :: Env -> St -> Int -> Boolean -> Boolean -> Effect Unit
@@ -624,8 +628,7 @@ inputPitch env st l shift chord = do
     p = curPart st
     -- 音名の半音 + 調号の ♯・♭ + Shift の分
     semi = at 0 l SM.naturalPC + at 0 l (SM.keyAccs (SM.keyAt st.score st.cursor)) + (if shift then 1 else 0)
-    -- カーソルより前で、一番近い音の時刻 (なければ -1)
-    prevTick = foldl (\m n -> if n.tick < st.cursor && n.tick > m then n.tick else m) (-1.0) p.notes
+    prevTick = lastTickBefore p st.cursor
   if chord && prevTick >= 0.0 then do
     let
       top = fromMaybe 0 (maximum (map _.note (A.filter (\n -> n.tick == prevTick) p.notes)))
@@ -656,7 +659,7 @@ midiNote env midi held = do
   let
     p = curPart st
     chord = not p.rhythm && (held || st.chordMode)
-    prevTick = foldl (\m n -> if n.tick < st.cursor && n.tick > m then n.tick else m) (-1.0) p.notes
+    prevTick = lastTickBefore p st.cursor
     join = chord && prevTick >= 0.0
     value
       | p.rhythm = A.findIndex (\c -> drumToGM c == midi) (SCU.toCharArray Mml.drums)

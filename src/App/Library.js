@@ -1,5 +1,7 @@
 // 内蔵曲の追加・削除・曲情報の変更を、このブラウザに保存する。
 // 一覧の変更 (消した曲・直した曲情報・追加した曲) は localStorage、追加した曲の MML は大きいので IndexedDB。
+import { idbRequest, reason } from '../../src/Web/idb.js';
+
 const KEY = 'compfms.library.v1';
 const DB = 'compfms-library', STORE = 'songs';
 
@@ -23,20 +25,11 @@ export const storeLibrary = (lib) => () => {
 };
 export const newId = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-const request = (mode, run) => new Promise((ok, ng) => {
-  const open = indexedDB.open(DB, 1);
-  open.onupgradeneeded = () => open.result.createObjectStore(STORE);
-  open.onerror = () => ng(open.error);
-  open.onsuccess = () => {
-    const db = open.result;
-    const tx = db.transaction(STORE, mode);
-    const r = run(tx.objectStore(STORE));
-    tx.oncomplete = () => { db.close(); ok(r.result); };
-    tx.onabort = () => { db.close(); ng(tx.error); };
-  };
-});
+// 追加した曲の置き場で、run(置き場) の操作をする
+const request = (mode, run) => idbRequest(DB, STORE, mode, run);
+// promise の結果を、PureScript の関数 (成功なら ok、失敗なら ng(理由)) に渡す
 const report = (promise, ok, ng) => {
-  promise.then((v) => ok(v)(), (e) => ng(String(e?.message || e))());
+  promise.then((v) => ok(v)(), (e) => ng(reason(e))());
 };
 export const getText = (id) => (ok) => (ng) => () => {
   report(request('readonly', (s) => s.get(id)).then((v) => { if (typeof v !== 'string') throw new Error(id); return v; }), ok, ng);

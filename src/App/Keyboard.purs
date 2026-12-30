@@ -30,7 +30,9 @@ import Util (at, blackKeyShift, blackKeyWidth, clampI, isBlack, kbdColor, kbdHig
 import Web.Dom as D
 import UiText as Txt
 
+-- | ブラウザが Web MIDI に対応しているか (実体は Keyboard.js)
 foreign import midiSupported :: Boolean
+-- | MIDI の入力につなぐ。引数は、メッセージを受けたとき、入力の一覧が変わったとき、だめなとき
 foreign import connectMidi :: (Int -> Int -> Int -> Effect Unit) -> (Array String -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 
 -- | ベロシティの欄が読めないときの値 (index.html の初期値と同じ) と最大。音量はベロシティの比を velocityCurve 乗する
@@ -64,73 +66,103 @@ setupKeyboard env = do
   D.on' "#octDown" "click" (setOctave env <<< (_ - 1) =<< Ref.read env.kbdOctave)
   D.on' "#octUp" "click" (setOctave env <<< (_ + 1) =<< Ref.read env.kbdOctave)
 
+-- ---------------------------------------------------------------- MIDI 鍵盤
+
 -- | MIDI のドラムのチャンネル (10 番。0 から数えて 9)
 drumChannel :: Int
 drumChannel = 9
 
--- | サステインペダルのコントロール番号と、踏んでいるとみなす値の下限
+-- | サステインペダルのコントロール番号
 sustainControl :: Int
 sustainControl = 64
 
+-- | ペダルの値がこれ以上なら、踏んでいるとみなす
 sustainOn :: Int
 sustainOn = 64
+
+-- | MIDI の状態バイトの上位 4 ビット (下位 4 ビットはチャンネル)
+status :: { noteOff :: Int, noteOn :: Int, control :: Int }
+status = { noteOff: 8, noteOn: 9, control: 11 }
+
+-- | 弾いている様子。pedal ペダルを踏んでいるか、sustained 鍵は離したがペダルで伸ばしている音、down 押さえている鍵
+type MidiState =
+  { pedal :: Ref.Ref Boolean
+  , sustained :: Ref.Ref (Array Int)
+  , down :: Ref.Ref (Array Int)
+  }
 
 -- | MIDI 鍵盤。釦で接続する (ブラウザが許可を尋ねる)。一度つないだら、次に開いたときもつなぐ
 setupMidi :: Env -> Effect Unit
 setupMidi env = do
   btn <- D.qs "#midiBtn"
-  status <- D.qs "#midiStatus"
+  label <- D.qs "#midiStatus"
   if not midiSupported then do
     D.setDisabled btn true
-    D.setText status Txt.midiKbd.unsupported
+    D.setText label Txt.midiKbd.unsupported
   else do
     pedal <- Ref.new false
-    sustained <- Ref.new ([] :: Array Int) -- 離したが、ペダルで伸ばしている音
-    down <- Ref.new ([] :: Array Int) -- 押さえている鍵
+    sustained <- Ref.new []
+    down <- Ref.new []
     let
-      off note = voiceOff env (KMidi note)
-      noteOff note = do
-        Ref.modify_ (A.delete note) down
-        held <- Ref.read pedal
-        if held then Ref.modify_ (\xs -> A.snoc (A.delete note xs) note) sustained else off note
-      drumOfNote note = case A.findIndex (\c -> drumToGM c == note) (SCU.toCharArray Mml.drums) of
-        Just i -> Just i
-        Nothing -> gmToDrum note >>= \c -> A.elemIndex c (SCU.toCharArray Mml.drums)
-      noteOn channel note vel = do
-        others <- Ref.read down
-        Ref.modify_ (\xs -> A.snoc (A.delete note xs) note) down
-        input <- Ref.read env.midiInput
-        -- 楽譜に入れたときは、楽譜のほうで試聴するので、ここでは鳴らさない
-        taken <- input note (not (A.null others))
-        unless taken do
-          off note
-          if channel == drumChannel then for_ (drumOfNote note) \i -> do
-            let id = drumFirst + i
-            p <- fromMaybe (preset id) <$> getPatch env id
-            voiceWith env (KMidi note) id p.note p.pan (Just (Int.toNumber vel))
-          else when (note <= maxNote) do
-            p <- Ref.read env.curPatch
-            voiceWith env (KMidi note) p note centerPan (Just (Int.toNumber vel))
-      message s d1 d2 = do
-        let kind = s / 16
-        if kind == 9 && d2 > 0 then noteOn (s `mod` 16) d1 d2
-        else if kind == 9 || kind == 8 then noteOff d1
-        else when (kind == 11 && d1 == sustainControl) do
-          let on = d2 >= sustainOn
-          Ref.write on pedal
-          unless on do
-            xs <- Ref.read sustained
-            Ref.write [] sustained
-            for_ xs off
-      connect = connectMidi message
+      connect = connectMidi (midiMessage env { pedal, sustained, down })
         ( \names -> do
-            D.setText status (if A.null names then Txt.midiKbd.noDevice else S.joinWith "、" names)
+            D.setText label (if A.null names then Txt.midiKbd.noDevice else S.joinWith "、" names)
             void $ D.lsSet storageKeys.midi "1"
         )
-        (\error -> D.setText status (Txt.midiKbd.failed { error }))
+        (\error -> D.setText label (Txt.midiKbd.failed { error }))
     D.on' "#midiBtn" "click" connect
     saved <- D.lsGet storageKeys.midi
     when (toMaybe saved == Just "1") connect
+
+-- | MIDI のメッセージ 1 つ (状態バイトとデータ 2 つ)。強さ 0 のノートオンは、ノートオフと同じ
+midiMessage :: Env -> MidiState -> Int -> Int -> Int -> Effect Unit
+midiMessage env midi byte d1 d2 = do
+  let kind = byte / 16
+  if kind == status.noteOn && d2 > 0 then midiDown env midi (byte `mod` 16) d1 d2
+  else if kind == status.noteOn || kind == status.noteOff then midiUp env midi d1
+  else when (kind == status.control && d1 == sustainControl) do
+    let on = d2 >= sustainOn
+    Ref.write on midi.pedal
+    -- ペダルを離したら、伸ばしていた音をまとめて消す
+    unless on do
+      notes <- Ref.read midi.sustained
+      Ref.write [] midi.sustained
+      for_ notes (voiceOff env <<< KMidi)
+
+-- | 鍵を押した。楽譜に入れるときは入れ (試聴は楽譜のほうで鳴らす)、そうでなければ鳴らす
+midiDown :: Env -> MidiState -> Int -> Int -> Int -> Effect Unit
+midiDown env midi channel note velocity = do
+  others <- Ref.read midi.down
+  Ref.modify_ (\xs -> A.snoc (A.delete note xs) note) midi.down
+  input <- Ref.read env.midiInput
+  taken <- input note (not (A.null others))
+  unless taken do
+    -- ペダルで伸びている同じ高さの音があれば、先に消してから鳴らし直す
+    voiceOff env (KMidi note)
+    let vel = Just (Int.toNumber velocity)
+    if channel == drumChannel then for_ (drumOfNote note) \i -> do
+      let id = drumFirst + i
+      p <- fromMaybe (preset id) <$> getPatch env id
+      voiceWith env (KMidi note) id p.note p.pan vel
+    else when (note <= maxNote) do
+      p <- Ref.read env.curPatch
+      voiceWith env (KMidi note) p note centerPan vel
+
+-- | 鍵を離した。ペダルを踏んでいる間は、消さずに覚えておく
+midiUp :: Env -> MidiState -> Int -> Effect Unit
+midiUp env midi note = do
+  Ref.modify_ (A.delete note) midi.down
+  held <- Ref.read midi.pedal
+  if held then Ref.modify_ (\xs -> A.snoc (A.delete note xs) note) midi.sustained
+  else voiceOff env (KMidi note)
+
+-- | GM のドラムの番号 → アプリのドラム (Mml.drums の何番目か)。同じ番号の打楽器がなければ、近い打楽器で代える
+drumOfNote :: Int -> Maybe Int
+drumOfNote note = case A.findIndex (\c -> drumToGM c == note) letters of
+  Just i -> Just i
+  Nothing -> gmToDrum note >>= \c -> A.elemIndex c letters
+  where
+  letters = SCU.toCharArray Mml.drums
 
 -- | ピアノロールの描き直しの回数 (fps) と高さ。選んだ値は localStorage に覚える
 setupRollControls :: Effect Unit

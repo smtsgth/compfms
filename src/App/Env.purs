@@ -47,6 +47,10 @@ data HeldKey = KNote Int | KPad Int | KPreview Int | KMidi Int
 derive instance Eq HeldKey
 derive instance Ord HeldKey
 
+-- | 曲の選択欄 (#songSelect) で「編集中の曲」を表す値 (曲の番号は 0 から)
+editingValue :: String
+editingValue = "-1"
+
 -- | 鳴っているメロディの音 1 つ (同時発音数の制限で、古い音から切るために使う)
 -- | start は発音の時刻、muted は他の音に奪われて消音済みか (そのボイスの本来の消音は送らない)
 type PolyNote = { start :: Number, muted :: Boolean }

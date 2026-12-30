@@ -1,4 +1,6 @@
 // SoundFont 再生で使う、ブラウザの機能への薄い接続。どの波形をどう鳴らすかは SoundFont.purs が決める
+import { idbRequest, reason } from '../../src/Web/idb.js';
+
 export const byteLength = (view) => view.byteLength;
 export const u8 = (view) => (i) => view.getUint8(i);
 export const i8 = (view) => (i) => view.getInt8(i);
@@ -291,25 +293,9 @@ export const onEachStep = (ctx) => (step) => (count) => (k) => () => {
 // ---- 開いた SoundFont / SFZ の保存 (IndexedDB。開いたもの 1 つが 1 件)
 // DB の名前は、アプリの名前が変わっても変えない (変えると、前に保存した SoundFont が見つからなくなる)
 const DB = 'fm-synth-player', STORE = 'soundfont';
-// run(store) の操作をして、書き込みが終わったら ok(結果)。失敗は ng(理由)
+// run(置き場) の操作をして、書き込みが終わったら ok(結果)。失敗は ng(理由)
 const withStore = (mode, run, ok, ng) => {
-  const failed = (e) => ng(String((e && (e.message || e.name)) || e));
-  try {
-    // DB を開く → 置き場所がなければ作る (初めてのとき) → 操作を頼む → 書き込みまで終わったら閉じて知らせる。
-    // 操作が成功しても、容量不足などで後から取り消されることがあるので、成功は oncomplete で判断する
-    const open = indexedDB.open(DB, 1);
-    open.onupgradeneeded = () => open.result.createObjectStore(STORE);
-    open.onerror = () => failed(open.error);
-    open.onsuccess = () => {
-      const db = open.result;
-      try {
-        const tx = db.transaction(STORE, mode);
-        const request = run(tx.objectStore(STORE));
-        tx.oncomplete = () => { db.close(); ok(request.result); };
-        tx.onabort = () => { db.close(); failed(tx.error); };
-      } catch (e) { db.close(); failed(e); }
-    };
-  } catch (e) { failed(e); }
+  idbRequest(DB, STORE, mode, run).then(ok, (e) => ng(reason(e)));
 };
 // entry は { id, name, program 割り当てる音色 (SFZ のみ。128 はドラム), order 優先順, files: [{ path, data }] }。
 // ファイル (Blob) のまま渡すと、ブラウザが中身をディスクへ直接写すので、大きくてもメモリを使わない

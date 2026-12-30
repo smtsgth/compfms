@@ -145,6 +145,8 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/Synth/Engine.purs` / `.js` | FM 音源エンジン (エンベロープ・アルゴリズム・LFO・予約の処理)。ボイスの計算 (`render`) は、WebAssembly が使えるときはそちらに任せる (その接続もここにある) |
 | `wasm/` | WebAssembly の音源。`gen.mjs` が `Engine.purs` の `render` を写した AssemblyScript を生成する (詳しくは `wasm/README.md`) |
 | `bench/wasm/` | JS 版と WebAssembly 版の速度比べ (`npm run bench:wasm`) |
+| `src/App/Library.purs` / `.js` | 曲の一覧と「曲の管理」(内蔵曲の追加・削除・曲情報の変更と、その保存) |
+| `src/Web/idb.js` | IndexedDB の共通の操作 (追加した曲と、開いた SoundFont の保存) |
 | `src/App/Soundfonts.purs` | 開いた SoundFont / SFZ の一覧 (重ねる順・SFZ の割り当て・保存) |
 | `tools/test.mjs` | アプリの計算部分のテスト (MML・楽譜・MIDI・MusicXML・SoundFont)。画面の動作は含まない |
 | `tools/test_wasm.mjs` | 音源ワークレットのテスト (3 つの音源の出力の一致) |

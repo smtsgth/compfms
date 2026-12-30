@@ -135,8 +135,11 @@ type Entry = { id :: String, name :: String, program :: Int, order :: Int, files
 
 -- | ブラウザへの保存。次に開いたときに loadEntries で読み戻す
 foreign import saveEntry :: Entry -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
+-- | 保存したものを、優先順に並べて渡す (前の版の保存も、同じ形にして渡す)
 foreign import loadEntries :: (Array Entry -> Effect Unit) -> Effect Unit
+-- | 保存を 1 件消す (id、できたとき、だめなとき)
 foreign import removeEntry :: String -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
+-- | 保存に付ける、重ならない id
 foreign import newEntryId :: Effect String
 
 -- | SFZ の鳴らし方 1 つ (値は SFZ の単位のまま。時間は秒、音量は dB)
@@ -146,8 +149,11 @@ type SfzRegion =
   , volume :: Number, pan :: Number, delay :: Number, attack :: Number, hold :: Number, decay :: Number, sustain :: Number, release :: Number
   , cutoff :: Number, resonance :: Number, exclusive :: Int
   }
+-- | SFZ (files の先頭の .sfz) を読み、鳴らし方の一覧にする。missing は見つからなかった波形の数、used は使ったファイル
 foreign import readSfz :: Array File -> ({ regions :: Array SfzRegion, missing :: Int, used :: Array File } -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+-- | ほかの .sfz から #include されていない .sfz (それぞれが 1 つの音色)
 foreign import mainSfz :: Array File -> (Array File -> Effect Unit) -> Effect Unit
+-- | ファイル選択欄で選んだすべてのファイルを、k に渡す
 foreign import onPickFiles :: Element -> (Array File -> Effect Unit) -> Effect Unit
 
 -- ================================================================== 読み込んだ SoundFont

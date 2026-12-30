@@ -124,6 +124,7 @@ type Score =
 -- | 同じ拍子が続く範囲: 始まりの位置と小節番号 (0 から)、1 小節の長さ
 type Span = { tick :: Number, bar :: Int, len :: Number }
 
+-- | 楽譜を、拍子が同じ範囲に分ける (曲の頭と、区切りごと)。小節の位置と番号の計算は、すべてこれを使う
 spansOf :: Score -> Array Span
 spansOf s = foldl add [ { tick: 0.0, bar: 0, len: barTicksOf s.meter } ] s.sections
   where
