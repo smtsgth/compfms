@@ -90,7 +90,7 @@ WebAssembly 版と JS 版の出力はビット単位で一致します (`npm run
 - **音色編集**: 系統別の音色一覧、アルゴリズム図、エンベロープ表示、コピー / 貼り付け、JSON 書き出し / 読み込み (編集内容は localStorage に自動保存)
 - **ピアノロール**: 演奏中の音符が鍵盤へ落ちて表示される。濃さは強弱。描き直しの回数 (15〜60 fps) と縦の長さを変えられる
 - **鍵盤**: マウス・タッチ (ドラッグでグリッサンド)、PC キーボード (Z〜/ 下段、Q〜P 上段)、ドラムパッド (右クリックでドラム音色を編集)
-- **SoundFont 再生**: 手元の `.sf2` ファイルを開くと、FM 音源のかわりにその波形で演奏 (再生・鍵盤・WAV 書き出し)。音色番号は GM の楽器・ドラムに対応させます。LFO (ビブラートなど) は SoundFont の指定どおりに付きます。モジュレータと SF3 には非対応。波形は使う分だけをファイルから読むので、1GB 近い大きなファイルも開けます。SoundFont は同梱していません。開いたファイルはブラウザ (IndexedDB) に保存し、次回も使えます
+- **SoundFont 再生**: 手元の `.sf2` ファイルや SFZ (いくつでも重ねられます) を開くと、FM 音源のかわりにその波形で演奏 (再生・鍵盤・WAV 書き出し)。音色番号は GM の楽器・ドラムに対応させます。LFO (ビブラートなど) は SoundFont の指定どおりに付きます。モジュレータと SF3 には非対応。波形は使う分だけをファイルから読むので、1GB 近い大きなファイルも開けます。SoundFont は同梱していません。開いたファイルはブラウザ (IndexedDB) に保存し、次回も使えます
 
 ## MML
 
@@ -141,6 +141,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/Synth/Engine.purs` / `.js` | FM 音源エンジン (エンベロープ・アルゴリズム・LFO・予約の処理)。ボイスの計算 (`render`) は、WebAssembly が使えるときはそちらに任せる (その接続もここにある) |
 | `wasm/` | WebAssembly の音源。`gen.mjs` が `Engine.purs` の `render` を写した AssemblyScript を生成する (詳しくは `wasm/README.md`) |
 | `bench/wasm/` | JS 版と WebAssembly 版の速度比べ (`npm run bench:wasm`) |
+| `src/App/Soundfonts.purs` | 開いた SoundFont / SFZ の一覧 (重ねる順・SFZ の割り当て・保存) |
 | `tools/test.mjs` | アプリの計算部分のテスト (MML・楽譜・MIDI・MusicXML・SoundFont)。画面の動作は含まない |
 | `tools/test_wasm.mjs` | 音源ワークレットのテスト (3 つの音源の出力の一致) |
 | `src/Synth/Worklet.purs` / `.js` | ワークレットの入口。JS は AudioWorkletProcessor を継承したクラスの登録と、WebAssembly の読み込み |

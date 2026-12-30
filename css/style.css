@@ -623,3 +623,9 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .songedit label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .songedit input { width: 100%; box-sizing: border-box; }
 .sectionnav button { white-space: nowrap; }
+
+/* 開いている SoundFont / SFZ の一覧 */
+.sfpanel { margin: 8px 12px; font-size: 13px; }
+.sfpanel summary { cursor: pointer; }
+.sfrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.sfname { flex: 1; min-width: 120px; overflow-wrap: anywhere; }

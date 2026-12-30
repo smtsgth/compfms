@@ -75,26 +75,42 @@ export const findSample = (cache) => (key) => () => {
 };
 // 読んだ波形を置き、合計が上限を超えた分だけ、先頭 (= 一番長く使っていないもの) から捨てる。
 // いま置いたもの (key) は、1 つで上限を超えていても捨てない
+const bytesOf = (buffer) => buffer.length * (buffer.numberOfChannels || 1) * FRAME_BYTES;
 const keep = (cache, key, buffer) => {
   cache.ready.set(key, buffer);
-  cache.bytes += buffer.length * FRAME_BYTES;
+  cache.bytes += bytesOf(buffer);
   for (const [k, old] of cache.ready) {
     if (cache.bytes <= CACHE_BYTES || k === key) break;
     cache.ready.delete(k);
-    cache.bytes -= old.length * FRAME_BYTES;
+    cache.bytes -= bytesOf(old);
   }
 };
 // 波形 1 つを読んで置く。もう読み始めていれば、それが終わるのを待つ
 // (先読みと、鳴らす直前の読み込みが重なっても、同じ所を 2 回読まない)。
-// sample は { key, start 波形データの先頭からのサンプル数, frames, rate }、smplAt は波形データの位置 (バイト)
-const loadSample = (file, smplAt, cache, { key, start, frames, rate }) => {
+// sample は { key, file, at 波形データの位置 (バイト), start そこからのサンプル数, frames, rate, whole }。
+// whole は SFZ の波形で、ファイル全体が 1 つの音声ファイル (WAV・FLAC・OGG など)
+const readPcm = async ({ file, at, start, frames, rate }) => {
+  const view = await readPart(file, at + start * 2, frames * 2);
+  const buffer = new AudioBuffer({ length: frames, numberOfChannels: 1, sampleRate: rate });
+  const out = buffer.getChannelData(0);
+  // 16 ビットの整数 (-32768〜32767) を、Web Audio の -1〜1 に直す
+  for (let i = 0; i < frames; i++) out[i] = view.getInt16(i * 2, true) / 32768;
+  return buffer;
+};
+// 音声ファイルは、元のサンプルレートのまま読み解いて (位置の指定がずれないように)、使う範囲を切り出す
+const readAudio = async ({ file, start, frames, rate }) => {
+  const whole = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer());
+  const length = Math.max(1, Math.min(frames, whole.length - start));
+  if (start === 0 && length === whole.length) return whole;
+  const buffer = new AudioBuffer({ length, numberOfChannels: whole.numberOfChannels, sampleRate: rate });
+  for (let c = 0; c < whole.numberOfChannels; c++) buffer.getChannelData(c).set(whole.getChannelData(c).subarray(start, start + length));
+  return buffer;
+};
+const loadSample = (cache, sample) => {
+  const { key } = sample;
   let job = cache.loading.get(key);
   if (!job) {
-    job = readPart(file, smplAt + start * 2, frames * 2).then((view) => {
-      const buffer = new AudioBuffer({ length: frames, numberOfChannels: 1, sampleRate: rate });
-      const out = buffer.getChannelData(0);
-      // 16 ビットの整数 (-32768〜32767) を、Web Audio の -1〜1 に直す
-      for (let i = 0; i < frames; i++) out[i] = view.getInt16(i * 2, true) / 32768;
+    job = (sample.whole ? readAudio(sample) : readPcm(sample)).then((buffer) => {
       keep(cache, key, buffer);
     }).catch(() => {
       // 元のファイルが消された・書き換えられたときなど。その音は鳴らさずに続ける。
@@ -109,21 +125,21 @@ const loadSample = (file, smplAt, cache, { key, start, frames, rate }) => {
 // samples がすべて置き場にそろってから k を呼ぶ。もうそろっていれば、待たずにその場で呼ぶ
 // (いつも次の順番まで待つと、鍵盤を押してから鳴るまでが遅れるため)。findSample で確かめるので、使う波形は新しい扱いになり、
 // 足りない分を読む間に捨てられにくい
-export const loadSamples = (file) => (smplAt) => (cache) => (samples) => (k) => () => {
+export const loadSamples = (cache) => (samples) => (k) => () => {
   const missing = samples.filter((s) => !findSample(cache)(s.key)());
   if (missing.length === 0) k();
-  else Promise.all(missing.map((s) => loadSample(file, smplAt, cache, s))).then(() => k());
+  else Promise.all(missing.map((s) => loadSample(cache, s))).then(() => k());
 };
 // 曲で使う波形を、使う順に 1 つずつ先に読んでおく。置き場に入りきる分まで。別の曲で呼ばれたら、そこでやめる
 // (turn が変わったことで分かる)。同時に読むと、鳴らす直前の読み込みが後回しになるので、1 つずつ読む
-export const prefetchSamples = (file) => (smplAt) => (cache) => (samples) => () => {
+export const prefetchSamples = (cache) => (samples) => () => {
   const turn = ++cache.turn;
   (async () => {
     let bytes = 0;
     for (const s of samples) {
-      bytes += s.frames * FRAME_BYTES;
+      bytes += Math.min(s.frames, s.rate * 600) * FRAME_BYTES;
       if (cache.turn !== turn || bytes > CACHE_BYTES) return;
-      if (!findSample(cache)(s.key)()) await loadSample(file, smplAt, cache, s);
+      if (!findSample(cache)(s.key)()) await loadSample(cache, s);
     }
   })();
 };
@@ -272,14 +288,14 @@ export const onEachStep = (ctx) => (step) => (count) => (k) => () => {
   for (let i = 1; i < count; i++) ctx.suspend(i * step).then(() => k(i)(() => { ctx.resume(); })());
 };
 
-// ---- 開いた SoundFont の保存 (IndexedDB。1 つだけ保存し、次に開いたファイルで置き換える)
+// ---- 開いた SoundFont / SFZ の保存 (IndexedDB。開いたもの 1 つが 1 件)
 // DB の名前は、アプリの名前が変わっても変えない (変えると、前に保存した SoundFont が見つからなくなる)
-const DB = 'fm-synth-player', STORE = 'soundfont', KEY = 'current';
-// run(store) の操作を 1 つして、書き込みが終わったら ok(結果)。失敗は ng(理由)
+const DB = 'fm-synth-player', STORE = 'soundfont';
+// run(store) の操作をして、書き込みが終わったら ok(結果)。失敗は ng(理由)
 const withStore = (mode, run, ok, ng) => {
   const failed = (e) => ng(String((e && (e.message || e.name)) || e));
   try {
-    // DB を開く → 置き場所がなければ作る (初めてのとき) → 操作を 1 つ頼む → 書き込みまで終わったら閉じて知らせる。
+    // DB を開く → 置き場所がなければ作る (初めてのとき) → 操作を頼む → 書き込みまで終わったら閉じて知らせる。
     // 操作が成功しても、容量不足などで後から取り消されることがあるので、成功は oncomplete で判断する
     const open = indexedDB.open(DB, 1);
     open.onupgradeneeded = () => open.result.createObjectStore(STORE);
@@ -295,21 +311,179 @@ const withStore = (mode, run, ok, ng) => {
     };
   } catch (e) { failed(e); }
 };
+// entry は { id, name, program 割り当てる音色 (SFZ のみ。128 はドラム), order 優先順, files: [{ path, data }] }。
 // ファイル (Blob) のまま渡すと、ブラウザが中身をディスクへ直接写すので、大きくてもメモリを使わない
-export const storeSaved = (name) => (data) => (ok) => (ng) => () => {
-  withStore('readwrite', (s) => s.put({ name, data }, KEY), () => ok(), (e) => ng(e)());
+export const saveEntry = (entry) => (ok) => (ng) => () => {
+  withStore('readwrite', (s) => s.put(entry, entry.id), () => ok(), (e) => ng(e)());
 };
-// 保存が無いとき・読めないときは、何もしない。渡すのは Blob (ディスクの上の中身を指すだけで、まだ読んでいない)
-export const loadSaved = (ok) => () => {
-  withStore('readonly', (s) => s.get(KEY), (v) => {
-    if (!v) return;
-    if (v.data instanceof Blob) return ok(v.name)(v.data)();
-    // 前の版は中身を ArrayBuffer で保存していた。次からメモリに読み込まずに済むように、Blob で保存し直す
-    const data = new Blob([v.data]);
-    storeSaved(v.name)(data)(() => {})(() => () => {})();
-    ok(v.name)(data)();
+// 保存したものを優先順に渡す。読めないときは、何もしない
+export const loadEntries = (ok) => () => {
+  let keys;
+  withStore('readonly', (s) => { keys = s.getAllKeys(); return s.getAll(); }, (values) => {
+    const list = values.map((v, i) => {
+      if (v.files) return v;
+      // 前の版は SoundFont を 1 つだけ { name, data } の形で保存していた (中身が ArrayBuffer のこともある)
+      return { id: String(keys.result[i]), name: v.name, program: 0, order: 0, files: [{ path: v.name, data: v.data instanceof Blob ? v.data : new Blob([v.data]) }] };
+    });
+    ok(list.sort((a, b) => a.order - b.order))();
   }, () => {});
 };
-export const removeSaved = (ok) => (ng) => () => {
-  withStore('readwrite', (s) => s.delete(KEY), () => ok(), (e) => ng(e)());
+export const removeEntry = (id) => (ok) => (ng) => () => {
+  withStore('readwrite', (s) => s.delete(id), () => ok(), (e) => ng(e)());
+};
+export const newEntryId = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// ---- SFZ (テキストで書いた鳴らし方と、別々の音声ファイル)
+const baseName = (path) => path.slice(path.lastIndexOf('/') + 1);
+const normalizePath = (path) => path.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/').toLowerCase();
+// 音名 (c4 = 60、c#3、db3) か数字を、鍵の番号にする
+const keyNumber = (v) => {
+  const m = /^([a-g])([#b]?)(-?\d+)$/i.exec(v);
+  if (!m) return Number(v);
+  return { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase()] + (m[2] === '#' ? 1 : m[2] ? -1 : 0) + (Number(m[3]) + 1) * 12;
+};
+// 選んだファイルから、path (の末尾) に合うものを探す。フォルダごと選んでいなければ、ファイル名だけで探す
+const finder = (files, used = new Set()) => {
+  const byPath = files.map((f) => ({ path: '/' + normalizePath(f.path), data: f.data }));
+  return (path) => {
+    let want = '/' + normalizePath(path);
+    while (want.includes('/../')) want = want.replace(/\/[^/]*\/\.\.\//, '/');
+    const found = byPath.find((f) => f.path.endsWith(want)) ?? byPath.find((f) => baseName(f.path) === baseName(want));
+    if (found) used.add(found.data);
+    return found?.data;
+  };
+};
+// #include と #define を展開し、コメントを除く
+const expand = async (text, find, defines, depth) => {
+  const out = [];
+  for (let line of text.replace(/\/\*[\s\S]*?\*\//g, ' ').split(/\r?\n/)) {
+    line = line.replace(/\/\/.*$/, '');
+    const def = /^\s*#define\s+(\$\w+)\s+(\S+)/.exec(line);
+    if (def) { defines.set(def[1], def[2]); continue; }
+    for (const [k, v] of [...defines].sort((a, b) => b[0].length - a[0].length)) line = line.split(k).join(v);
+    const inc = /#include\s+"([^"]+)"/.exec(line);
+    if (inc) {
+      const file = find(inc[1]);
+      if (file && depth < 8) out.push(await expand(await file.text(), find, defines, depth + 1));
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join('\n');
+};
+// 見出し (<region> など) と「名前=値」を順に読み、<region> ごとに、上の段の指定を重ねた指定の表にする。
+// 値には空白が入ることがある (ファイル名) ので、次の「名前=」か見出しの手前までを値とする
+const parseRegions = (text) => {
+  const regions = [];
+  let control = {}, global = {}, master = {}, group = {}, current = null;
+  const token = /<(\w+)>|([A-Za-z_]\w*)=([^<\n]*?)(?=\s+[A-Za-z_]\w*=|\s*<|\s*$)/gm;
+  for (const m of text.matchAll(token)) {
+    if (m[1]) {
+      const head = m[1].toLowerCase();
+      if (head === 'region') { current = { ...global, ...master, ...group }; regions.push(current); }
+      else if (head === 'group') current = group = {};
+      else if (head === 'master') { current = master = {}; group = {}; }
+      else if (head === 'global') { current = global = {}; master = {}; group = {}; }
+      else if (head === 'control') current = control;
+      else current = null;
+    } else if (current) current[m[2].toLowerCase()] = m[3].trim();
+  }
+  return { control, regions };
+};
+// 音声ファイルの見出しから、サンプルレート・長さ (サンプル数)・ループを読む。分からないものは既定値
+const audioInfo = async (file) => {
+  const info = { rate: 44100, frames: 1 << 28, loopStart: -1, loopEnd: -1 };
+  const head = await readPart(file, 0, Math.min(file.size, 128));
+  if (head.byteLength < 44) return info;
+  const id = tag(head)(0);
+  if (id === 'RIFF') {
+    let align = 2;
+    for (const c of await listChunks(file, 12, file.size)) {
+      if (c.id === 'fmt ') { const d = await readPart(file, c.at, 16); info.rate = d.getUint32(4, true); align = d.getUint16(12, true) || 2; }
+      if (c.id === 'data') info.frames = Math.floor(c.size / align);
+      if (c.id === 'smpl' && c.size >= 60) {
+        const d = await readPart(file, c.at, 60);
+        if (d.getUint32(28, true)) { info.loopStart = d.getUint32(44, true); info.loopEnd = d.getUint32(48, true) + 1; }
+      }
+    }
+  } else if (id === 'fLaC') {
+    info.rate = head.getUint32(18) >>> 12;
+    info.frames = head.getUint32(22) || info.frames;
+  } else if (id === 'OggS') {
+    const bytes = new Uint8Array(head.buffer);
+    const at = 27 + bytes[26];
+    if (bytes[at] === 1) info.rate = head.getUint32(at + 12, true);
+  }
+  return info;
+};
+// 使わない鳴らし方を除く: 鍵を離したときの音、順番やでたらめで取り替える音の 2 つ目以降、選んでいないキースイッチの音
+const usable = (regions) => {
+  const switches = regions.map((r) => r.sw_last).filter((v) => v !== undefined).map(keyNumber);
+  const preset = regions.find((r) => r.sw_default !== undefined)?.sw_default;
+  const chosen = preset !== undefined ? keyNumber(preset) : Math.min(...switches);
+  return regions.filter((r) => r.sample && !r.sample.startsWith('*')
+    && (r.trigger ?? 'attack') === 'attack'
+    && Number(r.seq_position ?? 1) === 1 && Number(r.lorand ?? 0) === 0
+    && (r.sw_last === undefined || keyNumber(r.sw_last) === chosen));
+};
+// files ([{ path, data }]) の中の SFZ を読み、鳴らし方の一覧を ok に渡す。だめなら ng(理由の名前)
+export const readSfz = (files) => (ok) => (ng) => () => {
+  (async () => {
+    const main = files.find((f) => /\.sfz$/i.test(f.path));
+    if (!main) return () => ng('broken')();
+    const used = new Set([main.data]);
+    const find = finder(files, used);
+    const { control, regions } = parseRegions(await expand(await main.data.text(), find, new Map(), 0));
+    const base = control.default_path ?? '';
+    const infos = new Map(), out = [];
+    let missing = 0;
+    for (const r of usable(regions)) {
+      const data = find(base + r.sample);
+      if (!data) { missing += 1; continue; }
+      let info = infos.get(data);
+      if (!info) infos.set(data, info = await audioInfo(data));
+      const num = (name, fallback) => (r[name] !== undefined && Number.isFinite(Number(r[name])) ? Number(r[name]) : fallback);
+      const key = (name, fallback) => (r[name] !== undefined ? keyNumber(r[name]) : fallback);
+      const fixed = r.key !== undefined ? keyNumber(r.key) : undefined;
+      const loopStart = num('loop_start', num('loopstart', info.loopStart));
+      const loopEnd = r.loop_end !== undefined || r.loopend !== undefined ? num('loop_end', num('loopend', 0)) + 1 : info.loopEnd;
+      const mode = r.loop_mode ?? r.loopmode ?? (info.loopEnd > 0 ? 'loop_continuous' : 'no_loop');
+      out.push({
+        data, rate: info.rate, frames: Math.min(info.frames, num('end', info.frames - 1) + 1),
+        offset: num('offset', 0), loopStart, loopEnd,
+        loop: mode.startsWith('loop') && loopEnd > loopStart && loopStart >= 0, oneShot: mode === 'one_shot',
+        keyLo: key('lokey', fixed ?? 0), keyHi: key('hikey', fixed ?? 127),
+        velLo: num('lovel', 0), velHi: num('hivel', 127),
+        root: key('pitch_keycenter', fixed ?? 60),
+        tune: num('tune', num('pitch', 0)), transpose: num('transpose', 0), keytrack: num('pitch_keytrack', 100),
+        volume: num('volume', 0) + num('group_volume', 0), pan: num('pan', 0),
+        delay: num('ampeg_delay', 0), attack: num('ampeg_attack', 0), hold: num('ampeg_hold', 0),
+        decay: num('ampeg_decay', 0), sustain: num('ampeg_sustain', 100), release: num('ampeg_release', 0),
+        cutoff: num('cutoff', 0), resonance: num('resonance', 0),
+        // 同じ組の音どうしを止める指定 (off_by) は、SoundFont の排他クラスにする
+        exclusive: r.off_by !== undefined && r.off_by === r.group ? num('group', 0) : 0,
+      });
+    }
+    if (out.length === 0) return () => ng(missing ? 'noSamples' : 'broken')();
+    // used はこの SFZ が使ったファイル (main が先頭)。保存するのはこれだけ
+    return () => ok({ regions: out, missing, used: files.filter((f) => used.has(f.data)).sort((a, b) => (b === main) - (a === main)) })();
+  })().then((run) => run(), () => ng('unreadable')());
+};
+
+// 選んだ中の SFZ のうち、ほかの SFZ に #include されていないもの (それぞれを 1 件として開く)
+export const mainSfz = (files) => (ok) => () => {
+  (async () => {
+    const all = files.filter((f) => /\.sfz$/i.test(f.path));
+    const included = new Set();
+    for (const f of all) for (const m of (await f.data.text()).matchAll(/#include\s+"([^"]+)"/g)) included.add(baseName(normalizePath(m[1])));
+    return all.filter((f) => !included.has(baseName(normalizePath(f.path))));
+  })().then((list) => ok(list)(), () => ok([])());
+};
+// ファイル選択欄で選んだすべてのファイルを渡す (フォルダごと選んだときは、フォルダからの道筋を path にする)
+export const onPickFiles = (input) => (k) => () => {
+  input.addEventListener('change', () => {
+    const files = [...input.files].map((f) => ({ path: f.webkitRelativePath || f.name, data: f }));
+    input.value = '';
+    if (files.length) k(files)();
+  });
 };

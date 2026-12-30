@@ -26,7 +26,7 @@ import Data.Lazy (Lazy, defer, force)
 import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Nullable (Nullable, toMaybe)
-import Data.Number (pow)
+import Data.Number (ln10, log, pow)
 import Data.String.CodeUnits as SCU
 import Data.Traversable (for, traverse)
 import Data.Tuple (Tuple(..))
@@ -36,7 +36,7 @@ import Midi (drumToGM)
 import Mml as Mml
 import Presets (centerPan, drumFirst, extFirst, maxNote, middleC, presetBank)
 import Synth.Types (EngineEvent)
-import Web.Dom (Blob)
+import Web.Dom (Blob, Element)
 
 -- ================================================================== ブラウザの機能 (実体は SoundFont.js)
 
@@ -69,10 +69,10 @@ foreign import readLayout :: Blob -> (Layout -> Effect Unit) -> (String -> Effec
 foreign import newCache :: Effect Unit -> Effect Cache
 -- | 置き場にある波形
 foreign import findSample :: Cache -> String -> Effect (Nullable Buffer)
--- | 波形がすべて置き場にそろってから、続きを行う (そろっていれば、待たずにその場で)。引数は、ファイル、波形データの位置、置き場、波形、続き
-foreign import loadSamples :: Blob -> Number -> Cache -> Array SampleRef -> Effect Unit -> Effect Unit
+-- | 波形がすべて置き場にそろってから、続きを行う (そろっていれば、待たずにその場で)。引数は、置き場、波形、続き
+foreign import loadSamples :: Cache -> Array SampleRef -> Effect Unit -> Effect Unit
 -- | 波形を、並んでいる順に裏で読んでおく
-foreign import prefetchSamples :: Blob -> Number -> Cache -> Array SampleRef -> Effect Unit
+foreign import prefetchSamples :: Cache -> Array SampleRef -> Effect Unit
 -- | 時刻 (秒) に音を鳴らし始める。引数は、音声、出力先、波形、鳴らし方、時刻
 foreign import startVoice :: forall ctx node. ctx -> node -> Buffer -> VoiceParams -> Number -> Effect Voice
 -- | 時刻 (秒) から、指定した秒数をかけて音を消す。もう消え始めている音には何もしない
@@ -91,7 +91,7 @@ foreign import onEachStep :: forall ctx. ctx -> Number -> Int -> (Int -> Effect 
 type Layout = { pdta :: View, smplAt :: Number, smplFrames :: Int }
 
 -- | ファイルから読む波形 1 つ。key は置き場での名前、start は波形データの先頭からのサンプル数
-type SampleRef = { key :: String, start :: Int, frames :: Int, rate :: Number }
+type SampleRef = { key :: String, file :: Blob, at :: Number, start :: Int, frames :: Int, rate :: Number, whole :: Boolean }
 
 -- | startVoice に渡す、鳴らし方。時間は秒、loopStart・loopEnd は波形の中の位置 (秒)
 type VoiceParams =
@@ -127,18 +127,36 @@ type VoiceParams =
   , lfoVolume :: Number
   }
 
--- | 開いた SoundFont のブラウザへの保存 (名前とファイル)。次に開いたときに loadSaved で読み戻す
-foreign import storeSaved :: String -> Blob -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
--- | 保存した SoundFont があれば、名前とファイルを渡す (なければ何もしない)
-foreign import loadSaved :: (String -> Blob -> Effect Unit) -> Effect Unit
--- | 保存した SoundFont を消す。引数は、できたときと、失敗したとき
-foreign import removeSaved :: Effect Unit -> (String -> Effect Unit) -> Effect Unit
+-- | 開いたファイル 1 つ (path はフォルダからの道筋)
+type File = { path :: String, data :: Blob }
+
+-- | 開いた SoundFont / SFZ 1 件。program は SFZ を割り当てる音色 (128 はドラム。SF2 では使わない)、order は優先順 (小さいほど先)
+type Entry = { id :: String, name :: String, program :: Int, order :: Int, files :: Array File }
+
+-- | ブラウザへの保存。次に開いたときに loadEntries で読み戻す
+foreign import saveEntry :: Entry -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
+foreign import loadEntries :: (Array Entry -> Effect Unit) -> Effect Unit
+foreign import removeEntry :: String -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
+foreign import newEntryId :: Effect String
+
+-- | SFZ の鳴らし方 1 つ (値は SFZ の単位のまま。時間は秒、音量は dB)
+type SfzRegion =
+  { data :: Blob, rate :: Int, frames :: Int, offset :: Int, loopStart :: Int, loopEnd :: Int, loop :: Boolean, oneShot :: Boolean
+  , keyLo :: Int, keyHi :: Int, velLo :: Int, velHi :: Int, root :: Int, tune :: Int, transpose :: Int, keytrack :: Int
+  , volume :: Number, pan :: Number, delay :: Number, attack :: Number, hold :: Number, decay :: Number, sustain :: Number, release :: Number
+  , cutoff :: Number, resonance :: Number, exclusive :: Int
+  }
+foreign import readSfz :: Array File -> ({ regions :: Array SfzRegion, missing :: Int, used :: Array File } -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+foreign import mainSfz :: Array File -> (Array File -> Effect Unit) -> Effect Unit
+foreign import onPickFiles :: Element -> (Array File -> Effect Unit) -> Effect Unit
 
 -- ================================================================== 読み込んだ SoundFont
 
 -- | 波形 1 つの見出し (shdr)。位置は smpl の先頭からのサンプル数
 type Sample =
-  { start :: Int, end :: Int, loopStart :: Int, loopEnd :: Int, rate :: Int, key :: Int, correction :: Int }
+  { start :: Int, end :: Int, loopStart :: Int, loopEnd :: Int, rate :: Int, key :: Int, correction :: Int
+  , file :: Blob, at :: Number, whole :: Boolean
+  }
 
 -- | 項目番号 (SF2 の generator) → 値
 type Gens = Map.Map Int Int
@@ -147,15 +165,82 @@ type Gens = Map.Map Int Int
 type Region =
   { keyLo :: Int, keyHi :: Int, velLo :: Int, velHi :: Int, sample :: Int, gens :: Gens }
 
--- | 開いた SoundFont。file ファイル (波形は、使うときにここから読む)、samples 波形の見出し、buffers 読んだ波形の置き場
+-- | 開いた SoundFont (複数を重ねたものも同じ形)。samples 波形の見出し、buffers 読んだ波形の置き場
 type Font =
-  { file :: Blob
-  , smpl :: Number -- ^ 波形データの先頭の位置 (バイト)
-  , samples :: Array Sample
+  { samples :: Array Sample
   -- presetKey (バンクと番号) → 鳴らし方。大きなファイルではすべてを組み立てると重いので、使うときに組み立てる (Lazy)
   , presets :: Map.Map Int (Lazy (Array Region))
   , buffers :: Cache
   }
+
+-- | 複数の SoundFont を重ねて 1 つにする。同じ音色は、並びの先にあるものを使う
+merge :: Array Font -> Effect Unit -> Effect Font
+merge fonts onReadError = do
+  buffers <- newCache onReadError
+  let
+    add acc font =
+      let
+        base = A.length acc.samples
+        -- 波形の番号は、まとめた並びでの番号にずらす
+        shifted = map (\l -> defer \_ -> map (\r -> r { sample = r.sample + base }) (force l)) font.presets
+      in
+        { samples: acc.samples <> font.samples, presets: Map.union acc.presets shifted }
+    all = foldl add { samples: [], presets: Map.empty } fonts
+  pure { samples: all.samples, presets: all.presets, buffers }
+
+-- | SFZ を開き、program の音色 (128 はドラム) だけを持つ SoundFont にする。missing は、見つからなかった波形の数
+parseSfz :: Array File -> Int -> (Either String { font :: Font, missing :: Int, used :: Array File } -> Effect Unit) -> Effect Unit
+parseSfz files program k = do
+  buffers <- newCache (pure unit)
+  readSfz files
+    ( \{ regions, missing, used } -> do
+        let
+          key = if program == drumBank then presetKey drumBank 0 else presetKey 0 program
+          sample r =
+            { start: 0, end: max 1 r.frames, loopStart: r.loopStart, loopEnd: r.loopEnd, rate: r.rate, key: r.root, correction: 0
+            , file: r.data, at: 0.0, whole: true
+            }
+          one i r = { keyLo: r.keyLo, keyHi: r.keyHi, velLo: r.velLo, velHi: r.velHi, sample: i, gens: sfzGens r }
+          built = A.mapWithIndex one regions
+        k (Right { font: { samples: map sample regions, presets: Map.singleton key (defer \_ -> built), buffers }, missing, used })
+    )
+    (k <<< Left)
+
+-- | SFZ の one_shot (離しても最後まで鳴らす) を覚えておく番号。SoundFont の generator にはない番号を使う
+oneShotGen :: Int
+oneShotGen = 200
+
+-- | SFZ の値を、SoundFont の指定 (generator) の単位に直す
+sfzGens :: SfzRegion -> Gens
+sfzGens r = Map.union set defaults
+  where
+  -- 秒 → タイムセント (0 は「0 秒」)
+  time s = if s <= 0.001 then noTime else Int.round (1200.0 * log s / log 2.0)
+  -- サステイン (%) → 最大からの下がり (0.1 dB)
+  drop = if r.sustain <= 0.0 then 1000 else clamp 0 1000 (Int.round (-200.0 * log (r.sustain / 100.0) / ln10))
+  -- SFZ の decay はサステインまでの時間、SoundFont は 100 dB 下がる時間
+  decay = if drop > 0 then r.decay * 1000.0 / Int.toNumber drop else r.decay
+  set = Map.fromFoldable
+    [ Tuple param.sampleModes (if r.loop then 1 else 0)
+    , Tuple param.startOffset r.offset
+    , Tuple param.rootKey r.root
+    , Tuple param.fineTune r.tune
+    , Tuple param.coarseTune r.transpose
+    , Tuple param.scaleTuning r.keytrack
+    -- 音量は下げる方だけ (voiceOf の attenuationFactor を打ち消す)
+    , Tuple param.attenuation (max 0 (Int.round (-r.volume * 10.0 / attenuationFactor)))
+    , Tuple param.pan (Int.round (r.pan * 5.0))
+    , Tuple param.delay (time r.delay)
+    , Tuple param.attack (time r.attack)
+    , Tuple param.hold (time r.hold)
+    , Tuple param.decay (time decay)
+    , Tuple param.sustain drop
+    , Tuple param.release (time r.release)
+    , Tuple param.filterFc (if r.cutoff > 0.0 then Int.round (1200.0 * log (r.cutoff / centZeroHz) / log 2.0) else openCutoff)
+    , Tuple param.filterQ (Int.round (r.resonance * 10.0))
+    , Tuple param.exclusive r.exclusive
+    , Tuple oneShotGen (if r.oneShot then 1 else 0)
+    ]
 
 -- | バンクと音色番号を、1 つの整数にまとめる
 presetKey :: Int -> Int -> Int
@@ -350,7 +435,7 @@ build file { pdta: view, smplAt, smplFrames } buffers = do
   -- 種類の 0x10 は圧縮した波形 (SF3)
   when (A.any (\i -> u16 view (shdr.at + i * itemSize.shdr + 44) / 16 `mod` 2 == 1) (rangeTo 0 shdr.count)) (Left "compressed")
   let
-    samples = times shdr.count (readSample view shdr)
+    samples = times shdr.count (readSample view shdr file smplAt)
     -- 楽器は、プリセットから番号で引く (同じ楽器を、いくつものプリセットが使う)。中身を読むのは、初めて使うとき
     instruments = times inst.count \i -> defer \_ ->
       let p = inst.at + i * itemSize.inst
@@ -370,16 +455,17 @@ build file { pdta: view, smplAt, smplFrames } buffers = do
       in
         Tuple (presetKey (u16 view (p + 22)) (u16 view (p + 20))) (defer regions)
     presets = Map.fromFoldable (times phdr.count preset)
-  if Map.isEmpty presets then Left "broken" else Right { file, smpl: smplAt, samples, presets, buffers }
+  if Map.isEmpty presets then Left "broken" else Right { samples, presets, buffers }
 
 -- | 波形の表 (shdr) の i 番目。1 項目は 46 バイトで、先頭の 20 バイト (名前) は使わない。
 -- | 位置 (start など) は smpl の先頭から数えたサンプル数。key は元の音程 (MIDI の番号)、correction はそのずれ (セント)
-readSample :: View -> Table -> Int -> Sample
-readSample view shdr i =
+readSample :: View -> Table -> Blob -> Number -> Int -> Sample
+readSample view shdr file at i =
   let p = shdr.at + i * itemSize.shdr
   in
     { start: u32 view (p + 20), end: u32 view (p + 24), loopStart: u32 view (p + 28), loopEnd: u32 view (p + 32)
     , rate: u32 view (p + 36), key: u8 view (p + 40), correction: i8 view (p + 41)
+    , file, at, whole: false
     }
 
 -- | 区画 (bag) の番号 from〜to-1 の、それぞれの指定 (項目番号 → 値)。プリセット側と楽器側の両方に使う。
@@ -534,7 +620,7 @@ amplitude db = pow 10.0 (-db / 20.0)
 -- | (key に、波形の番号と使う範囲を入れて見分ける)
 sampleRef :: Int -> Sample -> Int -> Int -> SampleRef
 sampleRef id s start end =
-  { key: show id <> ":" <> show start <> ":" <> show end, start, frames: end - start, rate: sampleRateOf s }
+  { key: show id <> ":" <> show start <> ":" <> show end, file: s.file, at: s.at, start, frames: end - start, rate: sampleRateOf s, whole: s.whole }
 
 -- | 音 1 つに使う鳴らし方: 鳴らすプリセットと鍵 (to) と、鍵と強さの範囲に合うもの (いくつか重なることもある)
 matching :: Font -> EngineEvent -> { to :: Target, regions :: Array Region }
@@ -567,13 +653,13 @@ distinct f xs = A.mapWithIndex Tuple xs
 
 -- | 音を鳴らすのに要る波形がそろってから、続きを行う (そろっていれば、待たずにその場で)
 prepare :: Font -> Array EngineEvent -> Effect Unit -> Effect Unit
-prepare font events = loadSamples font.file font.smpl font.buffers (samplesFor font events)
+prepare font events = loadSamples font.buffers (samplesFor font events)
 
 -- | 曲の再生の準備: 初めの leadSeconds 秒の波形がそろったら続きを行い、残りは鳴らす順に裏で読んでおく。
 -- | events の t は秒 (時刻順。再生を始める位置から)
 prepareSong :: Font -> Array EngineEvent -> Effect Unit -> Effect Unit
 prepareSong font events k = prepare font (A.takeWhile (\e -> e.t < from + leadSeconds) events) do
-  prefetchSamples font.file font.smpl font.buffers (samplesFor font events)
+  prefetchSamples font.buffers (samplesFor font events)
   k
   where
   -- 途中からの再生では、最初の音の時刻から数える
@@ -727,9 +813,9 @@ playNow player ctx out now at events = do
       ex <- Ref.read player.exclusive
       for_ (fromMaybe [] (Map.lookup (classKey c) ex)) \s -> releaseVoice s.voice t cutSeconds
     started <- map A.catMaybes $ for matched \r ->
-      map (map \s -> { s, loops: gen r.gens param.sampleModes `mod` 2 == 1, cls: gen r.gens param.exclusive }) (startRegion player.font ctx out ev to.key r t)
+      map (map \s -> { s, loops: gen r.gens param.sampleModes `mod` 2 == 1, cls: gen r.gens param.exclusive, oneShot: gen r.gens oneShotGen == 1 }) (startRegion player.font ctx out ev to.key r t)
     -- ドラムは離す操作を無視して、波形の終わりまで鳴らす (ループする波形を除く)
-    let held = map _.s (A.filter (\x -> not to.drum || x.loops) started)
+    let held = map _.s (A.filter (\x -> x.loops || not (to.drum || x.oneShot)) started)
     Ref.modify_ (Map.insert ev.v held) player.held
     for_ classes \c ->
       Ref.modify_ (Map.insert (classKey c) (map _.s (A.filter (\x -> x.cls == c) started))) player.exclusive

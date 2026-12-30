@@ -12,6 +12,7 @@ import App.PatchEditor (initPatchPicker, setupPatchEditor)
 import App.Player (ensureAudio, exportWav, fmtTime, masterGain, play, renderSong, safeName, songTime, stop, updateAudioBadge, updatePlayerUI)
 import App.Visuals (drawScope, newScope)
 import App.SongPicker as SP
+import App.Soundfonts (setupSoundSource)
 import Audio as Au
 import Data.Array as A
 import Data.Either (Either(..))
@@ -33,7 +34,6 @@ import Icons as Icons
 import Mml as Mml
 import Presets (Patch, drumFirst, extFirst, maxNote, presetBank)
 import Score.Model as SM
-import SoundFont as SF
 import Score.Print as Print
 import Songs (sampleSongs)
 import UiText as Txt
@@ -704,87 +704,6 @@ openFile env name bytes =
   edited = do
     Ref.write editingValue env.lastSel
     markEdited env
-
--- | 音源の切り替え (FM 音源 / SoundFont) と、SoundFont ファイルを開く・保存を消す操作。
--- | 開いたファイルはブラウザに保存して、次に開いたときに読み戻す (そのとき使っていた音源も戻す)
-setupSoundSource :: Effect Unit
-setupSoundSource = do
-  select <- D.qs "#soundSource"
-  input <- D.qs "#fileSf2"
-  sfOption <- D.qs "#sfOption"
-  removeButton <- D.qs "#btnSfRemove"
-  -- 読み込んである SoundFont と、選択欄に出す名前
-  loaded <- Ref.new Nothing
-  -- 開こうとした回数。開いている途中で別のファイルを開いたら、前の結果は捨てる
-  opens <- Ref.new 0
-  let
-    use font = do
-      -- 再生中なら、鳴っている音を止めてから切り替える (再生は続き、次の音から新しい音源になる)
-      Au.setSoundFont font
-      D.setValue select (maybe "fm" (const "sf") font)
-    -- 使っている音源を覚えておき、次に開いたときに戻す
-    remember source = void $ D.lsSet storageKeys.soundSource source
-    option label = D.setOptionText select "sf" label
-    -- ファイルを開く。読めたら一覧に出して k。読めなければ理由を出して、表示を元に戻す。
-    -- sampleFailed は、開いた後に波形を読めなかったとき (元のファイルが消されたなど) の知らせ
-    register name file k = do
-      ticket <- Ref.modify (_ + 1) opens
-      SF.parse file (showErrors [ Txt.soundFont.sampleFailed ]) \result -> do
-        current <- Ref.read opens
-        when (current == ticket) $ registered name k result
-    -- 開いた結果の後始末 (register の続き)。理由の名前を、画面に出す文にする
-    registered name k = case _ of
-      Left reason -> failed case reason of
-        "notSf2" -> Txt.soundFont.notSf2
-        "compressed" -> Txt.soundFont.compressed
-        "unreadable" -> Txt.soundFont.unreadable
-        _ -> Txt.soundFont.broken
-      Right font -> do
-        let label = Txt.soundFont.option { name }
-        Ref.write (Just { font, label }) loaded
-        option label
-        D.setDisabled sfOption false
-        k font
-    failed message = do
-      option =<< (Ref.read loaded <#> maybe "SoundFont" _.label)
-      showErrors [ Txt.soundFont.failed { error: message } ]
-  -- 音源の切り替え
-  D.on select "change" \_ -> do
-    v <- D.getValue select
-    remember v
-    use =<< if v == "sf" then map _.font <$> Ref.read loaded else pure Nothing
-  -- ファイルを開く: 読めたらすぐに切り替え、ブラウザにも保存する (保存できなくても、開いている間は使える)
-  D.onPickFile input \file -> do
-    option Txt.soundFont.loading
-    let blob = D.fileBlob file
-    register (D.fileName file) blob \font -> do
-      showErrors []
-      use (Just font)
-      remember "sf"
-      SF.storeSaved (D.fileName file) blob (D.setHidden removeButton false)
-        (\message -> showErrors [ Txt.soundFont.saveFailed { error: message } ])
-  -- 保存を消す: 確認してから消し、FM 音源に戻す
-  D.on removeButton "click" \_ -> do
-    ok <- D.confirm Txt.soundFont.removeConfirm
-    when ok do
-      SF.removeSaved
-        ( do
-            Ref.write Nothing loaded
-            use Nothing
-            remember "fm"
-            option "SoundFont"
-            D.setDisabled sfOption true
-            D.setHidden removeButton true
-        )
-        (\message -> showErrors [ Txt.soundFont.removeFailed { error: message } ])
-  -- 前に保存した SoundFont を読み戻す (その前に別のファイルを開き始めていたら、そちらを優先する)
-  SF.loadSaved \name file -> do
-    D.setHidden removeButton false
-    count <- Ref.read opens
-    when (count == 0) do
-      register name file \font -> do
-        source <- toMaybe <$> D.lsGet storageKeys.soundSource
-        when (source == Just "sf") $ use (Just font)
 
 -- | 再生・停止・WAV 書き出し・音量のボタン、MML 欄のキー操作 (Ctrl+Enter 再生、Esc 停止、Tab 入力)、
 -- | 全消音 (停止して、押している鍵の記録も消す)、同時発音数の上限
