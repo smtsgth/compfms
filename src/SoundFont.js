@@ -328,13 +328,24 @@ const keyNumber = (v) => {
   if (!m) return Number(v);
   return { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase()] + (m[2] === '#' ? 1 : m[2] ? -1 : 0) + (Number(m[3]) + 1) * 12;
 };
-// 選んだファイルから、path (の末尾) に合うものを探す。フォルダごと選んでいなければ、ファイル名だけで探す
-const finder = (files, used = new Set()) => {
-  const byPath = files.map((f) => ({ path: '/' + normalizePath(f.path), data: f.data }));
+// 選んだファイルから、SFZ が指す path のファイルを探す。home はその SFZ のあるフォルダ。
+// 1. home からの道筋がぴったり合うもの 2. 末尾が合うもの 3. ファイル名だけが合うもの (フォルダごと選んでいないとき) の順。
+// 2 と 3 では home の中のものを先にする (複数の SFZ に同じ名前の波形があっても、取り違えないように)
+const finder = (files, home, used) => {
+  const root = '/' + home;
+  const byPath = files.map((f) => ({ path: '/' + normalizePath(f.path), data: f.data }))
+    .sort((a, b) => b.path.startsWith(root) - a.path.startsWith(root));
+  // 「..」は、手前のフォルダと打ち消し合う
+  const collapse = (path) => {
+    while (path.includes('/../')) path = path.replace(/\/[^/]*\/\.\.\//, '/');
+    return path;
+  };
   return (path) => {
-    let want = '/' + normalizePath(path);
-    while (want.includes('/../')) want = want.replace(/\/[^/]*\/\.\.\//, '/');
-    const found = byPath.find((f) => f.path.endsWith(want)) ?? byPath.find((f) => baseName(f.path) === baseName(want));
+    const exact = collapse(root + normalizePath(path));
+    const want = collapse('/' + normalizePath(path));
+    const found = byPath.find((f) => f.path === exact)
+      ?? byPath.find((f) => f.path.endsWith(want))
+      ?? byPath.find((f) => baseName(f.path) === baseName(want));
     if (found) used.add(found.data);
     return found?.data;
   };
@@ -418,7 +429,8 @@ export const readSfz = (files) => (ok) => (ng) => () => {
     const main = files.find((f) => /\.sfz$/i.test(f.path));
     if (!main) return () => ng('broken')();
     const used = new Set([main.data]);
-    const find = finder(files, used);
+    const path = normalizePath(main.path);
+    const find = finder(files, path.slice(0, path.lastIndexOf('/') + 1), used);
     const { control, regions } = parseRegions(await expand(await main.data.text(), find, new Map(), 0));
     const base = control.default_path ?? '';
     const infos = new Map(), out = [];

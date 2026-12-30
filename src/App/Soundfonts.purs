@@ -16,6 +16,8 @@ import Data.Array as A
 import Data.Either (Either(..))
 import Data.Foldable (for_)
 import Data.FoldableWithIndex (forWithIndex_)
+import Data.Traversable (for)
+import Data.Tuple (Tuple(..))
 import Data.Int as Int
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Nullable (toMaybe)
@@ -106,9 +108,9 @@ refresh ui on = do
 sampleFailed :: Effect Unit
 sampleFailed = showErrors [ Txt.soundFont.sampleFailed ]
 
--- | 開けなかった理由 (SoundFont.js の返す名前) を、画面に出す
-failed :: String -> Effect Unit
-failed reason = showErrors [ Txt.soundFont.failed { error: message } ]
+-- | 開けなかった理由 (SoundFont.js の返す名前) の説明
+failureText :: String -> String
+failureText reason = Txt.soundFont.failed { error: message }
   where
   message = case reason of
     "notSf2" -> Txt.soundFont.notSf2
@@ -117,53 +119,84 @@ failed reason = showErrors [ Txt.soundFont.failed { error: message } ]
     "noSamples" -> Txt.soundFont.noSamples
     _ -> Txt.soundFont.broken
 
+-- | 開けなかった理由を画面に出す
+failed :: String -> Effect Unit
+failed reason = showErrors [ failureText reason ]
+
 -- ---------------------------------------------------------------- ファイルを開く
 
 -- | ファイル名が、この拡張子 (小文字で ".sf2" など) で終わるか
 hasExtension :: String -> String -> Boolean
 hasExtension ext path = S.toLower (S.drop (S.length path - S.length ext) path) == ext
 
--- | 選んだファイルを開く: .sf2 はそれぞれを、.sfz は (ほかの .sfz に #include されていないもの) それぞれを 1 件にする
+-- | まとめて開くときの 1 件: 名前と、読み解くもの (.sf2 のファイルか、.sfz と使える全部のファイル)
+data Job = Sf2 SF.File | Sfz SF.File (Array SF.File)
+
+-- | 一覧に出す名前
+jobName :: Job -> String
+jobName = case _ of
+  Sf2 file -> file.path
+  Sfz main _ -> main.path
+
+-- | 読み解けた 1 件 (保存する前)
+type Opened = { name :: String, program :: Int, files :: Array SF.File, font :: SF.Font }
+
+-- | 選んだファイルをまとめて開く。.sf2 はそれぞれを、.sfz は (ほかの .sfz に #include されていないもの) それぞれを 1 件にする。
+-- | 名前の順に 1 つずつ読み (同時に読むとメモリが足りなくなる)、終わってから、まとめて一覧の上に足す (名前が先のものほど優先)。
+-- | 開けなかったものや足りない波形は、最後にまとめて知らせる
 openFiles :: Ui -> Array SF.File -> Effect Unit
 openFiles ui files = do
   showErrors []
-  let sf2 = A.filter (hasExtension ".sf2" <<< _.path) files
-  for_ sf2 (openSf2 ui)
   SF.mainSfz files \mains -> do
-    for_ mains \main -> do
-      let program = guessProgram main.path
-      openSfz ui files main program \r ->
-        addNew ui { name: main.path, program, files: r.used } r.font
-    when (A.null mains && A.null sf2) $ showErrors [ Txt.soundFont.noFile ]
+    let
+      jobs = A.sortWith (S.toLower <<< jobName)
+        (map Sf2 (A.filter (hasExtension ".sf2" <<< _.path) files) <> map (\main -> Sfz main files) mains)
+      step i opened messages = case A.index jobs i of
+        Nothing -> do
+          addAll ui opened
+          unless (A.null messages) $ showErrors messages
+        Just job -> do
+          D.setOptionText ui.select "sf" (Txt.soundFont.loadingOf { done: show (i + 1), total: show (A.length jobs) })
+          readJob job \result -> case result of
+            Left message -> step (i + 1) opened (A.snoc messages message)
+            Right r -> step (i + 1) (A.snoc opened r.item) (messages <> r.warnings)
+    if A.null jobs then showErrors [ Txt.soundFont.noFile ] else step 0 [] []
 
--- | .sf2 を 1 つ開いて、一覧に足す
-openSf2 :: Ui -> SF.File -> Effect Unit
-openSf2 ui file = do
-  D.setOptionText ui.select "sf" Txt.soundFont.loading
-  SF.parse file.data sampleFailed case _ of
-    Left error -> failed error *> refresh ui false
-    Right font -> addNew ui { name: file.path, program: 0, files: [ file ] } font
+-- | 1 件を読み解く。だめなら、ファイル名を添えた理由
+readJob :: Job -> (Either String { item :: Opened, warnings :: Array String } -> Effect Unit) -> Effect Unit
+readJob job k = case job of
+  Sf2 file -> SF.parse file.data sampleFailed case _ of
+    Left error -> k (Left (named (failureText error)))
+    Right font -> k (Right { item: { name: file.path, program: 0, files: [ file ], font }, warnings: [] })
+  Sfz main files -> do
+    let program = guessProgram main.path
+    readSfzAs files main program case _ of
+      Left error -> k (Left (named (failureText error)))
+      Right r -> k (Right
+        { item: { name: main.path, program, files: r.used, font: r.font }
+        , warnings: if r.missing > 0 then [ named (Txt.soundFont.missing { count: show r.missing }) ] else []
+        })
+  where
+  named message = jobName job <> ": " <> message
 
--- | files の中の main を、program の音色として読み解き、できたら k
-openSfz :: Ui -> Array SF.File -> SF.File -> Int -> ({ font :: SF.Font, missing :: Int, used :: Array SF.File } -> Effect Unit) -> Effect Unit
-openSfz ui files main program k = do
-  D.setOptionText ui.select "sf" Txt.soundFont.loading
-  SF.parseSfz (A.cons main (A.filter (\f -> f.path /= main.path) files)) program case _ of
-    Left error -> failed error *> refresh ui false
-    Right r -> do
-      when (r.missing > 0) $ showErrors [ Txt.soundFont.missing { count: show r.missing } ]
-      k r
+-- | files の中の main を、program の音色として読み解く
+readSfzAs :: Array SF.File -> SF.File -> Int -> (Either String { font :: SF.Font, missing :: Int, used :: Array SF.File } -> Effect Unit) -> Effect Unit
+readSfzAs files main = SF.parseSfz (A.cons main (A.filter (\f -> f.path /= main.path) files))
 
--- | 開いたものを一覧の先頭 (いちばん優先) に足して、すぐに使い、保存する
-addNew :: Ui -> { name :: String, program :: Int, files :: Array SF.File } -> SF.Font -> Effect Unit
-addNew ui { name, program, files } font = do
-  id <- SF.newEntryId
-  order <- Ref.read ui.loaded <#> \items -> maybe 0 (\x -> x.entry.order - 1) (A.head items)
-  let entry = { id, name, program, order, files }
-  Ref.modify_ (A.cons { entry, font }) ui.loaded
-  remember "sf"
-  refresh ui true
-  save entry
+-- | 開いたものを一覧の先頭 (いちばん優先) にまとめて足して、すぐに使い、保存する。何もなければ表示を戻すだけ
+addAll :: Ui -> Array Opened -> Effect Unit
+addAll ui opened
+  | A.null opened = refresh ui false
+  | otherwise = do
+      top <- Ref.read ui.loaded <#> \items -> maybe 0 (_.entry.order) (A.head items)
+      added <- for (A.mapWithIndex Tuple opened) \(Tuple i item) -> do
+        id <- SF.newEntryId
+        let entry = { id, name: item.name, program: item.program, order: top - A.length opened + i, files: item.files }
+        pure { entry, font: item.font }
+      Ref.modify_ (added <> _) ui.loaded
+      remember "sf"
+      refresh ui true
+      for_ added (save <<< _.entry)
 
 -- | ブラウザに保存する。保存できなくても、開いている間は使える
 save :: SF.Entry -> Effect Unit
@@ -208,11 +241,13 @@ programSelect ui item = do
   D.setValue sel (show item.entry.program)
   D.on sel "change" \_ -> do
     program <- fromMaybe 0 <<< Int.fromString <$> D.getValue sel
-    for_ (A.head item.entry.files) \main -> openSfz ui item.entry.files main program \r -> do
-      let entry = item.entry { program = program }
-      Ref.modify_ (map \x -> if x.entry.id == entry.id then { entry, font: r.font } else x) ui.loaded
-      save entry
-      refresh ui false
+    for_ (A.head item.entry.files) \main -> readSfzAs item.entry.files main program case _ of
+      Left error -> failed error
+      Right r -> do
+        let entry = item.entry { program = program }
+        Ref.modify_ (map \x -> if x.entry.id == entry.id then { entry, font: r.font } else x) ui.loaded
+        save entry
+        refresh ui false
   pure sel
 
 -- | i 番目を 1 つ上と入れ替え、優先順を振り直して保存する

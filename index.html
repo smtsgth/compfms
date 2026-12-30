@@ -33,7 +33,7 @@
       <button id="audioState" class="badge" title="クリックで音声を開始">音声: 未開始</button>
       <!-- 音源の切り替え。SoundFont は、下のボタンで .sf2 か SFZ を開くと選べるようになる (開いたファイルはブラウザに保存し、次回も使える。下の一覧の「×」で消せる) -->
       <label class="inline">音源 <select id="soundSource"><option value="fm">FM 音源</option><option value="sf" id="sfOption" disabled>SoundFont</option></select></label>
-      <label class="filebtn" title="SoundFont (.sf2) か、SFZ とその音声ファイルをまとめて選んで開きます (複数可)。ファイルはこのブラウザの中に保存するだけで、送信しません">SoundFont / SFZ を開く<input type="file" id="fileSf2" accept=".sf2,.sfz,.sfzh,.txt,.wav,.flac,.ogg,.mp3,.aif,.aiff,.m4a" multiple hidden></label>
+      <label class="filebtn" title="SoundFont (.sf2) か、SFZ とその音声ファイルをまとめて選んで開きます (複数可)。ファイルはこのブラウザの中に保存するだけで、送信しません">SoundFont / SFZ を開く (複数可)<input type="file" id="fileSf2" accept=".sf2,.sfz,.sfzh,.txt,.wav,.flac,.ogg,.mp3,.aif,.aiff,.m4a" multiple hidden></label>
       <label class="filebtn" title="SFZ と音声ファイルが入ったフォルダを選んで開きます">SFZ のフォルダ<input type="file" id="fileSfzDir" webkitdirectory multiple hidden></label>
       <label class="inline">音量 <input type="range" id="masterVol" min="0" max="100" value="70"></label>
       <button id="btnPanic" title="全ての音を止める">全消音</button>
@@ -129,7 +129,7 @@
         <div>
           <p>画面上の「SoundFont / SFZ を開く」で <code>.sf2</code> ファイルか SFZ (<code>.sfz</code> と、その音声ファイルをまとめて選びます。「SFZ のフォルダ」ならフォルダごと) を選ぶと、FM 音源のかわりにその音で演奏します (再生・鍵盤・WAV 書き出し)。「音源」でいつでも FM 音源に戻せます。ファイルは付属していないので、ご自身で用意してください (利用条件はファイルごとに確認してください)。</p>
           <p><code>@0</code>〜<code>@127</code> は SoundFont の同じ番号の楽器 (GM の並び)、拡張音色は近い GM 楽器、ドラムは GM のドラムキットになります。「音色編集」での変更は SoundFont には反映されません。ビブラートなどの揺れ (LFO) は SoundFont の指定どおりに付きます。SF3 (圧縮波形) には対応していません。</p>
-          <p>SoundFont と SFZ は、いくつでも開けます。同じ音色が複数にあるときは、「開いている SoundFont / SFZ」の一覧で上にあるものを使います (「↑」で入れ替え、「×」で外します)。SFZ は 1 つが 1 つの音色なので、一覧で割り当てる楽器 (かドラム) を選びます。SFZ の指定は、音域・強さ・ループ・エンベロープ・音量・定位・フィルタなどの主なものに対応し、<code>#include</code> と <code>#define</code> も使えます。</p>
+          <p>SoundFont と SFZ は、いくつでも開けます。ファイル選択ではまとめて選べます (パソコンは Ctrl か Shift を押しながら、スマホは長押しで複数を選びます)。まとめて開いたものは、名前の順に一覧の上に入ります。同じ音色が複数にあるときは、「開いている SoundFont / SFZ」の一覧で上にあるものを使います (「↑」で入れ替え、「×」で外します)。SFZ は 1 つが 1 つの音色なので、一覧で割り当てる楽器 (かドラム) を選びます。SFZ の指定は、音域・強さ・ループ・エンベロープ・音量・定位・フィルタなどの主なものに対応し、<code>#include</code> と <code>#define</code> も使えます。</p>
           <p>開いたファイルはこのブラウザの中に保存し、次に開いたときに自動で読み込みます (使っていた音源も戻ります)。ブラウザの保存データを消したときや、空き容量が足りないときは、開き直してください。</p>
         </div>
       </details>
