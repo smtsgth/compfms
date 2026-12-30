@@ -42,7 +42,7 @@ emptyTrackState = { label: Nothing, midi: Nothing, notes: Map.empty, level: 0.0,
 
 -- | 鍵盤側で鳴らしている音の識別子 (消音する相手を探すのに使う)。
 -- | KNote 鍵盤の音 (ノート番号)、KPad ドラムパッド (ドラム番号)、KPreview 楽譜エディタの試聴 (呼ぶたびに変わる通し番号)
-data HeldKey = KNote Int | KPad Int | KPreview Int
+data HeldKey = KNote Int | KPad Int | KPreview Int | KMidi Int
 
 derive instance Eq HeldKey
 derive instance Ord HeldKey
@@ -84,6 +84,8 @@ type Env =
   -- 画面の更新
   , wake :: Ref.Ref (Effect Unit)
   , onFrame :: Ref.Ref (Effect Unit)
+  -- | MIDI 鍵盤の打鍵を楽譜に入れる処理 (ノート番号、ほかの鍵を押さえているか)。受け付けたら true
+  , midiInput :: Ref.Ref (Int -> Boolean -> Effect Boolean)
   -- 音色エディタ
   , updaters :: Ref.Ref (Array (Effect Unit))
   -- 鍵盤
@@ -133,6 +135,7 @@ newEnv = do
   polyState <- Ref.new Map.empty
   wake <- Ref.new (pure unit)
   onFrame <- Ref.new (pure unit)
+  midiInput <- Ref.new \_ _ -> pure false
   tracks <- Ref.new []
   -- 音色編集の表示を合わせる処理
   updaters <- Ref.new []
@@ -152,7 +155,7 @@ newEnv = do
   songLoaded <- Ref.new []
   onEnd <- Ref.new (pure unit)
   pure
-    { bank, curPatch, clipboard, saveTimer, song, playing, startTime, cursor, stops, loopOffset, timer, uiQueue, polyState, tracks, wake, onFrame, updaters
+    { bank, curPatch, clipboard, saveTimer, song, playing, startTime, cursor, stops, loopOffset, timer, uiQueue, polyState, tracks, wake, onFrame, midiInput, updaters
     , held, voiceLastUse, useCounter, kbdOctave, keyEls, pcHeld, lastKeyState, previewSeq, songDirty, saveSongTimer, lastSel, songLoaded, onEnd
     }
 

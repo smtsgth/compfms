@@ -17,6 +17,8 @@ import Data.Maybe (Maybe(..), fromMaybe)
 import Data.Nullable (toMaybe)
 import Data.Number as N
 import Data.String.CodeUnits as SCU
+import Data.String as S
+import Midi (drumToGM, gmToDrum)
 import Data.Tuple (Tuple(..))
 import Icons as Icons
 import Effect (Effect, foreachE, forE)
@@ -27,6 +29,9 @@ import Synth.Types (keyVoiceStart, numVoices)
 import Util (at, blackKeyShift, blackKeyWidth, clampI, isBlack, kbdColor, kbdHigh, kbdLow, noteName, numStr, storageKeys, toN)
 import Web.Dom as D
 import UiText as Txt
+
+foreign import midiSupported :: Boolean
+foreign import connectMidi :: (Int -> Int -> Int -> Effect Unit) -> (Array String -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 
 -- | ベロシティの欄が読めないときの値 (index.html の初期値と同じ) と最大。音量はベロシティの比を velocityCurve 乗する
 defaultVelocity :: Number
@@ -52,11 +57,80 @@ setupKeyboard env = do
   buildKeyboard env
   buildDrumPads env
   setupPcKeys env
+  setupMidi env
   setupKeyHintMode env
   setupRollControls
   setOctave env =<< Ref.read env.kbdOctave
   D.on' "#octDown" "click" (setOctave env <<< (_ - 1) =<< Ref.read env.kbdOctave)
   D.on' "#octUp" "click" (setOctave env <<< (_ + 1) =<< Ref.read env.kbdOctave)
+
+-- | MIDI のドラムのチャンネル (10 番。0 から数えて 9)
+drumChannel :: Int
+drumChannel = 9
+
+-- | サステインペダルのコントロール番号と、踏んでいるとみなす値の下限
+sustainControl :: Int
+sustainControl = 64
+
+sustainOn :: Int
+sustainOn = 64
+
+-- | MIDI 鍵盤。釦で接続する (ブラウザが許可を尋ねる)。一度つないだら、次に開いたときもつなぐ
+setupMidi :: Env -> Effect Unit
+setupMidi env = do
+  btn <- D.qs "#midiBtn"
+  status <- D.qs "#midiStatus"
+  if not midiSupported then do
+    D.setDisabled btn true
+    D.setText status Txt.midiKbd.unsupported
+  else do
+    pedal <- Ref.new false
+    sustained <- Ref.new ([] :: Array Int) -- 離したが、ペダルで伸ばしている音
+    down <- Ref.new ([] :: Array Int) -- 押さえている鍵
+    let
+      off note = voiceOff env (KMidi note)
+      noteOff note = do
+        Ref.modify_ (A.delete note) down
+        held <- Ref.read pedal
+        if held then Ref.modify_ (\xs -> A.snoc (A.delete note xs) note) sustained else off note
+      drumOfNote note = case A.findIndex (\c -> drumToGM c == note) (SCU.toCharArray Mml.drums) of
+        Just i -> Just i
+        Nothing -> gmToDrum note >>= \c -> A.elemIndex c (SCU.toCharArray Mml.drums)
+      noteOn channel note vel = do
+        others <- Ref.read down
+        Ref.modify_ (\xs -> A.snoc (A.delete note xs) note) down
+        input <- Ref.read env.midiInput
+        -- 楽譜に入れたときは、楽譜のほうで試聴するので、ここでは鳴らさない
+        taken <- input note (not (A.null others))
+        unless taken do
+          off note
+          if channel == drumChannel then for_ (drumOfNote note) \i -> do
+            let id = drumFirst + i
+            p <- fromMaybe (preset id) <$> getPatch env id
+            voiceWith env (KMidi note) id p.note p.pan (Just (Int.toNumber vel))
+          else when (note <= maxNote) do
+            p <- Ref.read env.curPatch
+            voiceWith env (KMidi note) p note centerPan (Just (Int.toNumber vel))
+      message s d1 d2 = do
+        let kind = s / 16
+        if kind == 9 && d2 > 0 then noteOn (s `mod` 16) d1 d2
+        else if kind == 9 || kind == 8 then noteOff d1
+        else when (kind == 11 && d1 == sustainControl) do
+          let on = d2 >= sustainOn
+          Ref.write on pedal
+          unless on do
+            xs <- Ref.read sustained
+            Ref.write [] sustained
+            for_ xs off
+      connect = connectMidi message
+        ( \names -> do
+            D.setText status (if A.null names then Txt.midiKbd.noDevice else S.joinWith "、" names)
+            void $ D.lsSet storageKeys.midi "1"
+        )
+        (\error -> D.setText status (Txt.midiKbd.failed { error }))
+    D.on' "#midiBtn" "click" connect
+    saved <- D.lsGet storageKeys.midi
+    when (toMaybe saved == Just "1") connect
 
 -- | ピアノロールの描き直しの回数 (fps) と高さ。選んだ値は localStorage に覚える
 setupRollControls :: Effect Unit
@@ -102,7 +176,11 @@ allocVoice env = do
 
 -- | key: 押さえているものの識別子。patch/note/pan を指定して鳴らす
 voiceOn :: Env -> HeldKey -> Int -> Int -> Int -> Effect Unit
-voiceOn env key patch note pan = do
+voiceOn env key patch note pan = voiceWith env key patch note pan Nothing
+
+-- | voiceOn と同じ。velocity を指定すると (MIDI 鍵盤)、つまみの代わりにその強さで鳴らす
+voiceWith :: Env -> HeldKey -> Int -> Int -> Int -> Maybe Number -> Effect Unit
+voiceWith env key patch note pan velocity = do
   h <- Ref.read env.held
   unless (Map.member key h) do
     v <- allocVoice env
@@ -113,7 +191,9 @@ voiceOn env key patch note pan = do
       -- 初期化を待つ間に離されていなければ鳴らす
       when (Map.lookup key h2 == Just v) do
         -- 強さは鳴らす瞬間のつまみの値。音の強さとの関係は velocityCurve で曲線にする
-        vel <- D.getNumber defaultVelocity =<< D.qs "#velocity"
+        vel <- case velocity of
+          Just v' -> pure v'
+          Nothing -> D.getNumber defaultVelocity =<< D.qs "#velocity"
         Au.postEvents [ { t: 0.0, on: true, v, note, gain: N.pow (vel / maxVelocity) velocityCurve, pan, patch, modDepth: 0 } ]
 
 -- | 押さえているキーを離して、そのボイスを消音する
@@ -299,6 +379,7 @@ updateKeyboardUI env = do
   held <- Ref.read env.held
   for_ (Map.keys held) case _ of
     KNote n -> Ref.modify_ (Map.insert n kbdColor) nowRef
+    KMidi n -> Ref.modify_ (Map.insert n kbdColor) nowRef
     _ -> pure unit
   now <- Ref.read nowRef
   -- 前の回と比べて、変わった鍵だけ画面を書き換える (毎フレーム呼ばれるため)

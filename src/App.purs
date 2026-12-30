@@ -771,6 +771,7 @@ appApi env mml =
   , patchName: \i -> maybe "?" _.name <$> getPatch env i
   , onSongLoaded: \f -> Ref.modify_ (_ `A.snoc` f) env.songLoaded
   , onFrame: \f -> Ref.write f env.onFrame
+  , onMidiNote: \f -> Ref.write f env.midiInput
   }
 
 -- | 試聴: ms ミリ秒だけ鳴らす。鍵盤と同じボイスを使う。

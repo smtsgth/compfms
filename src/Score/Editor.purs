@@ -36,7 +36,7 @@ import Presets (extFirst, familySize)
 import Score.Editor.Base (Env, curPart, eighth, findLast, getView, loadGlyphFont, melodicCount, modifyPart)
 import Score.Editor.Draw (fitCanvas, render, setupMap, updateSize)
 import Score.Editor.Edit (afterLenChange, changed, deleteSelection, edit, posText, pushUndo, redo, selectPart, setBaseLen, setMode, toggleChord, transposeScope, transposeSel, undo, updateStatus)
-import Score.Editor.Input (followPlayback, lastPitchBefore, onKeyDown, onPointerDown, onPointerMove, onPointerUp, playFrom, restInput, setZoom)
+import Score.Editor.Input (followPlayback, midiNote, lastPitchBefore, onKeyDown, onPointerDown, onPointerMove, onPointerUp, playFrom, restInput, setZoom)
 import Score.Model as SM
 import Score.Model (Score)
 import Util (AppApi, clampI, fmtNum, parseNum, storageKeys, truncI)
@@ -107,6 +107,11 @@ init api = do
   loadGlyphFont (Ref.write true env.mapDirty *> render env)
   fitCanvas env
   api.onFrame (followPlayback env)
+  -- 「MIDI 鍵盤で入力」が入っているときだけ、打鍵を楽譜に入れる
+  midiIn <- D.qs "#scMidiIn"
+  api.onMidiNote \note held -> do
+    on <- D.getChecked midiIn
+    if on then midiNote env note held else pure false
   -- テスト用
   D.setScoreGlobal (_.score <$> Ref.read env.st)
 

@@ -15,6 +15,7 @@ import Data.String.CodeUnits as SCU
 import Data.Tuple (Tuple(..))
 import Effect (Effect)
 import Effect.Ref as Ref
+import Midi (drumToGM)
 import Mml as Mml
 import Presets (keyLayout)
 import Score.Editor.Base (Env, Loc, St, View, clefOf, clefRef, curLen, curPart, drumPos, eighth, extendEnd, findLast, getView, headOff, header, keyedOf, ls, modifyPart, posAt, posOfNote, selected, songEnd, staffH, tpq, whole, xOf, yOfPos)
@@ -646,6 +647,28 @@ inputPitch env st l shift chord = do
       insertNote env st.cursor b { join: false, noUndo: false, keepCursor: false }
       changed env false
       followCursor env
+
+-- | MIDI 鍵盤の打鍵を楽譜に入れる (ノート番号 midi)。chord なら (和音モードか、ほかの鍵を押さえたまま) 直前の音に重ねる。
+-- | 入れたら true
+midiNote :: Env -> Int -> Boolean -> Effect Boolean
+midiNote env midi held = do
+  st <- Ref.read env.st
+  let
+    p = curPart st
+    chord = not p.rhythm && (held || st.chordMode)
+    prevTick = foldl (\m n -> if n.tick < st.cursor && n.tick > m then n.tick else m) (-1.0) p.notes
+    join = chord && prevTick >= 0.0
+    value
+      | p.rhythm = A.findIndex (\c -> drumToGM c == midi) (SCU.toCharArray Mml.drums)
+      | midi >= SM.noteMin && midi <= SM.noteMax = Just midi
+      | otherwise = Nothing
+  case value of
+    Nothing -> pure false
+    Just v -> do
+      insertNote env (if join then prevTick else st.cursor) v { join, noUndo: false, keepCursor: join }
+      changed env false
+      followCursor env
+      pure true
 
 -- | 入力で進んだカーソルが見えるように、楽譜を送る
 followCursor :: Env -> Effect Unit

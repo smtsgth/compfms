@@ -34,7 +34,7 @@ storageKeys
   :: { song :: String, bank :: String, oldBank :: String, polyLimit :: String, soundSource :: String, sheetTitle :: String, sheetComposer :: String
      , playlist :: String, playlists :: String, openLists :: String, listsShown :: String, reading :: String
      , rollFps :: String, rollHeight :: String, keyHint :: String -> String
-     , keyLang :: String, partsOpen :: String, verticalMap :: String
+     , keyLang :: String, partsOpen :: String, verticalMap :: String, midi :: String
      }
 storageKeys =
   -- 再生: 編集中の曲 (MML)、音色バンク、同時発音数の上限、音源 ("fm" か "sf")、楽譜に書く題名と作曲者名の表記
@@ -57,6 +57,8 @@ storageKeys =
   , keyHint: \row -> "fmKbdHint_" <> row
   -- 楽譜: 調の名前の言語、パートの一覧の開閉、右の小地図の表示
   , keyLang: "fmKeyLang"
+  -- 鍵盤: MIDI 鍵盤をつないだことがあるか
+  , midi: "fm.midi"
   , partsOpen: "fmPartsOpen"
   , verticalMap: "fmVMap"
   }
@@ -170,6 +172,8 @@ type AppApi =
   , onSongLoaded :: Effect Unit -> Effect Unit
   -- | 画面の更新のたびに (動いている間は毎フレーム) 呼ぶ処理を登録する
   , onFrame :: Effect Unit -> Effect Unit
+  -- | MIDI 鍵盤の打鍵を受け取る処理を登録する (ノート番号、ほかの鍵を押さえているか)。楽譜に入れたら true
+  , onMidiNote :: (Int -> Boolean -> Effect Boolean) -> Effect Unit
   }
 
 -- | 曲の長さの表示: 秒 → 「3:05」。1 時間以上なら「1:02:03」。0 (長さが分からない曲や空の曲) は何も出さない
