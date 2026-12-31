@@ -292,6 +292,10 @@ limitVoices lim st0 batch = A.foldl step { state: st0, out: [] } batch
       Just x | x.note.start <= n.start -> best
       _ -> Just { v, note: n }) Nothing (Map.toUnfoldable m :: Array (Tuple Int PolyNote))
 
+-- | 繰り返して鳴らす曲の、いちばん短い長さ (秒)
+minLoopSeconds :: Number
+minLoopSeconds = 0.1
+
 -- | 先読みしてワークレットへ時刻指定のイベントを送る
 schedule :: Env -> Effect Unit
 schedule env = playingSong env >>= case _ of
@@ -300,7 +304,8 @@ schedule env = playingSong env >>= case _ of
     sr <- Au.sampleRate
     now <- Au.currentTime
     hidden <- D.docHidden
-    loop <- loopOn
+    -- 極端に短い曲は繰り返さない (先読みの間に何万周も予約して、画面が固まるため)
+    loop <- (_ && song.duration >= minLoopSeconds) <$> loopOn
     start <- Ref.read env.startTime
     c0 <- Ref.read env.cursor
     lo0 <- Ref.read env.loopOffset
