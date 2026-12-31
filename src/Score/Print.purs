@@ -340,7 +340,6 @@ drawSystem sheet c width lastBar sys = do
     stretch = if isLast then min layout.system.maxStretch (room / natural) else room / natural
     right = sys.left + natural * stretch
     placed = (foldl (\acc m -> { x: acc.x + m.width * stretch, out: A.snoc acc.out { m, x: acc.x } }) { x: sys.left, out: [] } sys.bars).out
-    marks = tempoMarks score
     line x y w h = D.fillRect c x y w h
   -- 段の左端の縦線 (パートが 2 つ以上のとき、全部の五線をつなぐ)
   case A.head sys.rows, A.last sys.rows of
@@ -371,6 +370,16 @@ drawSystem sheet c width lastBar sys = do
         line (xEnd - 5.0) (y - staffSpan) barLineW barLineH
         line (xEnd - 2.5) (y - staffSpan) 2.5 barLineH
       else line (xEnd - 0.5) (y - staffSpan) barLineW barLineH
+  drawSystemMarks sheet c names stretch placed sys
+
+-- | 段の上の文字: 最初の小節の番号 (最初の段は除く)、区切りの名前、テンポ。
+-- | names は五線の左端の x、stretch は段の幅に合わせる横の倍率、placed はこの段の小節とその x
+drawSystemMarks :: Sheet -> D.Ctx -> Number -> Number -> Array { m :: Measured, x :: Number } -> System -> Effect Unit
+drawSystemMarks sheet c names stretch placed sys = do
+  let
+    score = sheet.score
+    t0 = maybe 0.0 _.bar.b0 (A.head sys.bars)
+    marks = tempoMarks score
   -- 段の上に、最初の小節の番号とテンポ
   for_ (A.head placed) \{ m } -> unless sys.first do
     D.setFont c (uiFont "9px")

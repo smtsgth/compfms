@@ -12,6 +12,7 @@
 内蔵曲の読みと作曲者は src/Songs/index.json に直接書く (このスクリプトでは扱わない)。"""
 import json, os, re, sys
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
+# tools/data/ の表を読む
 def table(name): return json.load(open(os.path.join(DATA, name), encoding='utf8'))
 
 READINGS = table('readings.json')
@@ -53,6 +54,7 @@ def lib_reading(group, name):
     comp = COMPOSERS.get(composer_of_lib(group), {}).get('reading', '')
     return hira(r + (' ' + comp if comp else ''))
 
+# 一覧の曲に読みを付けて書き直す (check なら書かずに、付く読みを表示するだけ)
 def main(check):
     idx = json.load(open('songs/index.json'))
     if check:

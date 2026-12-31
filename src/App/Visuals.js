@@ -5,6 +5,7 @@ const UNKNOWN_LEN = 0.1; // 消音がまだ分からない音の長さ (秒)
 const FRAME_SLACK_MS = 4; // 画面の更新の間隔のゆらぎで、1 回飛ばしてしまわないための余裕
 // 強弱を濃さで表す: 音量 v15 がいちばん濃く、SHADE_RANGE_DB 以上小さい音は SHADE_MIN の濃さ
 const SHADE_RANGE_DB = 28, SHADE_MIN = 0.22;
+// ピアノロールの音の色を、強さに応じた濃さにする
 const shadeOf = (gain) => SHADE_MIN + (1 - SHADE_MIN) * Math.max(0, Math.min(1, 1 + 20 * Math.log10(gain || 1e-6) / SHADE_RANGE_DB));
 const JUMP_SEC = 0.2; // これ以上進んでいたら、間引かずにすぐ描く
 const MIDI_NOTES = 128; // ノート番号の数
@@ -58,6 +59,7 @@ let lastEl = -1, lastW = 0, lastH = 0, lastKey = '', frameId = 0, skip = 0;
 let xs = null, ws = null, blk = null;
 let redraw = () => {}; // 直前と同じ内容で描き直す (大きさが変わったとき・画面に戻ってきたとき)
 
+// ピアノロールを 1 秒に描き直す回数を変える
 export const setRollFps = (fps) => () => { frameMs = 1000 / fps; };
 
 // ピアノロールを 1 回描く。style は鍵の形 (黒鍵かの判定と、黒鍵の位置・幅の比) と色 (bg・octaveLine)、low〜high は鍵盤の範囲 (ノート番号)。

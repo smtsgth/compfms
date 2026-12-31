@@ -23,6 +23,7 @@ if (!(tolerance > 0) || !args.length) {
 
 // テンポの指定 (t120.5 など)。コメントと # の行は対象にしない
 const tempoCommand = /(?<![A-Za-z0-9_.+-])t(\d+(?:\.\d+)?) ?/g;
+// 曲の本文の行か (見出し・コメント・空行でない)
 const isBody = (line) => !/^\s*[;#]/.test(line);
 
 /** 残す折れ点の番号。points は [{ tick, time }] (位置の順) */

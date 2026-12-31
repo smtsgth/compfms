@@ -5,7 +5,9 @@ import { idbRequest, reason } from '../../src/Web/idb.js';
 const KEY = 'compfms.library.v1';
 const DB = 'compfms-library', STORE = 'songs';
 
+// 保存から読んだ値が文字列でないとき (壊れた保存や、手で直した JSON) は、空にする
 const str = (v) => (typeof v === 'string' ? v : '');
+// 曲の情報を、決まった項目だけの形にそろえる
 const info = (v) => ({ name: str(v.name), composer: str(v.composer), group: str(v.group), reading: str(v.reading) });
 // 保存や読み込んだ JSON の形をそろえる (壊れた要素は飛ばす)
 const clean = (v) => {
@@ -17,12 +19,14 @@ const clean = (v) => {
   };
 };
 
+// 追加・削除・変更の一覧を読み書きする (本文は別に、曲ごとに IndexedDB に置く)
 export const loadLibrary = () => {
   try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return clean(null); }
 };
 export const storeLibrary = (lib) => () => {
   try { localStorage.setItem(KEY, JSON.stringify(lib)); return true; } catch { return false; }
 };
+// 追加した曲の、重ならない id
 export const newId = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 // 追加した曲の置き場で、run(置き場) の操作をする
@@ -31,6 +35,7 @@ const request = (mode, run) => idbRequest(DB, STORE, mode, run);
 const report = (promise, ok, ng) => {
   promise.then((v) => ok(v)(), (e) => ng(reason(e))());
 };
+// 追加した曲の本文を、IndexedDB に読み書きする
 export const getText = (id) => (ok) => (ng) => () => {
   report(request('readonly', (s) => s.get(id)).then((v) => { if (typeof v !== 'string') throw new Error(id); return v; }), ok, ng);
 };

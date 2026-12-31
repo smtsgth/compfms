@@ -14,6 +14,7 @@ index = json.load(open(os.path.join(songs, 'index.json'), encoding='utf8'))
 originals = [e for e in index if e['composer'] == 'オリジナル・テスト']
 index = [e for e in index if e['composer'] != 'オリジナル・テスト']
 
+# tools/data/ の表を読む
 def table(name): return json.load(open(os.path.join(root, 'tools', 'data', name), encoding='utf8'))
 # 出典名 → (見出し, 説明, リンク, 権利)。出典名の最初の言葉 (空白の前まで) を、MML の先頭コメントから探す
 SOURCES = {k: (s['title'], s['content'], s['url'], s['rights']) for k, s in table('sources.json').items()}

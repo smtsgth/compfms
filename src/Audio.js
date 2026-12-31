@@ -15,6 +15,7 @@ import wasmScalar from '../engine.wasm';
 export const newAudioContext = () => new AudioContext({ latencyHint: 'interactive' });
 // オフライン (WAV 書き出し用) のコンテキスト。チャンネル数・長さ (サンプル)・サンプルレート。実時間ではなく、できるだけ速く計算する
 export const newOfflineContext = (channels) => (length) => (rate) => () => new OfflineAudioContext(channels, length, rate);
+// AudioContext の状態・現在の時刻・サンプリング周波数と、出力先
 export const ctxState = (ctx) => () => ctx.state;
 // 音声を始める (ブラウザはユーザー操作の後でないと音を出せないので、操作の中で呼ぶ)
 export const resume = (ctx) => () => { ctx.resume(); };
@@ -64,6 +65,7 @@ export const newWorkletNode = (ctx) => (name) => (channels) => (engineTitle) => 
 export const postMessage = (node) => (msg) => () => { node.port.postMessage(msg); };
 // 音量のノード
 export const newGain = (ctx) => () => ctx.createGain();
+// 節の接続と、値の読み出し (どれもブラウザの API をそのまま呼ぶ)
 export const gainParam = (node) => node.gain;
 // コンプレッサー (音が大きすぎて割れるのを抑える) のノード
 export const newCompressor = (ctx) => () => ctx.createDynamicsCompressor();

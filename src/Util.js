@@ -7,6 +7,7 @@ export const codeAt = (i) => (s) => (i >= 0 && i < s.length ? s.charCodeAt(i) : 
 // css/style.css の :root で定義した変数 (--name) の値を読む。canvas に描く色はここから取る。
 // 一度読んだ値は覚えておく。画面の無い所 (音源のワークレットや Node) では "" にする
 const cssValues = new Map();
+// CSS の変数の値 (色は CSS で決めて、canvas の描画でも同じものを使う)
 export const cssVar = (name) => {
   let v = cssValues.get(name);
   if (v === undefined) {

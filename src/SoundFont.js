@@ -1,6 +1,7 @@
 // SoundFont 再生で使う、ブラウザの機能への薄い接続。どの波形をどう鳴らすかは SoundFont.purs が決める
 import { idbRequest, reason } from '../../src/Web/idb.js';
 
+// DataView からの読み取り。SF2 の数値はすべて下の桁が先 (リトルエンディアン) なので、第 2 引数は true
 export const byteLength = (view) => view.byteLength;
 export const u8 = (view) => (i) => view.getUint8(i);
 export const i8 = (view) => (i) => view.getInt8(i);
@@ -108,7 +109,7 @@ const readAudio = async ({ file, start, frames, rate }) => {
   for (let c = 0; c < whole.numberOfChannels; c++) buffer.getChannelData(c).set(whole.getChannelData(c).subarray(start, start + length));
   return buffer;
 };
-const loadSample = (cache, sample) => {
+const loadSample = (cache, sample) => { // 返すのは、読み終わりを待てる Promise
   const { key } = sample;
   let job = cache.loading.get(key);
   if (!job) {
@@ -314,13 +315,17 @@ export const loadEntries = (ok) => () => {
     ok(list.sort((a, b) => a.order - b.order))();
   }, () => {});
 };
+// 保存を 1 件消す
 export const removeEntry = (id) => (ok) => (ng) => () => {
   withStore('readwrite', (s) => s.delete(id), () => ok(), (e) => ng(e)());
 };
+// 保存の鍵にする、重ならない id (時刻と乱数)
 export const newEntryId = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 // ---- SFZ (テキストで書いた鳴らし方と、別々の音声ファイル)
+// 道筋の最後の名前 (ファイル名)
 const baseName = (path) => path.slice(path.lastIndexOf('/') + 1);
+// ファイルの道筋を比べられる形にする (区切りを / にそろえ、小文字にする。SFZ は Windows で作られることが多い)
 const normalizePath = (path) => path.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/').toLowerCase();
 // 音名 (c4 = 60、c#3、db3) か数字を、鍵の番号にする
 const keyNumber = (v) => {
@@ -423,6 +428,32 @@ const usable = (regions) => {
     && Number(r.seq_position ?? 1) === 1 && Number(r.lorand ?? 0) === 0
     && (r.sw_last === undefined || keyNumber(r.sw_last) === chosen));
 };
+// <region> の指定 r (名前と値の表) を、波形 data とその見出しから読んだ info を合わせて、SoundFont.purs が受け取る形にする。
+// 指定がないものは、SFZ の決まりの既定値 (ループは、指定がなければ波形ファイルに書かれた位置)。
+// 長さの単位は秒、音量は dB、位置はサンプル数で、SF2 の単位への変換は SoundFont.purs が行う
+const toRegion = (r, data, info) => {
+  const num = (name, fallback) => (r[name] !== undefined && Number.isFinite(Number(r[name])) ? Number(r[name]) : fallback);
+  const key = (name, fallback) => (r[name] !== undefined ? keyNumber(r[name]) : fallback);
+  const fixed = r.key !== undefined ? keyNumber(r.key) : undefined;
+  const loopStart = num('loop_start', num('loopstart', info.loopStart));
+  const loopEnd = r.loop_end !== undefined || r.loopend !== undefined ? num('loop_end', num('loopend', 0)) + 1 : info.loopEnd;
+  const mode = r.loop_mode ?? r.loopmode ?? (info.loopEnd > 0 ? 'loop_continuous' : 'no_loop');
+  return {
+    data, rate: info.rate, frames: Math.min(info.frames, num('end', info.frames - 1) + 1),
+    offset: num('offset', 0), loopStart, loopEnd,
+    loop: mode.startsWith('loop') && loopEnd > loopStart && loopStart >= 0, oneShot: mode === 'one_shot',
+    keyLo: key('lokey', fixed ?? 0), keyHi: key('hikey', fixed ?? 127),
+    velLo: num('lovel', 0), velHi: num('hivel', 127),
+    root: key('pitch_keycenter', fixed ?? 60),
+    tune: num('tune', num('pitch', 0)), transpose: num('transpose', 0), keytrack: num('pitch_keytrack', 100),
+    volume: num('volume', 0) + num('group_volume', 0), pan: num('pan', 0),
+    delay: num('ampeg_delay', 0), attack: num('ampeg_attack', 0), hold: num('ampeg_hold', 0),
+    decay: num('ampeg_decay', 0), sustain: num('ampeg_sustain', 100), release: num('ampeg_release', 0),
+    cutoff: num('cutoff', 0), resonance: num('resonance', 0),
+    // 同じ組の音どうしを止める指定 (off_by) は、SoundFont の排他クラスにする
+    exclusive: r.off_by !== undefined && r.off_by === r.group ? num('group', 0) : 0,
+  };
+};
 // files ([{ path, data }]) の中の SFZ を読み、鳴らし方の一覧を ok に渡す。だめなら ng(理由の名前)
 export const readSfz = (files) => (ok) => (ng) => () => {
   (async () => {
@@ -440,27 +471,7 @@ export const readSfz = (files) => (ok) => (ng) => () => {
       if (!data) { missing += 1; continue; }
       let info = infos.get(data);
       if (!info) infos.set(data, info = await audioInfo(data));
-      const num = (name, fallback) => (r[name] !== undefined && Number.isFinite(Number(r[name])) ? Number(r[name]) : fallback);
-      const key = (name, fallback) => (r[name] !== undefined ? keyNumber(r[name]) : fallback);
-      const fixed = r.key !== undefined ? keyNumber(r.key) : undefined;
-      const loopStart = num('loop_start', num('loopstart', info.loopStart));
-      const loopEnd = r.loop_end !== undefined || r.loopend !== undefined ? num('loop_end', num('loopend', 0)) + 1 : info.loopEnd;
-      const mode = r.loop_mode ?? r.loopmode ?? (info.loopEnd > 0 ? 'loop_continuous' : 'no_loop');
-      out.push({
-        data, rate: info.rate, frames: Math.min(info.frames, num('end', info.frames - 1) + 1),
-        offset: num('offset', 0), loopStart, loopEnd,
-        loop: mode.startsWith('loop') && loopEnd > loopStart && loopStart >= 0, oneShot: mode === 'one_shot',
-        keyLo: key('lokey', fixed ?? 0), keyHi: key('hikey', fixed ?? 127),
-        velLo: num('lovel', 0), velHi: num('hivel', 127),
-        root: key('pitch_keycenter', fixed ?? 60),
-        tune: num('tune', num('pitch', 0)), transpose: num('transpose', 0), keytrack: num('pitch_keytrack', 100),
-        volume: num('volume', 0) + num('group_volume', 0), pan: num('pan', 0),
-        delay: num('ampeg_delay', 0), attack: num('ampeg_attack', 0), hold: num('ampeg_hold', 0),
-        decay: num('ampeg_decay', 0), sustain: num('ampeg_sustain', 100), release: num('ampeg_release', 0),
-        cutoff: num('cutoff', 0), resonance: num('resonance', 0),
-        // 同じ組の音どうしを止める指定 (off_by) は、SoundFont の排他クラスにする
-        exclusive: r.off_by !== undefined && r.off_by === r.group ? num('group', 0) : 0,
-      });
+      out.push(toRegion(r, data, info));
     }
     if (out.length === 0) return () => ng(missing ? 'noSamples' : 'broken')();
     // used はこの SFZ が使ったファイル (main が先頭)。保存するのはこれだけ

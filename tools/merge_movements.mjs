@@ -22,6 +22,44 @@ const effective = (p, n) => ({
   q: n.q < 0 ? p.q : n.q,
 });
 
+// 楽章の楽譜 s の音を、位置を at だけ後ろへずらして parts に足し、足した音の終わりの位置を返す。
+// パートは、楽器が同じものを順に使う。足りなければ新しく作る (parts を書き換える)
+function appendParts(parts, s, at, id) {
+  const used = new Set();
+  let end = s.endTick;
+  for (const p of s.parts) {
+    if (!p.notes.length) continue;
+    const same = (q) => q.rhythm === p.rhythm && (p.rhythm || q.patch === p.patch);
+    let k = parts.findIndex((q, i) => !used.has(i) && same(q));
+    if (k < 0) {
+      const room = p.rhythm || parts.filter((q) => !q.rhythm).length < maxMelodic;
+      // パートがいっぱいのときは、空いているメロディのパートを借りる (音色は音符ごとに書かれる)
+      k = room ? -1 : parts.findIndex((q, i) => !used.has(i) && !q.rhythm);
+      if (!room && k < 0) throw new Error(`${id}: パートが足りない`);
+    }
+    if (k < 0) { k = parts.length; parts.push({ ...p, notes: [] }); }
+    used.add(k);
+    const to = parts[k];
+    if (to.clef !== p.clef) to.clef = 'auto';
+    for (const n of p.notes) {
+      const v = effective(p, n);
+      const note = { ...n, tick: n.tick + at, vol: SM.override(to.vol)(v.vol) };
+      if (!p.rhythm) {
+        Object.assign(note, {
+          patch: SM.override(to.patch)(v.patch),
+          pan: SM.override(to.pan)(v.pan),
+          modDepth: SM.override(to.modDepth)(v.modDepth),
+          q: !n.slur && v.q !== to.q ? v.q : -1,
+        });
+      }
+      to.notes.push(note);
+      end = Math.max(end, n.tick + n.len);
+    }
+  }
+  return end;
+}
+
+// 一覧の 1 件 (楽章の並び) を、区切り付きの 1 曲にして songs/ に書く
 function merge(item) {
   const movements = item.parts.map((m) => {
     const text = fs.readFileSync(path.join(songs, m.file), 'utf8');
@@ -29,7 +67,7 @@ function merge(item) {
     if (r.errors.length) throw new Error(`${m.file}: ${r.errors[0]}`);
     return { ...m, score: r.score, comments: text.split('\n').filter((l) => l.startsWith(';')) };
   });
-  const first = movements[0].score;
+  const first = movements[0].score; // 曲の始めの拍子と調
   const parts = [];
   const tempos = [];
   const sections = [];
@@ -39,37 +77,7 @@ function merge(item) {
     const bar = SM.barTicksOf(s.meter);
     if (mi > 0) sections.push({ tick: at, num: s.meter.num, den: s.meter.den, key: s.key._1 ?? 0, name: m.title });
     for (const t of s.tempos) tempos.push({ tick: t.tick + at, bpm: t.bpm });
-    const used = new Set();
-    let end = s.endTick;
-    for (const p of s.parts) {
-      if (!p.notes.length) continue;
-      const same = (q) => q.rhythm === p.rhythm && (p.rhythm || q.patch === p.patch);
-      let k = parts.findIndex((q, i) => !used.has(i) && same(q));
-      if (k < 0) {
-        const room = p.rhythm || parts.filter((q) => !q.rhythm).length < maxMelodic;
-        // パートがいっぱいのときは、空いているメロディのパートを借りる (音色は音符ごとに書かれる)
-        k = room ? -1 : parts.findIndex((q, i) => !used.has(i) && !q.rhythm);
-        if (!room && k < 0) throw new Error(`${item.id}: パートが足りない`);
-      }
-      if (k < 0) { k = parts.length; parts.push({ ...p, notes: [] }); }
-      used.add(k);
-      const to = parts[k];
-      if (to.clef !== p.clef) to.clef = 'auto';
-      for (const n of p.notes) {
-        const v = effective(p, n);
-        const note = { ...n, tick: n.tick + at, vol: SM.override(to.vol)(v.vol) };
-        if (!p.rhythm) {
-          Object.assign(note, {
-            patch: SM.override(to.patch)(v.patch),
-            pan: SM.override(to.pan)(v.pan),
-            modDepth: SM.override(to.modDepth)(v.modDepth),
-            q: !n.slur && v.q !== to.q ? v.q : -1,
-          });
-        }
-        to.notes.push(note);
-        end = Math.max(end, n.tick + n.len);
-      }
-    }
+    const end = appendParts(parts, s, at, item.id);
     // 次の楽章は小節の頭から。終わりとの間が 1 拍より短いときは、1 小節あける
     let len = Math.ceil(end / bar) * bar;
     if (len - end < tpq) len += bar;

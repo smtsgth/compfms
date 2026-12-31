@@ -10,6 +10,7 @@ export const layout = layoutData;
 
 // ================================================================== 共通
 const latin1 = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0)); // 文字コードが 255 までの文字列 → バイト列
+// バイト列を、圧縮などの変換 (stream) に通して受け取る
 const pipe = async (data, stream) => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer());
 
 // ================================================================== PDF
@@ -37,10 +38,12 @@ const parseFont = (font) => {
 
 // PDF のどの閲覧ソフトにもある書体 (埋め込まなくてよい)。順に F1, F2, … の名前で使う
 const BASE_FONTS = ['Helvetica', 'Helvetica-Bold', 'Times-Roman', 'Times-Bold', 'Times-Italic'];
+// 書体の指定を、PDF の基本の書体の番号にする (下で定義する並びの順)
 const baseFont = (f) => (f.serif ? (f.italic ? 5 : f.bold ? 4 : 3) : f.bold ? 2 : 1);
 
 // 文字の幅を測るための、画面に出さない canvas
 let measurer;
+// 文字列の幅を、ブラウザの描画と同じ方法で測る
 const measure = (css, s) => {
   measurer ??= document.createElement('canvas').getContext('2d');
   measurer.font = css;
@@ -48,6 +51,7 @@ const measure = (css, s) => {
 };
 const cssOf = (f, size) => `${f.italic ? 'italic ' : ''}${f.bold ? 'bold ' : ''}${size}px ${f.serif ? '"Times New Roman", Times, serif' : 'Helvetica, Arial, sans-serif'}`;
 
+// 記号の書体の文字 (私用領域) だけでできているか
 const isGlyph = (s) => s !== '' && [...s].every((c) => c >= '\ue000' && c <= '\uf8ff');
 // WinAnsi (PDF の基本の書体の文字コード) で、Unicode と番号が違う文字。引用符・ダッシュなど、曲の原題に出てくるものだけ
 const WIN_ANSI = { '„': '\x84', '…': '\x85', 'Œ': '\x8c', '‘': '\x91', '’': '\x92', '“': '\x93', '”': '\x94', '–': '\x96', 'œ': '\x9c' };
@@ -134,6 +138,7 @@ class PdfContext {
     this.put({ font: `/${name} ${n2(f.size)} Tf`, at: `1 0 0 -1 ${n2(x)} ${n2(y)} Tm`, text, glyph: name === 'FG' });
   }
 }
+// 次のページを始める
 export const newPage = (c) => () => c.newPage();
 
 // 日本語も入る、文書情報の文字列 (UTF-16)
@@ -206,6 +211,7 @@ const buildPdf = async (meta, ctx) => {
   return new Blob(chunks, { type: 'application/pdf' });
 };
 
+// PDF を作る。draw がページを描き、できた Blob を onDone に渡す
 export const makePdfImpl = (meta) => (draw) => (onDone) => (onError) => () => {
   (async () => {
     // 記号の幅を測るので、フォントの読み込みを待つ (Base.js が登録する)
@@ -219,6 +225,7 @@ export const makePdfImpl = (meta) => (draw) => (onDone) => (onError) => () => {
 // ================================================================== ZIP
 // 検査値 (CRC-32) の表
 const CRC = Uint32Array.from({ length: 256 }, (_, i) => { for (let k = 0; k < 8; k++) i = i & 1 ? 0xedb88320 ^ (i >>> 1) : i >>> 1; return i; });
+// ZIP に書く CRC-32 (CRC は 256 通りを先に計算した表)
 const crc32 = (u8) => { let c = -1; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
 
 // ふつうの ZIP で扱える大きさの上限 (4 GB。位置と大きさを 32 ビットで書くため)
@@ -254,6 +261,7 @@ const zip = async (files, compress) => {
   }
   return new Blob([...body, ...index, words([0x06054b50, 4], [0, 4], [files.length, 2], [files.length, 2], [indexSize, 4], [at, 4], [0, 2])], { type: 'application/zip' });
 };
+// files をまとめて ZIP にする (compress が真なら圧縮する)
 export const zipImpl = (files) => (compress) => (onDone) => (onError) => () => {
   zip(files, compress).then((b) => onDone(b)(), (e) => onError(String(e?.message ?? e))());
 };

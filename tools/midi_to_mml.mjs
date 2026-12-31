@@ -15,6 +15,7 @@ const SM = await import(root + '/output-es/Score.Model/index.js');
 const args = process.argv.slice(2);
 // --reset のような印と、--credit "文言" のような値つきの指定を読む。残り (--credit の値を除く) が 3 つの引数
 const flag = (name) => args.includes(name);
+// 値を取る指定 (--credit "文言") の値
 const option = (name, d) => (args.includes(name) ? args[args.indexOf(name) + 1] : d);
 const [listFile, src, dst] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1] === '--credit'));
 if (!listFile || !src || !dst) {

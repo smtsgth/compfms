@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+// リポジトリの中のファイルを読む
 const read = (file) => readFileSync(root + file, 'utf8');
 const RECORD = 'tools/data/test_songs.json'; // 内蔵曲の記録: ファイル名 → [曲の中身, 演奏データ, MML, MIDI, MIDI の読み直し, MusicXML] の要約値
 const BUNDLE = root + 'output-es/test-bundle.mjs';
@@ -30,6 +31,7 @@ const BUNDLE = root + 'output-es/test-bundle.mjs';
 if (isMainThread) await main();
 else await runSongs(workerData);
 
+// 出力のモジュールをまとめて読み込み、4 種類の比較を順に行う
 async function main() {
   // output-es のモジュールは .txt (字形データ) も読むので、アプリと同じ esbuild で 1 つにまとめてから読み込む
   const { build } = await import('esbuild');

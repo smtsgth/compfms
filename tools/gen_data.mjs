@@ -23,6 +23,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
+// リポジトリの根からの道筋 p の URL
 const file = (p) => new URL(p, root);
 // 改行は LF にそろえる (Windows で編集すると CR+LF になることがある)
 const readText = (p) => readFileSync(file(p), 'utf8').replace(/\r\n?/g, '\n');
@@ -369,6 +370,7 @@ const LENGTHS = {
   'names.keysEn': 15,
   'names.keysDe': 15,
 };
+// PureScript の項目名にできる綴りか
 const isName = (k) => /^[a-z][A-Za-z0-9]*$/.test(k);
 // PureScript の文字列の書き方 (\\ \" \n)。HTML に入れる所があるので < と & は使えない
 const literal = (where, text) => {

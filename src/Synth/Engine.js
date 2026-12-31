@@ -5,6 +5,7 @@
 
 // 全ボイスの状態の配列 / 1 ブロックの最大サンプル数
 export const wasmState = (w) => w.st;
+// WebAssembly で 1 回に計算できるサンプル数
 export const wasmCapacity = (w) => w.cap;
 
 // 表をメモリへ写す。x.EXP / x.ROUT / x.TAB は WebAssembly のメモリの中の、それぞれの表を置く場所 (バイト位置。wasm/gen.mjs の配置)。

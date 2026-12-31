@@ -12,6 +12,7 @@
 import json, os, re
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
+# tools/data/ の表を読む
 def table(name): return json.load(open(os.path.join(DATA, name), encoding='utf8'))
 COMPOSERS = {c: (v['original'], v['english']) for c, v in table('composers.json').items()}
 TITLES = table('titles.json')
@@ -46,6 +47,7 @@ def movement(n, lang):
     return {'de': f'{n}. Satz', 'fr': f"{n}{'er' if n == 1 else 'e'} mouvement", 'en': f'{ordinal(n)} movement'}[lang]
 # 空の部分を除いて、「, 」か空白でつなぐ
 def join(*xs): return ', '.join(x for x in xs if x)
+# 空の部分を除いて、空白でつなぐ
 def spaced(*xs): return ' '.join(x for x in xs if x)
 def after(text, word):
     """「第 3 楽章」のような番号を取り出す (word は「楽章」など)"""
