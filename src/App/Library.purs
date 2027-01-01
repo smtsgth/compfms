@@ -1,11 +1,11 @@
--- | 曲の一覧と、内蔵曲の追加・削除・曲情報の変更 (曲の管理)。
+-- | 曲の一覧と、内蔵曲の追加・削除・曲情報の変更 (収録曲管理)。
 -- |   サーバーのない静的なサイトなので、変更はこのブラウザに保存し、一覧を作るときに内蔵曲に重ねる。
 -- |   書き出した JSON を読み込めば、ほかの端末にも同じ変更を反映できる。
 -- |
 -- | このモジュールの中身
 -- |   前半: 保存する内容の型と、保存の操作 (実体は Library.js)
 -- |   中ほど: 一覧の組み立て (items と setupSongList)
--- |   後半: 「曲の管理」の操作 (setupLibrary)
+-- |   後半: 「収録曲管理」の操作 (setupLibrary)
 module App.Library
   ( Catalog, Source(..), Item, itemText, setupSongList, setupLibrary
   ) where
@@ -153,9 +153,9 @@ fillList songSel pk list = do
     D.addOption g name value
     SP.addEntry pk { composer, group, name, reading, seconds, value }
 
--- ---------------------------------------------------------------- 曲の管理
+-- ---------------------------------------------------------------- 収録曲管理
 
--- | 曲の管理の操作が使うもの。target は入力欄で変えている曲 (Nothing は追加)、
+-- | 収録曲管理の操作が使うもの。target は入力欄で変えている曲 (Nothing は追加)、
 -- | onAdded は追加した曲を選んだあとに呼ぶ (MML 欄の内容の自動保存)
 type Manager =
   { env :: Env
@@ -167,7 +167,7 @@ type Manager =
   , onAdded :: Effect Unit
   }
 
--- | 「曲の管理」のボタンと入力欄に操作を付ける
+-- | 「収録曲管理」のボタンと入力欄に操作を付ける
 setupLibrary :: Env -> Catalog -> D.Element -> SP.Picker -> Effect Unit -> Effect Unit
 setupLibrary env catalog songSel picker onAdded = do
   dialog <- D.qs "#songEditDlg"

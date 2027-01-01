@@ -3,9 +3,9 @@
 ブラウザで動く 4 オペレータ FM 音源と MML プレイヤーです。音源エンジンを含め、すべて PureScript で書かれています。
 ビルド済みの `dist/app.js` をリポジトリに入れてあるので、動かすだけならビルドは不要です。
 
-## 曲の管理
+## 収録曲管理
 
-再生の欄の「曲の管理」で、曲の追加 (MML 欄の内容)、曲情報 (曲名・作曲者・グループ・読み) の変更、削除ができます。変更はブラウザに保存され、JSON に書き出してほかの端末で読み込めます (仕組みは `src/App/Library.purs`)。
+再生の欄の「収録曲管理」で、曲の追加 (MML 欄の内容)、曲情報 (曲名・作曲者・グループ・読み) の変更、削除ができます。変更はブラウザに保存され、JSON に書き出してほかの端末で読み込めます (仕組みは `src/App/Library.purs`)。
 
 ## MIDI 鍵盤
 
@@ -135,7 +135,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/App/Player.purs` | MML プレイヤー (先読みスケジューラ・トラックモニタ)、WAV 書き出し |
 | `src/App/PatchEditor.purs` | 音色エディタ (パラメータ、アルゴリズム図、エンベロープ図) と、音色を選ぶダイアログ |
 | `src/App/Visuals.purs` / `.js` | オシロスコープ (大きさが変わったときだけ測り、無音が続く間は描き直さない) とピアノロール |
-| `src/App/SongPicker.purs` | タブ付きの曲選択画面 (「曲を選ぶ…」ボタン。上段は作曲者、下段はその作曲者のグループ。曲名・読み・作曲者で絞り込み。曲の長さも表示。読みの表示は「読み」の釦で切り替え) と曲リスト (プレイリスト。先頭の「★ 曲リスト」タブ。曲の ＋ または「このタブの曲を全て追加」で追加、行の ⠿ をドラッグまたは ▲▼ で並べ替え、🔀 でシャッフル、✕ で削除。ブラウザに保存。「名前を付けて保存」で複数の曲リストを名前付きで残せる。「JSON で書き出す」「JSON を読み込む」でファイルにも保存・復元できる。保存した曲リストや JSON は「追加で読み込む」でいまのリストの後ろに足せる。「リスト再生」で続けて再生) |
+| `src/App/SongPicker.purs` | タブ付きの曲選択画面 (「収録曲…」ボタン。上段は作曲者、下段はその作曲者のグループ。曲名・読み・作曲者で絞り込み。曲の長さも表示。読みの表示は「読み」の釦で切り替え) と曲リスト (プレイリスト。先頭の「★ 曲リスト」タブ。曲の ＋ または「このタブの曲を全て追加」で追加、行の ⠿ をドラッグまたは ▲▼ で並べ替え、🔀 でシャッフル、✕ で削除。ブラウザに保存。「名前を付けて保存」で複数の曲リストを名前付きで残せる。「JSON で書き出す」「JSON を読み込む」でファイルにも保存・復元できる。保存した曲リストや JSON は「追加で読み込む」でいまのリストの後ろに足せる。「リスト再生」で続けて再生) |
 | `tools/make_readings.py` | `songs/index.json` の、まだ読み (`reading`) か作曲者のない曲に書き足す。すでにある読みは書き換えない (`--check` で漢字の残りと表との違いを確かめる。内蔵曲の分は `src/Songs/index.json` に直接書く) |
 | `tools/make_titles.py` | `songs/titles.json` (曲名・作曲者名の原題と英語。楽譜の PDF / TeX で使う) を作る。クラシック曲を足したら `tools/data/titles.json` に題名を書き足して実行する |
 | `tools/data/` | 上の 2 つと `make_credits.py` が使う表。`composers.json` 作曲者 (読み・正式名・生没年・原名・英語)、`readings.json` 曲名の言葉の読み、`titles.json` 原題と英語の題、`sources.json` 出典と権利。ほかに `corpus.json` (`corpus_to_midi.py` が取り出す曲) 、`test_songs.json` (`test.mjs` が比べる内蔵曲の記録) |
@@ -145,7 +145,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/Synth/Engine.purs` / `.js` | FM 音源エンジン (エンベロープ・アルゴリズム・LFO・予約の処理)。ボイスの計算 (`render`) は、WebAssembly が使えるときはそちらに任せる (その接続もここにある) |
 | `wasm/` | WebAssembly の音源。`gen.mjs` が `Engine.purs` の `render` を写した AssemblyScript を生成する (詳しくは `wasm/README.md`) |
 | `bench/wasm/` | JS 版と WebAssembly 版の速度比べ (`npm run bench:wasm`) |
-| `src/App/Library.purs` / `.js` | 曲の一覧と「曲の管理」(内蔵曲の追加・削除・曲情報の変更と、その保存) |
+| `src/App/Library.purs` / `.js` | 曲の一覧と「収録曲管理」(内蔵曲の追加・削除・曲情報の変更と、その保存) |
 | `src/Web/idb.js` | IndexedDB の共通の操作 (追加した曲と、開いた SoundFont の保存) |
 | `src/App/Soundfonts.purs` | 開いた SoundFont / SFZ の一覧 (重ねる順・SFZ の割り当て・保存) |
 | `tools/test.mjs` | アプリの計算部分のテスト (MML・楽譜・MIDI・MusicXML・SoundFont)。画面の動作は含まない |
@@ -232,7 +232,7 @@ R l8 [BH H SH H BH BH SH H]2
 
 ## Acid Jazz のオリジナル曲 (`songs/aj-*.mml`)
 
-曲を選ぶ画面の「オリジナル・テスト」の「Acid Jazz」タブの 50 曲は、このアプリ用に作ったオリジナル曲です。
+収録曲の画面の「オリジナル・テスト」の「Acid Jazz」タブの 50 曲は、このアプリ用に作ったオリジナル曲です。
 コード進行・メロディ・編成は `tools/acid_jazz_songs.mjs` に書いてあり、伴奏 (和音・ベース・ギター・管の合いの手・ドラム)、
 ハモり、ソロは `tools/compose_acid_jazz.mjs` が組み立てます。直したら次のように作り直します (ビルドは不要です)。
 

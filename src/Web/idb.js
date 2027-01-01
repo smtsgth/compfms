@@ -1,4 +1,4 @@
-// IndexedDB の共通の操作。曲の管理 (App/Library.js) と、開いた SoundFont の保存 (SoundFont.js) が使う。
+// IndexedDB の共通の操作。収録曲管理 (App/Library.js) と、開いた SoundFont の保存 (SoundFont.js) が使う。
 // (FFI のファイルは output-es/<モジュール>/ に写して取り込まれるので、呼ぶ側は '../../src/Web/idb.js' と書く)
 
 // db の置き場 store (どちらもなければ作る) で、run(置き場) の操作をする。返すのは、run が返した要求の結果。
