@@ -165,6 +165,8 @@ type SfzRegion =
 foreign import readSfz :: Array File -> ({ regions :: Array SfzRegion, missing :: Int, used :: Array File } -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 -- | ほかの .sfz から #include されていない .sfz (それぞれが 1 つの音色)
 foreign import mainSfz :: Array File -> (Array File -> Effect Unit) -> Effect Unit
+-- | 端末のファイルを直接読めるブラウザか (読めなければ、次回のためには中身を写しておく必要がある)
+foreign import readsDirectly :: Effect Boolean
 -- | ファイル選択欄を押したら選んでもらい、選んだすべてのファイルを渡す。引数は、選択欄、選んだ直後に行うこと、ファイルを受け取る続き
 foreign import onPickFiles :: Element -> Effect Unit -> (Array File -> Effect Unit) -> Effect Unit
 

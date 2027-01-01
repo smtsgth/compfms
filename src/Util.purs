@@ -31,18 +31,19 @@ foreign import fromCharCodes :: Array Int -> String
 -- | ブラウザの localStorage に、設定や編集中のものを保存するキーの一覧。
 -- | 名前を変えると、使っている人の保存済みの値が読めなくなるので、書き方がそろっていなくても変えない
 storageKeys
-  :: { song :: String, bank :: String, oldBank :: String, polyLimit :: String, soundSource :: String, sheetTitle :: String, sheetComposer :: String
+  :: { song :: String, bank :: String, oldBank :: String, polyLimit :: String, soundSource :: String, keepCopy :: String, sheetTitle :: String, sheetComposer :: String
      , playlist :: String, playlists :: String, openLists :: String, listsShown :: String, reading :: String
      , rollFps :: String, rollHeight :: String, keyHint :: String -> String
      , keyLang :: String, partsOpen :: String, verticalMap :: String, midi :: String
      }
 storageKeys =
-  -- 再生: 編集中の曲 (MML)、音色バンク、同時発音数の上限、音源 ("fm" か "sf")、楽譜に書く題名と作曲者名の表記
+  -- 再生: 編集中の曲 (MML)、音色バンク、同時発音数の上限、音源 ("fm" か "sf")、開いた SoundFont の写しを保存するか、楽譜に書く題名と作曲者名の表記
   { song: "fme.song.v1"
   , bank: "fme.bank.v3" -- 形式を変えたら版数を上げて、古い保存と混ざらないようにする
   , oldBank: "fme.bank.v2" -- 拡張音色を入れる前の形式の保存
   , polyLimit: "fmPolyLimit"
   , soundSource: "fm.soundSource"
+  , keepCopy: "fm.keepSoundFontCopy"
   , sheetTitle: "fmsynth.sheetTitle"
   , sheetComposer: "fmsynth.sheetComposer"
   -- 曲選択: 作業中の曲リスト、名前を付けて保存した曲リスト、再生パネルで開いているリスト、リスト一覧の開閉、読みの表示

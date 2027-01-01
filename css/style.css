@@ -636,6 +636,7 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .sfname { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
 .sfname.sfwaiting { color: #64748b; }
 .sfrow select { max-width: 100%; }
+.sfnote { margin: 6px 0 0; color: var(--dim); }
 .sfcurrent { display: block; overflow-wrap: anywhere; color: var(--dim); }
 /* スマートフォンでは、名前を 1 行目に幅いっぱいで出し、割り当てとボタンは次の行に置く */
 @media (max-width: 700px) {

@@ -541,6 +541,8 @@ const pickFiles = async (start, extensions) => {
   await Promise.allSettled(handles.map(async (handle) => files.push({ path: handle.name, data: await handle.getFile(), handle })));
   return files;
 };
+// 端末のファイルを直接読めるブラウザか (読めれば、写しを保存する必要がない)
+export const readsDirectly = () => typeof window.showOpenFilePicker === 'function' && typeof window.showDirectoryPicker === 'function';
 // 選択欄 input を押したら、ファイル (webkitdirectory の欄ならフォルダ) を選んでもらう。選んだら start、読む用意ができたら k(ファイルの一覧)。
 // 端末のファイルを直接読めるブラウザでは、選択欄のかわりにその選び方を使う (選択欄のフォルダ選びは、送信しないのに
 // 「アップロードしますか」と聞くブラウザがあり、次に来たときのために中身を写しておく必要もある)

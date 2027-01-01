@@ -19,7 +19,7 @@ import Data.FoldableWithIndex (forWithIndex_)
 import Data.Traversable (for)
 import Data.Tuple (Tuple(..))
 import Data.Int as Int
-import Data.Maybe (Maybe(..), fromMaybe, maybe)
+import Data.Maybe (Maybe(..), fromMaybe, isJust, maybe)
 import Data.Nullable (toMaybe)
 import Data.String as S
 import Data.String.Pattern (Pattern(..))
@@ -31,8 +31,17 @@ import UiText as Txt
 import Util (storageKeys)
 import Web.Dom as D
 
--- | 開いてある 1 件 (保存の内容と、読み解いたもの)
-type Loaded = { entry :: SF.Entry, font :: SF.Font }
+-- | 開いてある 1 件 (保存の内容と、読み解いたもの)。kept は、次に来たときのために保存するもの
+-- | (写しを保存しない設定で開いたものだけが false で、ページを閉じるまで使える)
+type Loaded = { entry :: SF.Entry, font :: SF.Font, kept :: Boolean }
+
+-- | 端末のファイルを直接読むもの (写しではないもの) か
+isDirect :: SF.Entry -> Boolean
+isDirect entry = A.any (isJust <<< toMaybe <<< _.handle) entry.files
+
+-- | ブラウザの中に写しがあるものか
+isCopy :: Loaded -> Boolean
+isCopy x = x.kept && not (isDirect x.entry)
 
 -- | ドラムの音色として割り当てる番号
 drumProgram :: Int
@@ -55,6 +64,8 @@ type Ui =
   , panel :: D.Element -- 一覧の折り畳み (何も開いていなければ隠す)
   , current :: D.Element -- 一覧の見出しに出す、使っているファイルの名前 (選択欄の中の文字は折り返せないので、ここに出す)
   , reload :: D.Element -- 「前の SoundFont を読み込む」のボタン (読み込めていないものがあるときだけ出す)
+  , keep :: D.Element -- 「写しを保存」の入切 (端末のファイルを直接読めるブラウザでは要らないので出さない)
+  , note :: D.Element -- 一覧の中の、前に保存した写しが残っていることの知らせ
   , loaded :: Ref.Ref (Array Loaded)
   , waiting :: Ref.Ref (Array SF.Stored) -- 前に開いたもののうち、まだ読み込めていないもの (読む許可がない・元のファイルがない)
   , merged :: Ref.Ref (Maybe SF.Font)
@@ -69,10 +80,12 @@ setupSoundSource = do
   panel <- D.qs "#sfPanel"
   current <- D.qs "#sfCurrent"
   reload <- D.qs "#sfReload"
+  keep <- D.qs "#sfKeep"
+  note <- D.qs "#sfNote"
   loaded <- Ref.new ([] :: Array Loaded)
   waiting <- Ref.new ([] :: Array SF.Stored)
   merged <- Ref.new (Nothing :: Maybe SF.Font)
-  let ui = { select, sfOption, list, panel, current, reload, loaded, waiting, merged }
+  let ui = { select, sfOption, list, panel, current, reload, keep, note, loaded, waiting, merged }
   -- 音源の切り替え
   D.on select "change" \_ -> do
     v <- D.getValue select
@@ -80,6 +93,10 @@ setupSoundSource = do
     useFont ui =<< if v == "sf" then Ref.read merged else pure Nothing
   for_ [ "#fileSf2", "#fileSfzDir" ] \id -> D.qs id >>= \input -> SF.onPickFiles input (D.setOptionText select "sf" Txt.soundFont.listing) (openFiles ui)
   D.on reload "click" \_ -> reopen ui
+  direct <- SF.readsDirectly
+  keepLabel <- D.qs "#sfKeepLabel"
+  D.setHidden keepLabel direct
+  D.rememberedCheck keep storageKeys.keepCopy true (keepChanged ui)
   restore ui
 
 -- ---------------------------------------------------------------- 音源の切り替え
@@ -117,6 +134,7 @@ refresh ui on = do
   v <- D.getValue ui.select
   useFont ui (if on || v == "sf" then font else Nothing)
   render ui items waiting
+  showNote ui
 
 -- | 開いた後で波形を読めなかったとき (元のファイルが消されたなど) の知らせ
 sampleFailed :: Effect Unit
@@ -212,6 +230,7 @@ addAll ui opened
   | A.null opened = refresh ui false
   | otherwise = do
       items <- Ref.read ui.loaded
+      keep <- D.getChecked ui.keep
       again <- Ref.read ui.waiting <#> A.partition \old -> A.any (\new -> new.name == old.name) opened
       Ref.write again.no ui.waiting
       for_ again.yes \old -> SF.removeEntry old.id (pure unit) (const (pure unit))
@@ -219,15 +238,35 @@ addAll ui opened
       added <- for (A.mapWithIndex Tuple opened) \(Tuple i item) -> do
         id <- SF.newEntryId
         let entry = { id, name: item.name, program: item.program, order: top - A.length opened + i, files: item.files }
-        pure { entry, font: item.font }
+        pure { entry, font: item.font, kept: keep || isDirect entry }
       Ref.modify_ (added <> _) ui.loaded
       remember "sf"
       refresh ui true
-      for_ added (save <<< _.entry)
+      for_ added save
 
--- | 次に来たときのために保存する。保存できなくても、開いている間は使える
-save :: SF.Entry -> Effect Unit
-save entry = SF.saveEntry entry (pure unit) (\error -> showErrors [ Txt.soundFont.saveFailed { error } ])
+-- | 次に来たときのために保存する (保存しないことにしたものには、何もしない)。保存できなくても、開いている間は使える
+save :: Loaded -> Effect Unit
+save x = when x.kept $ SF.saveEntry x.entry (pure unit) (\error -> showErrors [ Txt.soundFont.saveFailed { error } ])
+
+-- | 「写しを保存」を切り替えたとき。入にしたら、いま開いているものも保存する。
+-- | 切にしても、前に保存した写しは勝手に消さない (残っていることと消し方を、一覧を開いて知らせる)
+keepChanged :: Ui -> Boolean -> Effect Unit
+keepChanged ui keep = do
+  items <- Ref.read ui.loaded
+  unless (A.null items) do
+    when keep do
+      for_ (A.filter (not <<< _.kept) items) \x -> save x { kept = true }
+      Ref.write (map _ { kept = true } items) ui.loaded
+    unless keep $ when (A.any isCopy items) $ D.setAttr ui.panel "open" ""
+    refresh ui false
+
+-- | 写しを保存しない設定なのに、前に保存した写しが残っているときの知らせ
+showNote :: Ui -> Effect Unit
+showNote ui = do
+  keep <- D.getChecked ui.keep
+  copies <- A.length <<< A.filter isCopy <$> Ref.read ui.loaded
+  D.setHidden ui.note (keep || copies == 0)
+  D.setText ui.note (Txt.soundFont.copiesLeft { count: show copies })
 
 -- ---------------------------------------------------------------- 一覧
 
@@ -242,17 +281,17 @@ render ui items waiting = do
   D.setHTML ui.list ""
   forWithIndex_ items \i item -> do
     row <- D.element "div" "sfrow"
-    D.appendChild row =<< D.textElement "span" "sfname" item.entry.name
+    D.appendChild row =<< D.textElement "span" "sfname" (if item.kept then item.entry.name else Txt.soundFont.notKept { name: item.entry.name })
     when (isSfz item.entry) $ D.appendChild row =<< programSelect ui item
     up <- button "↑" Txt.soundFont.upTip (moveUp ui i)
     D.setDisabled up (i == 0)
     D.appendChild row up
-    D.appendChild row =<< button "×" Txt.soundFont.removeTip (remove ui item.entry.id item.entry.name)
+    D.appendChild row =<< button "×" Txt.soundFont.removeTip (remove ui item.entry.id (if isCopy item then Txt.soundFont.removeCopyConfirm { name: item.entry.name } else Txt.soundFont.removeConfirm { name: item.entry.name }))
     D.appendChild ui.list row
   for_ waiting \entry -> do
     row <- D.element "div" "sfrow"
     D.appendChild row =<< D.textElement "span" "sfname sfwaiting" (Txt.soundFont.waiting { name: entry.name })
-    D.appendChild row =<< button "×" Txt.soundFont.removeTip (remove ui entry.id entry.name)
+    D.appendChild row =<< button "×" Txt.soundFont.removeTip (remove ui entry.id (Txt.soundFont.removeConfirm { name: entry.name }))
     D.appendChild ui.list row
 
 -- | 一覧の行の小さなボタン (tip は説明。記号だけのボタンなので、読み上げの名前にもする)
@@ -277,9 +316,10 @@ programSelect ui item = do
     for_ (A.head item.entry.files) \main -> readSfzAs item.entry.files main program case _ of
       Left error -> failed error
       Right r -> do
-        let entry = item.entry { program = program }
-        Ref.modify_ (map \x -> if x.entry.id == entry.id then { entry, font: r.font } else x) ui.loaded
-        save entry
+        -- kept は、この行を作った後に切り替わっていることがあるので、いまのものを使う
+        Ref.modify_ (map \x -> if x.entry.id == item.entry.id then x { entry = x.entry { program = program }, font = r.font } else x) ui.loaded
+        now <- Ref.read ui.loaded
+        for_ (A.find (\x -> x.entry.id == item.entry.id) now) save
         refresh ui false
   pure sel
 
@@ -294,13 +334,13 @@ moveUp ui i = do
       A.updateAt (i - 1) b xs >>= A.updateAt i a
     ordered = A.zipWith (\x old -> x { entry = x.entry { order = old.entry.order } }) next xs
   Ref.write ordered ui.loaded
-  for_ ordered (save <<< _.entry)
+  for_ ordered save
   refresh ui false
 
--- | 確認してから、一覧と保存の両方から外す。最後の 1 つを外したら FM 音源に戻す
+-- | question で確認してから、一覧と保存の両方から外す。最後の 1 つを外したら FM 音源に戻す
 remove :: Ui -> String -> String -> Effect Unit
-remove ui id name = do
-  ok <- D.confirm (Txt.soundFont.removeConfirm { name })
+remove ui id question = do
+  ok <- D.confirm question
   when ok $ SF.removeEntry id
     ( do
         Ref.modify_ (A.filter (\x -> x.entry.id /= id)) ui.loaded
@@ -369,7 +409,7 @@ openStored ask entries k = step 0 { opened: [], failed: [], warnings: [] }
     Just stored ->
       let
         bad reason = step (i + 1) acc { failed = A.snoc acc.failed { entry: stored, reason } }
-        good entry font warnings = step (i + 1) acc { opened = A.snoc acc.opened { entry, font }, warnings = acc.warnings <> warnings }
+        good entry font warnings = step (i + 1) acc { opened = A.snoc acc.opened { entry, font, kept: true }, warnings = acc.warnings <> warnings }
       in
         SF.openEntry ask stored
           ( \entry -> case A.head entry.files of
