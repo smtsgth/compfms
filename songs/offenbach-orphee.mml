@@ -1,5 +1,17 @@
 #meter 4/4
 #key 1   ; ト長調 / ホ短調
+#section 136 4/4 1 木管のカデンツァ
+#section 160 4/4 -2 木管の独奏
+#section 192 4/4 1 弦のトレモロ
+#section 292 4/4 1 激しい部分
+#section 348 4/4 4 ヴァイオリンのカデンツァ
+#section 376 4/4 4 ヴァイオリンの独奏
+#section 496 4/4 4 独奏の旋律 (全合奏)
+#section 552 4/4 2 ギャロップ
+#section 648 4/4 1 カンカン
+#section 712 4/4 2 ギャロップの再現
+#section 756 4/4 2 カンカン (全合奏)
+#section 816 4/4 2 コーダ
 ; 天国と地獄 序曲 (オッフェンバック) (onlinesequencer.net の MIDI より)
 ; 2 つの MIDI (5356487 と 5356488) をつないだ。音を約 12 dB 上げ、鳴りっぱなしの音を直し、何の楽器か分からない打楽器は省いた
 A  t160 @73 v2 p64 q7 l8 v8 o3 'g>db>d>d'16 v10 'g>db>d>d'2. 'g>db>d>d'8.& | 'g>db>d>d'16 > 'd>d>d' < 'b>b>b' > 'c>c>c' 'e>e>e' 'd>d>d' < 'b>b>b' 'g>dg>g'8. | v11 'g>db>d>d'16 v10 'g>db>d>d'2. 'g>db>d>d'8.& | 'g>db>d>d'16 > 'd>d>d' < 'b>b>b' > 'c>c>c' 'e>e>e' 'd>d>d' < 'b>b>b' 'g>dg>g'8.
