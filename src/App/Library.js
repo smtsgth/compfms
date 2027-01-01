@@ -1,6 +1,7 @@
 // 内蔵曲の追加・削除・曲情報の変更を、このブラウザに保存する。
 // 一覧の変更 (消した曲・直した曲情報・追加した曲) は localStorage、追加した曲の MML は大きいので IndexedDB。
 import { idbRequest, reason } from '../../src/Web/idb.js';
+import { followReading as follow } from '../../src/Web/kana.js';
 
 const KEY = 'compfms.library.v1';
 const DB = 'compfms-library', STORE = 'songs';
@@ -28,6 +29,9 @@ export const storeLibrary = (lib) => () => {
 };
 // 追加した曲の、重ならない id
 export const newId = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// 曲名の欄に打った言葉の読みを、読みの欄に入れ続ける (返すのは、入力欄を開いたあとに呼ぶ操作)
+export const followReading = (name) => (reading) => () => follow(name, reading);
 
 // 追加した曲の置き場で、run(置き場) の操作をする
 const request = (mode, run) => idbRequest(DB, STORE, mode, run);

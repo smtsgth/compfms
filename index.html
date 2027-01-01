@@ -393,9 +393,16 @@
         <button id="songEditClose" class="xbtn" title="閉じる" aria-label="閉じる"><svg data-icon="close" width="16" height="16"></svg></button>
       </div>
       <label>曲名 <input type="text" id="songEditName"></label>
-      <label>作曲者 <input type="text" id="songEditComposer"></label>
-      <label>グループ <input type="text" id="songEditGroup"></label>
-      <label>読み (ひらがな) <input type="text" id="songEditReading"></label>
+      <!-- 作曲者とグループは、右の選択欄で登録済みの名前を選ぶか、新しい名前を打つ (選択欄の中身は、開いたときに JS が作る) -->
+      <div class="songedit-pick">
+        <label>作曲者 <input type="text" id="songEditComposer"></label>
+        <select id="songEditComposerPick" aria-label="登録済みの作曲者から選ぶ"></select>
+      </div>
+      <div class="songedit-pick">
+        <label>グループ <input type="text" id="songEditGroup"></label>
+        <select id="songEditGroupPick" aria-label="登録済みのグループから選ぶ"></select>
+      </div>
+      <label>読み (ひらがな。曲名を打つと自動で入ります) <input type="text" id="songEditReading"></label>
       <button id="songEditSave">保存</button>
     </div>
   </div>

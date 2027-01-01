@@ -60,6 +60,10 @@ foreign import exportJson :: Lib -> (String -> Effect Unit) -> (String -> Effect
 -- | 書き出した JSON を今の変更に重ねる (追加した曲の MML は、ここで保存する)
 foreign import importJson :: String -> Lib -> (Lib -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 
+-- | 曲名の欄に打った言葉の読みを、読みの欄に入れ続ける (曲名の欄、読みの欄)。
+-- | 返すのは、入力欄を開いて値を入れたあとに呼ぶ操作 (前に覚えた読みを捨てる)
+foreign import followReading :: D.Element -> D.Element -> Effect (Effect Unit)
+
 -- ---------------------------------------------------------------- 曲の一覧
 
 -- | 曲の MML のありか: app.js の中の曲 (番号)、songs/ のファイル、追加した曲 (id)
@@ -156,6 +160,7 @@ fillList songSel pk list = do
 -- ---------------------------------------------------------------- 収録曲管理
 
 -- | 収録曲管理の操作が使うもの。target は入力欄で変えている曲 (Nothing は追加)、
+-- | resetReading は入力欄を開いたあとに呼ぶ (読みの自動入力を始めからにする)、
 -- | onAdded は追加した曲を選んだあとに呼ぶ (MML 欄の内容の自動保存)
 type Manager =
   { env :: Env
@@ -164,6 +169,7 @@ type Manager =
   , picker :: SP.Picker
   , dialog :: D.Element
   , target :: Ref.Ref (Maybe Item)
+  , resetReading :: Effect Unit
   , onAdded :: Effect Unit
   }
 
@@ -173,7 +179,14 @@ setupLibrary env catalog songSel picker onAdded = do
   dialog <- D.qs "#songEditDlg"
   D.dismissible dialog "#songEditClose"
   target <- Ref.new (Nothing :: Maybe Item)
-  let m = { env, catalog, songSel, picker, dialog, target, onAdded }
+  nameEl <- D.qs "#songEditName"
+  readingEl <- D.qs "#songEditReading"
+  resetReading <- followReading nameEl readingEl
+  let m = { env, catalog, songSel, picker, dialog, target, resetReading, onAdded }
+  -- 作曲者を変えたら、グループの候補を、その作曲者のグループが先に出る並びに作り直す
+  onPick "#songEditComposerPick" "#songEditComposer" (fillGroups m)
+  onPick "#songEditGroupPick" "#songEditGroup" (pure unit)
+  D.on' "#songEditComposer" "change" (fillGroups m)
   D.on' "#btnSongAdd" "click" do
     text <- field "#mml"
     if S.trim text == "" then D.alert Txt.library.emptySong
@@ -224,7 +237,40 @@ openForm m target title info = do
     , { id: "#songEditGroup", value: info.group }, { id: "#songEditReading", value: info.reading }
     ]
     \f -> D.qs f.id >>= \el -> D.setValue el f.value
+  m.resetReading
+  list <- Ref.read m.catalog.items
+  fillPick "#songEditComposerPick" [ { label: "", names: A.nub (map _.composer list) } ]
+  fillGroups m
   D.setHidden m.dialog false
+
+-- | グループの選択欄に、登録済みのグループを入れる。入力欄の作曲者のグループを先に、ほかのグループを後に出す
+fillGroups :: Manager -> Effect Unit
+fillGroups m = do
+  composer <- S.trim <$> field "#songEditComposer"
+  list <- Ref.read m.catalog.items
+  let
+    own = A.nub (map _.group (A.filter (\x -> x.composer == composer) list))
+    others = A.filter (\g -> not (A.elem g own)) (A.nub (map _.group list))
+  fillPick "#songEditGroupPick" [ { label: Txt.library.groupsOfComposer, names: own }, { label: Txt.library.otherGroups, names: others } ]
+
+-- | 登録済みの名前の選択欄の中身を入れ直す。label は見出し (空なら見出しなし)。先頭の「登録済みから選ぶ…」の値は空
+fillPick :: String -> Array { label :: String, names :: Array String } -> Effect Unit
+fillPick id parts = do
+  sel <- D.qs id
+  D.setHTML sel ""
+  D.addOption sel Txt.library.pickRegistered ""
+  for_ (A.filter (\p -> not (A.null p.names)) parts) \p -> do
+    parent <- if p.label == "" then pure sel else D.addOptGroup sel p.label
+    for_ p.names \name -> D.addOption parent name name
+
+-- | 選択欄 (from) で選んだ名前を入力欄 (to) に入れて、選択欄を「登録済みから選ぶ…」に戻す
+onPick :: String -> String -> Effect Unit -> Effect Unit
+onPick from to after = D.on' from "change" do
+  name <- field from
+  when (name /= "") do
+    D.qs to >>= \el -> D.setValue el name
+    D.qs from >>= \el -> D.setValue el ""
+    after
 
 -- | 一覧を作り直して、入力欄を閉じる
 finish :: Manager -> Effect Unit
