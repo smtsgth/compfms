@@ -154,6 +154,7 @@ input[type="range"] { accent-color: var(--accent); }
 .brand h1 { display: inline; margin: 0 12px 0 0; font-size: 20px; letter-spacing: 0.04em; }
 .brand .sub { color: var(--dim); }
 .master { display: flex; align-items: center; gap: 12px; }
+.master select { max-width: 100%; min-width: 0; }
 .badge { font-size: 12px; color: var(--dim); }
 .badge.on { color: var(--accent); border-color: #8fd3cc; background: var(--accent-soft); }
 
@@ -285,6 +286,7 @@ button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
   color: var(--danger);
   border-radius: 6px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere; /* 空白のない長いファイル名も折り返す */
   font-size: 12px;
 }
 /* 折りたたみのヘルプ (summary をクリックで開く) */
@@ -627,9 +629,15 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .songedit-pick select { flex: none; width: 9em; }
 .sectionnav button { white-space: nowrap; }
 
-/* 開いている SoundFont / SFZ の一覧 */
+/* 開いている SoundFont / SFZ の一覧。ファイル名は、空白のない長いものも折り返す */
 .sfpanel { margin: 8px 12px; font-size: 13px; }
 .sfpanel summary { cursor: pointer; }
 .sfrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .sfname { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
 .sfname.sfwaiting { color: #64748b; }
+.sfrow select { max-width: 100%; }
+.sfcurrent { display: block; overflow-wrap: anywhere; color: var(--dim); }
+/* スマートフォンでは、名前を 1 行目に幅いっぱいで出し、割り当てとボタンは次の行に置く */
+@media (max-width: 700px) {
+  .sfname { flex: 1 1 100%; }
+}

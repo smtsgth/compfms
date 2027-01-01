@@ -23,7 +23,7 @@
     "saveFailed": "SoundFont を次回のために保存できませんでした: {error} (今回はこのまま使えます)",
     "removeConfirm": "「{name}」を一覧から外しますか。(元のファイルは消えません)",
     "removeFailed": "保存した SoundFont を削除できませんでした: {error}",
-    "option": "SoundFont: {name}",
+    "topOf": "{name} ほか {count} 件",
     "notSf2": "SoundFont (.sf2) ではありません",
     "compressed": "圧縮された波形の SoundFont (SF3 など) には対応していません",
     "broken": "SoundFont の中身を読めません",

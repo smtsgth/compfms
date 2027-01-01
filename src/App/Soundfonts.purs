@@ -53,6 +53,7 @@ type Ui =
   , sfOption :: D.Element -- その中の SoundFont の項目
   , list :: D.Element -- 一覧の行を入れる場所
   , panel :: D.Element -- 一覧の折り畳み (何も開いていなければ隠す)
+  , current :: D.Element -- 一覧の見出しに出す、使っているファイルの名前 (選択欄の中の文字は折り返せないので、ここに出す)
   , reload :: D.Element -- 「前の SoundFont を読み込む」のボタン (読み込めていないものがあるときだけ出す)
   , loaded :: Ref.Ref (Array Loaded)
   , waiting :: Ref.Ref (Array SF.Stored) -- 前に開いたもののうち、まだ読み込めていないもの (読む許可がない・元のファイルがない)
@@ -66,11 +67,12 @@ setupSoundSource = do
   sfOption <- D.qs "#sfOption"
   list <- D.qs "#sfList"
   panel <- D.qs "#sfPanel"
+  current <- D.qs "#sfCurrent"
   reload <- D.qs "#sfReload"
   loaded <- Ref.new ([] :: Array Loaded)
   waiting <- Ref.new ([] :: Array SF.Stored)
   merged <- Ref.new (Nothing :: Maybe SF.Font)
-  let ui = { select, sfOption, list, panel, reload, loaded, waiting, merged }
+  let ui = { select, sfOption, list, panel, current, reload, loaded, waiting, merged }
   -- 音源の切り替え
   D.on select "change" \_ -> do
     v <- D.getValue select
@@ -101,8 +103,12 @@ refresh ui on = do
   Ref.write font ui.merged
   D.setOptionText ui.select "sf" case items of
     [] -> "SoundFont"
-    [ one ] -> Txt.soundFont.option { name: one.entry.name }
+    [ _ ] -> "SoundFont"
     _ -> Txt.soundFont.count { count: show (A.length items) }
+  D.setText ui.current case A.uncons items of
+    Nothing -> ""
+    Just { head, tail: [] } -> head.entry.name
+    Just { head, tail } -> Txt.soundFont.topOf { name: head.entry.name, count: show (A.length tail) }
   D.setDisabled ui.sfOption (A.null items)
   waiting <- Ref.read ui.waiting
   D.setHidden ui.panel (A.null items && A.null waiting)
