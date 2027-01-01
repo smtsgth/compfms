@@ -253,7 +253,7 @@ fillGroups m = do
     others = A.filter (\g -> not (A.elem g own)) (A.nub (map _.group list))
   fillPick "#songEditGroupPick" [ { label: Txt.library.groupsOfComposer, names: own }, { label: Txt.library.otherGroups, names: others } ]
 
--- | 登録済みの名前の選択欄の中身を入れ直す。label は見出し (空なら見出しなし)。先頭の「登録済みから選ぶ…」の値は空
+-- | 登録済みの名前の選択欄の中身を入れ直す。label は見出し (空なら見出しなし)。先頭の「登録済み…」の値は空
 fillPick :: String -> Array { label :: String, names :: Array String } -> Effect Unit
 fillPick id parts = do
   sel <- D.qs id
@@ -263,7 +263,7 @@ fillPick id parts = do
     parent <- if p.label == "" then pure sel else D.addOptGroup sel p.label
     for_ p.names \name -> D.addOption parent name name
 
--- | 選択欄 (from) で選んだ名前を入力欄 (to) に入れて、選択欄を「登録済みから選ぶ…」に戻す
+-- | 選択欄 (from) で選んだ名前を入力欄 (to) に入れて、選択欄を「登録済み…」に戻す
 onPick :: String -> String -> Effect Unit -> Effect Unit
 onPick from to after = D.on' from "change" do
   name <- field from
