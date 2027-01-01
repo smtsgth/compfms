@@ -292,18 +292,24 @@ export const onEachStep = (ctx) => (step) => (count) => (k) => () => {
 };
 
 // ---- 開いた SoundFont / SFZ の保存 (IndexedDB。開いたもの 1 つが 1 件)
+// 次に来たときに開き直せるように覚えておく。覚え方は 2 通りで、ファイルごとに決まる:
+//   handle があるとき (パソコンと Android の Chrome・Edge など) … 端末のファイルを指す「取っ手」(FileSystemFileHandle) だけを覚える。
+//     中身は写さず、次に来たときも元のファイルを読む。読む許可は来るたびに切れることがあり、そのときは openEntry で聞き直す
+//   handle がないとき (Firefox・Safari など)                  … ファイルの中身を、ブラウザの保存場所に写しておく
 // DB の名前は、アプリの名前が変わっても変えない (変えると、前に保存した SoundFont が見つからなくなる)
 const DB = 'fm-synth-player', STORE = 'soundfont';
 // run(置き場) の操作をして、書き込みが終わったら ok(結果)。失敗は ng(理由)
 const withStore = (mode, run, ok, ng) => {
   idbRequest(DB, STORE, mode, run).then(ok, (e) => ng(reason(e)));
 };
-// entry は { id, name, program 割り当てる音色 (SFZ のみ。128 はドラム), order 優先順, files: [{ path, data }] }。
-// ファイル (Blob) のまま渡すと、ブラウザが中身をディスクへ直接写すので、大きくてもメモリを使わない
+// entry は { id, name, program 割り当てる音色 (SFZ のみ。128 はドラム), order 優先順, files: [{ path, data, handle }] }。
+// 取っ手があれば data は渡さない (渡すと、ブラウザが中身をディスクへ写してしまう)。
+// 取っ手がなければファイル (Blob) のまま渡す。ブラウザが中身をディスクへ直接写すので、大きくてもメモリを使わない
 export const saveEntry = (entry) => (ok) => (ng) => () => {
-  withStore('readwrite', (s) => s.put(entry, entry.id), () => ok(), (e) => ng(e)());
+  const files = entry.files.map(({ path, data, handle }) => (handle ? { path, handle } : { path, data }));
+  withStore('readwrite', (s) => s.put({ ...entry, files }, entry.id), () => ok(), (e) => ng(e)());
 };
-// 保存したものを優先順に渡す。読めないときは、何もしない
+// 保存したものを優先順に渡す (中身はまだ読まない)。読めないときは、何もしない
 export const loadEntries = (ok) => () => {
   let keys;
   withStore('readonly', (s) => { keys = s.getAllKeys(); return s.getAll(); }, (values) => {
@@ -314,6 +320,25 @@ export const loadEntries = (ok) => () => {
     });
     ok(list.sort((a, b) => a.order - b.order))();
   }, () => {});
+};
+// 取っ手の指すファイルを読む許可があるか。ask なら、なければ利用者に聞く (聞けるのは、ボタンを押した直後だけ)
+const permitted = async (handle, ask) => {
+  const mode = { mode: 'read' };
+  if (await handle.queryPermission?.(mode) === 'granted') return true;
+  return ask && await handle.requestPermission?.(mode) === 'granted';
+};
+// 保存した 1 件のファイルを、読める形にして ok に渡す。だめなら ng(理由の名前): permission 許可がない、missing 元のファイルがない。
+// SFZ の音声ファイルは、一部がなくても残りで開く (足りない数は readSfz が数える)
+export const openEntry = (ask) => (entry) => (ok) => (ng) => () => {
+  (async () => {
+    // 許可は 1 つずつ確かめる (同時に聞くと、確認の画面がいくつも出るため。フォルダごと選んだものは、1 回の許可で全部読める)
+    for (const { handle } of entry.files) {
+      if (handle && !await permitted(handle, ask).catch(() => false)) return ng('permission');
+    }
+    const files = await Promise.all(entry.files.map(async ({ path, data, handle }) => (
+      { path, data: handle ? await handle.getFile().catch(() => null) : data, handle: handle ?? null })));
+    return files[0]?.data ? ok({ ...entry, files: files.filter((f) => f.data) }) : ng('missing');
+  })().then((run) => run(), () => ng('missing')());
 };
 // 保存を 1 件消す
 export const removeEntry = (id) => (ok) => (ng) => () => {
@@ -488,11 +513,59 @@ export const mainSfz = (files) => (ok) => () => {
     return all.filter((f) => !included.has(baseName(normalizePath(f.path))));
   })().then((list) => ok(list)(), () => ok([])());
 };
-// ファイル選択欄で選んだすべてのファイルを渡す (フォルダごと選んだときは、フォルダからの道筋を path にする)
-export const onPickFiles = (input) => (k) => () => {
+// ---- ファイルとフォルダを選ぶ
+// フォルダ dir の中 (下のフォルダも) のファイルを files に足す。path はフォルダからの道筋。読めないものは飛ばす
+const listFolder = async (dir, path, files) => {
+  const jobs = [];
+  for await (const handle of dir.values()) {
+    const at = path + '/' + handle.name;
+    jobs.push(handle.kind === 'directory' ? listFolder(handle, at, files)
+      : handle.getFile().then((data) => { files.push({ path: at, data, handle }); }));
+  }
+  await Promise.allSettled(jobs);
+};
+// 端末のファイルを直接読む選び方 (File System Access API)。選んだ後に start を行い、取っ手付きのファイルの一覧を返す。
+// 拡張子でのしぼり込みは Android では使わない (.sf2 や .sfz の種類を知らず、選べなくなることがあるため)
+const pickFolder = async (start) => {
+  const dir = await window.showDirectoryPicker({ id: 'soundfont', mode: 'read' });
+  start();
+  const files = [];
+  await listFolder(dir, dir.name, files).catch(() => {});
+  return files;
+};
+const pickFiles = async (start, extensions) => {
+  const types = [{ description: 'SoundFont / SFZ', accept: { 'application/octet-stream': extensions } }];
+  const handles = await window.showOpenFilePicker({ id: 'soundfont', multiple: true, ...(/Android/i.test(navigator.userAgent) ? {} : { types }) });
+  start();
+  const files = [];
+  await Promise.allSettled(handles.map(async (handle) => files.push({ path: handle.name, data: await handle.getFile(), handle })));
+  return files;
+};
+// 選択欄 input を押したら、ファイル (webkitdirectory の欄ならフォルダ) を選んでもらう。選んだら start、読む用意ができたら k(ファイルの一覧)。
+// 端末のファイルを直接読めるブラウザでは、選択欄のかわりにその選び方を使う (選択欄のフォルダ選びは、送信しないのに
+// 「アップロードしますか」と聞くブラウザがあり、次に来たときのために中身を写しておく必要もある)
+export const onPickFiles = (input) => (start) => (k) => () => {
+  const folder = input.webkitdirectory;
+  let direct = typeof window[folder ? 'showDirectoryPicker' : 'showOpenFilePicker'] === 'function';
+  let picking = false;
+  input.addEventListener('click', (e) => {
+    if (!direct) return;
+    e.preventDefault();
+    if (picking) return;
+    picking = true;
+    (folder ? pickFolder(start) : pickFiles(start, input.accept.split(','))).then((files) => () => k(files)(), (error) => () => {
+      if (error?.name === 'AbortError') return; // 選ばずに閉じた
+      // 管理者の設定などで使えないときは、ふつうの選択欄に戻す
+      direct = false;
+      input.click();
+    }).then((run) => { picking = false; run(); });
+  });
   input.addEventListener('change', () => {
-    const files = [...input.files].map((f) => ({ path: f.webkitRelativePath || f.name, data: f }));
+    // フォルダごと選んだときは、フォルダからの道筋を path にする
+    const files = [...input.files].map((f) => ({ path: f.webkitRelativePath || f.name, data: f, handle: null }));
     input.value = '';
-    if (files.length) k(files)();
+    if (!files.length) return;
+    start();
+    k(files)();
   });
 };

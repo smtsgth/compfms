@@ -127,16 +127,28 @@ type VoiceParams =
   , lfoVolume :: Number
   }
 
--- | 開いたファイル 1 つ (path はフォルダからの道筋)
-type File = { path :: String, data :: Blob }
+-- | 端末のファイルを指す取っ手 (FileSystemFileHandle)。次に来たときも、元のファイルを直接読むために覚えておく
+foreign import data Handle :: Type
+
+-- | 開いたファイル 1 つ (path はフォルダからの道筋)。handle は、端末のファイルを直接読めるブラウザだけにある
+type File = { path :: String, data :: Blob, handle :: Nullable Handle }
 
 -- | 開いた SoundFont / SFZ 1 件。program は SFZ を割り当てる音色 (128 はドラム。SF2 では使わない)、order は優先順 (小さいほど先)
 type Entry = { id :: String, name :: String, program :: Int, order :: Int, files :: Array File }
 
--- | ブラウザへの保存。次に開いたときに loadEntries で読み戻す
+-- | 保存してあるファイル 1 つ (取っ手か、中身の写し)。openEntry で File にするまで読めない
+foreign import data StoredFile :: Type
+
+-- | 保存してある 1 件 (files のほかは Entry と同じ)
+type Stored = { id :: String, name :: String, program :: Int, order :: Int, files :: Array StoredFile }
+
+-- | 次に来たときのための保存。取っ手のあるファイルは取っ手だけを、ないファイルは中身をブラウザに写す
 foreign import saveEntry :: Entry -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
 -- | 保存したものを、優先順に並べて渡す (前の版の保存も、同じ形にして渡す)
-foreign import loadEntries :: (Array Entry -> Effect Unit) -> Effect Unit
+foreign import loadEntries :: (Array Stored -> Effect Unit) -> Effect Unit
+-- | 保存した 1 件を読める形にする。はじめの引数は、読む許可がないときに利用者に聞くか (聞けるのは、ボタンを押した直後だけ)。
+-- | 続く引数は、できたときと、だめなとき (理由の名前: "permission" / "missing")
+foreign import openEntry :: Boolean -> Stored -> (Entry -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 -- | 保存を 1 件消す (id、できたとき、だめなとき)
 foreign import removeEntry :: String -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
 -- | 保存に付ける、重ならない id
@@ -153,8 +165,8 @@ type SfzRegion =
 foreign import readSfz :: Array File -> ({ regions :: Array SfzRegion, missing :: Int, used :: Array File } -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 -- | ほかの .sfz から #include されていない .sfz (それぞれが 1 つの音色)
 foreign import mainSfz :: Array File -> (Array File -> Effect Unit) -> Effect Unit
--- | ファイル選択欄で選んだすべてのファイルを、k に渡す
-foreign import onPickFiles :: Element -> (Array File -> Effect Unit) -> Effect Unit
+-- | ファイル選択欄を押したら選んでもらい、選んだすべてのファイルを渡す。引数は、選択欄、選んだ直後に行うこと、ファイルを受け取る続き
+foreign import onPickFiles :: Element -> Effect Unit -> (Array File -> Effect Unit) -> Effect Unit
 
 -- ================================================================== 読み込んだ SoundFont
 

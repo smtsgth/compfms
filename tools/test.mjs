@@ -7,6 +7,7 @@
 // 【確かめる内容】
 //   1. MML の決まり … 短い MML と、期待する音符 (下の cases)。どの決まりが壊れたかが、名前で分かる
 //   2. SoundFont   … その場で作った小さな .sf2 を読み、Web Audio の代わりの記録係に鳴らして、つまみの値を見る
+//                    端末のファイルを直接読む選び方と、次に来たときの開き直しも、ブラウザの代わりの部品で確かめる
 //   3. 内蔵曲      … 全曲を、演奏データ・楽譜を通した MML・MIDI (と、その読み直し)・MusicXML に変え、その要約値 (ハッシュ) を
 //                    tools/data/test_songs.json の記録と比べる。思いがけない違いを、広く浅く見つけるためのもの
 //   4. 曲の長さ    … 曲選択画面に出す長さ (songs/index.json と src/Songs/index.json の "seconds") が、演奏の長さと合っているか
@@ -42,8 +43,8 @@ async function main() {
     bundle: true, format: 'esm', loader: { '.txt': 'text', '.wasm': 'binary' }, outfile: BUNDLE, logLevel: 'error',
   });
   const app = await import(BUNDLE);
-  // テストは 3 つ: MML の決まり、SoundFont、全曲。--update を付けると、全曲の記録を今の結果で書き直す
-  const failures = [...testMml(app), ...await testSoundFont(app), ...await testSongs(app, process.argv.includes('--update'))];
+  // テストは 4 つ: MML の決まり、SoundFont、開いたファイルの覚え方、全曲。--update を付けると、全曲の記録を今の結果で書き直す
+  const failures = [...testMml(app), ...await testSoundFont(app), ...await testStoredFiles(app), ...await testSongs(app, process.argv.includes('--update'))];
   for (const f of failures) console.log('NG  ' + f);
   console.log(failures.length ? `NG: ${failures.length} 件が違います` : 'OK: すべて一致');
   process.exit(failures.length ? 1 : 0);
@@ -219,6 +220,99 @@ async function testSoundFont({ SF }) {
     ['波形を読み終えてから、鳴らす・離すの順に行い、次はすぐ鳴る', [waited.before, waited.calls, waited.after], [0, [['start', 'stop']], 2]],
     ['読み終える前に止めた音は鳴らない', [stopped.after, panicked.after], [0, 0]],
     ['離したら、指定の時間で消す', [released.gains[1].gain.calls.at(-1), released.source.calls.at(-1)], [['exponentialRamp', 0.001, 4], ['stop', 4]]],
+  ]);
+}
+
+// 開いたファイルを、写さずに「取っ手」だけで覚えて、次に来たときに元のファイルを読めるか (SoundFont.js の選ぶ所と保存の所)
+async function testStoredFiles({ SF }) {
+  // IndexedDB の代わり。置いたものを Map に入れ、要求とトランザクションが終わったことを後から知らせる
+  const saved = new Map();
+  const later = (f) => setTimeout(f, 0);
+  globalThis.indexedDB = {
+    open: () => {
+      const open = { result: { close() {}, transaction: () => {
+        const tx = { objectStore: () => ({
+          put: (v, k) => { saved.set(k, v); return {}; },
+          delete: (k) => { saved.delete(k); return {}; },
+          getAll: () => ({ result: [...saved.values()] }),
+          getAllKeys: () => ({ result: [...saved.keys()] }),
+        }) };
+        later(() => tx.oncomplete());
+        return tx;
+      } } };
+      later(() => open.onsuccess());
+      return open;
+    },
+  };
+  // 端末のファイルとフォルダを指す取っ手の代わり。granted は読む許可、asked は利用者に聞いた回数 (フォルダの中は許可を共有する)
+  const permission = { granted: true, asked: 0, answer: 'granted' };
+  const file = (name, text) => ({
+    kind: 'file', name, gone: false,
+    async getFile() { if (this.gone) throw new DOMException('', 'NotFoundError'); return new Blob([text]); },
+    queryPermission: async () => (permission.granted ? 'granted' : 'prompt'),
+    requestPermission: async () => { permission.asked += 1; permission.granted = permission.answer === 'granted'; return permission.answer; },
+  });
+  const folder = (name, children) => ({ kind: 'directory', name, async* values() { yield* children; } });
+  // 選択欄の代わり。press で押し、渡ったファイルの一覧を返す (何も渡らなければ null)。plain は、ふつうの選択欄を開こうとした回数
+  const pick = async (webkitdirectory, pickers) => {
+    globalThis.window = pickers;
+    const on = {};
+    const got = { files: null, plain: 0 };
+    const press = () => { let stopped = false; on.click({ preventDefault() { stopped = true; } }); if (!stopped) got.plain += 1; };
+    const input = { webkitdirectory, accept: '.sf2,.sfz', files: [], addEventListener: (k, f) => { on[k] = f; }, click: () => press() };
+    SF.onPickFiles(input)(() => {})((files) => () => { got.files = files; })();
+    press();
+    await new Promise((k) => setTimeout(k, 20));
+    return got;
+  };
+  const fail = (name) => async () => { throw new DOMException('', name); };
+  const wav = file('c4.wav', 'wav'), sfz = file('piano.sfz', 'sfz');
+  const two = await pick(false, { showOpenFilePicker: async () => [file('a.sf2', 'a'), file('b.sf2', 'b')] });
+  const tree = await pick(true, { showDirectoryPicker: async () => folder('Piano', [sfz, folder('samples', [wav])]) });
+  const cancelled = await pick(false, { showOpenFilePicker: fail('AbortError') });
+  const refused = await pick(false, { showOpenFilePicker: fail('SecurityError') });
+  const old = await pick(false, {});
+  const files = tree.files.sort((a, b) => (a.path < b.path ? -1 : 1)); // .sfz が先頭
+  // 保存と読み戻し。結果は [できたか, ファイルの道筋か理由]
+  const save = (entry) => new Promise((ok, ng) => SF.saveEntry(entry)(ok)((e) => () => ng(new Error(e)))());
+  const load = () => new Promise((k) => SF.loadEntries((list) => () => k(list))());
+  const open = (ask, entry) => new Promise((k) => SF.openEntry(ask)(entry)((e) => () => k([true, e.files.map((f) => f.path)]))((why) => () => k([false, why]))());
+  await save({ id: 'f1', name: 'Piano/piano.sfz', program: 0, order: 1, files });
+  await save({ id: 'f2', name: 'copy.sf2', program: 0, order: 0, files: [{ path: 'copy.sf2', data: new Blob(['x']), handle: null }] });
+  saved.set('current', { name: 'older.sf2', data: new ArrayBuffer(4) }); // いちばん古い版の保存の形
+  const kept = saved.get('f1').files, copied = saved.get('f2').files;
+  const entries = await load();
+  const entry = entries.find((e) => e.id === 'f1');
+  const granted = await open(false, entry);
+  permission.granted = false;
+  const silent = await open(false, entry), askedSilently = permission.asked;
+  permission.answer = 'denied';
+  const denied = await open(true, entry);
+  permission.answer = 'granted';
+  permission.asked = 0;
+  const allowed = await open(true, entry), asked = permission.asked;
+  wav.gone = true;
+  const partly = await open(false, entry);
+  sfz.gone = true;
+  const gone = await open(false, entry);
+  const copies = [await open(false, entries.find((e) => e.id === 'f2')), await open(false, entries.find((e) => e.id === 'current'))];
+  delete globalThis.window;
+  delete globalThis.indexedDB;
+  const all = ['Piano/piano.sfz', 'Piano/samples/c4.wav'];
+  return check('開いたファイルの覚え方', [
+    ['ファイルは直接読む選び方で選ぶ', [two.files.map((f) => f.path), two.plain], [['a.sf2', 'b.sf2'], 0]],
+    ['フォルダは中のフォルダまで調べる', [files.map((f) => f.path), tree.plain], [all, 0]],
+    ['選ばずに閉じたら何もしない', [cancelled.files, cancelled.plain], [null, 0]],
+    ['直接読めないブラウザと、断られたときは、ふつうの選択欄', [old.plain, refused.plain], [1, 1]],
+    ['取っ手があれば中身を写さない', kept.map((f) => [f.data === undefined, f.handle !== undefined]), [[true, true], [true, true]]],
+    ['取っ手がなければ中身を写す', copied.map((f) => [f.data instanceof Blob, f.handle === undefined]), [[true, true]]],
+    ['許可があれば、そのまま開く', granted, [true, all]],
+    ['許可が切れていたら、勝手に聞かない', [silent, askedSilently], [[false, 'permission'], 0]],
+    ['断られたら開かない', denied, [false, 'permission']],
+    ['ボタンを押したら 1 回だけ聞いて開く', [allowed, asked], [[true, all], 1]],
+    ['音声ファイルが一部なくても開く', partly, [true, ['Piano/piano.sfz']]],
+    ['元のファイルがなければ知らせる', gone, [false, 'missing']],
+    ['写して保存したものも、前の版の保存も、これまでどおり開く', copies, [[true, ['copy.sf2']], [true, ['older.sf2']]]],
   ]);
 }
 

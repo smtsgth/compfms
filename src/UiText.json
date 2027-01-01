@@ -14,9 +14,14 @@
   },
 
   "soundFont": {
+    "listing": "ファイルを調べています…",
+    "reload": "前の SoundFont を読み込む ({count} 件)",
+    "waiting": "{name} (まだ読み込んでいません)",
+    "permission": "ファイルを読む許可がありません。「前の SoundFont を読み込む」を押して、許可してください",
+    "fileMissing": "元のファイルが見つかりません。移動や削除をしたときは、開き直してください",
     "loadingOf": "読み込み中… {done} / {total}",
-    "saveFailed": "SoundFont をブラウザに保存できませんでした: {error} (今回はこのまま使えます)",
-    "removeConfirm": "「{name}」を外し、ブラウザの保存も削除しますか。(元のファイルは消えません)",
+    "saveFailed": "SoundFont を次回のために保存できませんでした: {error} (今回はこのまま使えます)",
+    "removeConfirm": "「{name}」を一覧から外しますか。(元のファイルは消えません)",
     "removeFailed": "保存した SoundFont を削除できませんでした: {error}",
     "option": "SoundFont: {name}",
     "notSf2": "SoundFont (.sf2) ではありません",
@@ -32,7 +37,7 @@
     "programTip": "この SFZ を使う音色",
     "drums": "ドラム",
     "upTip": "優先順を上げる",
-    "removeTip": "外す (保存も削除)"
+    "removeTip": "一覧から外す (元のファイルは消えません)"
   },
 
   "player": {

@@ -1,10 +1,10 @@
--- | SoundFont (.sf2) と SFZ の管理: 開く、複数を重ねる、並べ替える、外す、ブラウザに保存して次回も使う。
+-- | SoundFont (.sf2) と SFZ の管理: 開く、複数を重ねる、並べ替える、外す、覚えておいて次回も使う。
 -- |   同じ音色が複数にあるときは、一覧の上にあるものを使う (新しく開いたものが上)。
 -- |
 -- | このモジュールの中身
 -- |   前半: 状態と、音源の切り替え (重ね直しと表示の更新)
 -- |   中ほど: ファイルを開く (SF2 と SFZ)
--- |   後半: 一覧の行 (割り当て・順番・削除) と、保存したものの読み戻し
+-- |   後半: 一覧の行 (割り当て・順番・削除) と、前に開いたものの読み戻し
 -- | 読み解きと発音は SoundFont.purs、保存の実体は SoundFont.js にある
 module App.Soundfonts (setupSoundSource) where
 
@@ -53,7 +53,9 @@ type Ui =
   , sfOption :: D.Element -- その中の SoundFont の項目
   , list :: D.Element -- 一覧の行を入れる場所
   , panel :: D.Element -- 一覧の折り畳み (何も開いていなければ隠す)
+  , reload :: D.Element -- 「前の SoundFont を読み込む」のボタン (読み込めていないものがあるときだけ出す)
   , loaded :: Ref.Ref (Array Loaded)
+  , waiting :: Ref.Ref (Array SF.Stored) -- 前に開いたもののうち、まだ読み込めていないもの (読む許可がない・元のファイルがない)
   , merged :: Ref.Ref (Maybe SF.Font)
   }
 
@@ -64,15 +66,18 @@ setupSoundSource = do
   sfOption <- D.qs "#sfOption"
   list <- D.qs "#sfList"
   panel <- D.qs "#sfPanel"
+  reload <- D.qs "#sfReload"
   loaded <- Ref.new ([] :: Array Loaded)
+  waiting <- Ref.new ([] :: Array SF.Stored)
   merged <- Ref.new (Nothing :: Maybe SF.Font)
-  let ui = { select, sfOption, list, panel, loaded, merged }
+  let ui = { select, sfOption, list, panel, reload, loaded, waiting, merged }
   -- 音源の切り替え
   D.on select "change" \_ -> do
     v <- D.getValue select
     remember v
     useFont ui =<< if v == "sf" then Ref.read merged else pure Nothing
-  for_ [ "#fileSf2", "#fileSfzDir" ] \id -> D.qs id >>= \input -> SF.onPickFiles input (openFiles ui)
+  for_ [ "#fileSf2", "#fileSfzDir" ] \id -> D.qs id >>= \input -> SF.onPickFiles input (D.setOptionText select "sf" Txt.soundFont.listing) (openFiles ui)
+  D.on reload "click" \_ -> reopen ui
   restore ui
 
 -- ---------------------------------------------------------------- 音源の切り替え
@@ -99,10 +104,13 @@ refresh ui on = do
     [ one ] -> Txt.soundFont.option { name: one.entry.name }
     _ -> Txt.soundFont.count { count: show (A.length items) }
   D.setDisabled ui.sfOption (A.null items)
-  D.setHidden ui.panel (A.null items)
+  waiting <- Ref.read ui.waiting
+  D.setHidden ui.panel (A.null items && A.null waiting)
+  D.setHidden ui.reload (A.null waiting)
+  D.setText ui.reload (Txt.soundFont.reload { count: show (A.length waiting) })
   v <- D.getValue ui.select
   useFont ui (if on || v == "sf" then font else Nothing)
-  render ui items
+  render ui items waiting
 
 -- | 開いた後で波形を読めなかったとき (元のファイルが消されたなど) の知らせ
 sampleFailed :: Effect Unit
@@ -117,6 +125,8 @@ failureText reason = Txt.soundFont.failed { error: message }
     "compressed" -> Txt.soundFont.compressed
     "unreadable" -> Txt.soundFont.unreadable
     "noSamples" -> Txt.soundFont.noSamples
+    "permission" -> Txt.soundFont.permission
+    "missing" -> Txt.soundFont.fileMissing
     _ -> Txt.soundFont.broken
 
 -- | 開けなかった理由を画面に出す
@@ -160,35 +170,46 @@ openFiles ui files = do
           readJob job \result -> case result of
             Left message -> step (i + 1) opened (A.snoc messages message)
             Right r -> step (i + 1) (A.snoc opened r.item) (messages <> r.warnings)
-    if A.null jobs then showErrors [ Txt.soundFont.noFile ] else step 0 [] []
+    if A.null jobs then refresh ui false *> showErrors [ Txt.soundFont.noFile ] else step 0 [] []
 
 -- | 1 件を読み解く。だめなら、ファイル名を添えた理由
 readJob :: Job -> (Either String { item :: Opened, warnings :: Array String } -> Effect Unit) -> Effect Unit
 readJob job k = case job of
   Sf2 file -> SF.parse file.data sampleFailed case _ of
-    Left error -> k (Left (named (failureText error)))
+    Left error -> k (Left (named file.path (failureText error)))
     Right font -> k (Right { item: { name: file.path, program: 0, files: [ file ], font }, warnings: [] })
   Sfz main files -> do
     let program = guessProgram main.path
     readSfzAs files main program case _ of
-      Left error -> k (Left (named (failureText error)))
+      Left error -> k (Left (named main.path (failureText error)))
       Right r -> k (Right
         { item: { name: main.path, program, files: r.used, font: r.font }
-        , warnings: if r.missing > 0 then [ named (Txt.soundFont.missing { count: show r.missing }) ] else []
+        , warnings: missingText main.path r.missing
         })
-  where
-  named message = jobName job <> ": " <> message
+
+-- | どれのことか分かるように、名前を添える
+named :: String -> String -> String
+named name message = name <> ": " <> message
+
+-- | SFZ の音声ファイルが count 個足りないことの知らせ (0 なら空)
+missingText :: String -> Int -> Array String
+missingText name count = if count > 0 then [ named name (Txt.soundFont.missing { count: show count }) ] else []
 
 -- | files の中の main を、program の音色として読み解く
 readSfzAs :: Array SF.File -> SF.File -> Int -> (Either String { font :: SF.Font, missing :: Int, used :: Array SF.File } -> Effect Unit) -> Effect Unit
 readSfzAs files main = SF.parseSfz (A.cons main (A.filter (\f -> f.path /= main.path) files))
 
--- | 開いたものを一覧の先頭 (いちばん優先) にまとめて足して、すぐに使い、保存する。何もなければ表示を戻すだけ
+-- | 開いたものを一覧の先頭 (いちばん優先) にまとめて足して、すぐに使い、保存する。何もなければ表示を戻すだけ。
+-- | まだ読み込めていないものと同じ名前なら、開き直したとみなして、古い方を消す
 addAll :: Ui -> Array Opened -> Effect Unit
 addAll ui opened
   | A.null opened = refresh ui false
   | otherwise = do
-      top <- Ref.read ui.loaded <#> \items -> maybe 0 (_.entry.order) (A.head items)
+      items <- Ref.read ui.loaded
+      again <- Ref.read ui.waiting <#> A.partition \old -> A.any (\new -> new.name == old.name) opened
+      Ref.write again.no ui.waiting
+      for_ again.yes \old -> SF.removeEntry old.id (pure unit) (const (pure unit))
+      let top = A.foldl min 0 (map _.entry.order items <> map _.order again.no)
       added <- for (A.mapWithIndex Tuple opened) \(Tuple i item) -> do
         id <- SF.newEntryId
         let entry = { id, name: item.name, program: item.program, order: top - A.length opened + i, files: item.files }
@@ -198,7 +219,7 @@ addAll ui opened
       refresh ui true
       for_ added (save <<< _.entry)
 
--- | ブラウザに保存する。保存できなくても、開いている間は使える
+-- | 次に来たときのために保存する。保存できなくても、開いている間は使える
 save :: SF.Entry -> Effect Unit
 save entry = SF.saveEntry entry (pure unit) (\error -> showErrors [ Txt.soundFont.saveFailed { error } ])
 
@@ -208,9 +229,10 @@ save entry = SF.saveEntry entry (pure unit) (\error -> showErrors [ Txt.soundFon
 isSfz :: SF.Entry -> Boolean
 isSfz entry = maybe false (hasExtension ".sfz" <<< _.path) (A.head entry.files)
 
--- | 一覧を作り直す。1 件が 1 行: 名前、(SFZ は) 割り当てる音色、順番を上げる、外す
-render :: Ui -> Array Loaded -> Effect Unit
-render ui items = do
+-- | 一覧を作り直す。1 件が 1 行: 名前、(SFZ は) 割り当てる音色、順番を上げる、外す。
+-- | まだ読み込めていないもの (waiting) は、その下に、名前と「外す」だけの行で並べる
+render :: Ui -> Array Loaded -> Array SF.Stored -> Effect Unit
+render ui items waiting = do
   D.setHTML ui.list ""
   forWithIndex_ items \i item -> do
     row <- D.element "div" "sfrow"
@@ -219,7 +241,12 @@ render ui items = do
     up <- button "↑" Txt.soundFont.upTip (moveUp ui i)
     D.setDisabled up (i == 0)
     D.appendChild row up
-    D.appendChild row =<< button "×" Txt.soundFont.removeTip (remove ui item.entry)
+    D.appendChild row =<< button "×" Txt.soundFont.removeTip (remove ui item.entry.id item.entry.name)
+    D.appendChild ui.list row
+  for_ waiting \entry -> do
+    row <- D.element "div" "sfrow"
+    D.appendChild row =<< D.textElement "span" "sfname sfwaiting" (Txt.soundFont.waiting { name: entry.name })
+    D.appendChild row =<< button "×" Txt.soundFont.removeTip (remove ui entry.id entry.name)
     D.appendChild ui.list row
 
 -- | 一覧の行の小さなボタン (tip は説明。記号だけのボタンなので、読み上げの名前にもする)
@@ -250,25 +277,28 @@ programSelect ui item = do
         refresh ui false
   pure sel
 
--- | i 番目を 1 つ上と入れ替え、優先順を振り直して保存する
+-- | i 番目を 1 つ上と入れ替えて保存する。優先順の番号は、読み込めていないものとぶつからないように、いまあるものを付け替える
 moveUp :: Ui -> Int -> Effect Unit
 moveUp ui i = do
-  next <- Ref.read ui.loaded <#> \xs -> fromMaybe xs do
-    a <- A.index xs (i - 1)
-    b <- A.index xs i
-    A.updateAt (i - 1) b xs >>= A.updateAt i a
-  let ordered = A.mapWithIndex (\k x -> x { entry = x.entry { order = k } }) next
+  xs <- Ref.read ui.loaded
+  let
+    next = fromMaybe xs do
+      a <- A.index xs (i - 1)
+      b <- A.index xs i
+      A.updateAt (i - 1) b xs >>= A.updateAt i a
+    ordered = A.zipWith (\x old -> x { entry = x.entry { order = old.entry.order } }) next xs
   Ref.write ordered ui.loaded
   for_ ordered (save <<< _.entry)
   refresh ui false
 
 -- | 確認してから、一覧と保存の両方から外す。最後の 1 つを外したら FM 音源に戻す
-remove :: Ui -> SF.Entry -> Effect Unit
-remove ui entry = do
-  ok <- D.confirm (Txt.soundFont.removeConfirm { name: entry.name })
-  when ok $ SF.removeEntry entry.id
+remove :: Ui -> String -> String -> Effect Unit
+remove ui id name = do
+  ok <- D.confirm (Txt.soundFont.removeConfirm { name })
+  when ok $ SF.removeEntry id
     ( do
-        Ref.modify_ (A.filter (\x -> x.entry.id /= entry.id)) ui.loaded
+        Ref.modify_ (A.filter (\x -> x.entry.id /= id)) ui.loaded
+        Ref.modify_ (A.filter (\x -> x.id /= id)) ui.waiting
         left <- Ref.read ui.loaded
         when (A.null left) do
           remember "fm"
@@ -279,24 +309,71 @@ remove ui entry = do
 
 -- ---------------------------------------------------------------- 読み戻し
 
--- | 前に保存したものを順に開き直す (1 つずつ。開けないものは飛ばす)。すべて開いたら、前に使っていた音源に戻す
+-- | 前に開いたものを開き直す (ページを開いたとき)。読む許可が切れているものは、ボタンを押してもらうまで待つ
+-- | (ブラウザが許可を聞けるのは、利用者が何か押した直後だけなので)。使う音源は、前に使っていたものに戻す
 restore :: Ui -> Effect Unit
-restore ui = SF.loadEntries \entries ->
-  let
-    done items = unless (A.null items) do
-      -- 読み戻している間に開いたものがあれば、合わせて優先順に並べる
-      Ref.modify_ (\now -> A.sortWith (_.entry.order) (now <> items)) ui.loaded
-      source <- toMaybe <$> D.lsGet storageKeys.soundSource
-      refresh ui (source == Just "sf")
-    step i items = case A.index entries i of
-      Nothing -> done items
-      Just entry -> case A.head entry.files of
-        Nothing -> step (i + 1) items
-        Just first
-          | hasExtension ".sfz" first.path -> SF.parseSfz entry.files entry.program case _ of
-              Left _ -> step (i + 1) items
-              Right r -> step (i + 1) (A.snoc items { entry, font: r.font })
-          | otherwise -> SF.parse first.data sampleFailed case _ of
-              Left error -> failed error *> step (i + 1) items
-              Right font -> step (i + 1) (A.snoc items { entry, font })
-  in step 0 []
+restore ui = SF.loadEntries \entries -> unless (A.null entries) do
+  openStored false entries \r -> do
+    Ref.modify_ (_ <> map _.entry r.failed) ui.waiting
+    source <- toMaybe <$> D.lsGet storageKeys.soundSource
+    addOpened ui (source == Just "sf") r.opened
+    -- 許可を待っているだけのものは、ボタンで分かるので知らせない
+    let messages = r.warnings <> map reasonText (A.filter (\f -> f.reason /= "permission") r.failed)
+    unless (A.null messages) $ showErrors messages
+
+-- | 読み込めていないものを、許可を聞いて開き直す (ボタンを押したとき)。開けたら、すぐに SoundFont で鳴らす
+reopen :: Ui -> Effect Unit
+reopen ui = do
+  showErrors []
+  D.setDisabled ui.reload true
+  entries <- Ref.read ui.waiting
+  openStored true entries \r -> do
+    D.setDisabled ui.reload false
+    -- 開いている間に外したものは、もう足さない
+    still <- Ref.read ui.waiting
+    let
+      opened = A.filter (\x -> A.any (\w -> w.id == x.entry.id) still) r.opened
+      isOpened w = A.any (\x -> x.entry.id == w.id) opened
+      on = not (A.null opened)
+    Ref.write (A.filter (not <<< isOpened) still) ui.waiting
+    when on $ remember "sf"
+    addOpened ui on opened
+    let messages = r.warnings <> map reasonText r.failed
+    unless (A.null messages) $ showErrors messages
+
+-- | 読み込めなかった 1 件と、その理由 (名前)
+type Failed = { entry :: SF.Stored, reason :: String }
+
+-- | 読み込めなかった 1 件の知らせ
+reasonText :: Failed -> String
+reasonText f = named f.entry.name (failureText f.reason)
+
+-- | 読み戻したものを、優先順に並べて一覧に足す (読み戻している間に、新しく開いたものがあることもある)
+addOpened :: Ui -> Boolean -> Array Loaded -> Effect Unit
+addOpened ui on items = do
+  Ref.modify_ (\now -> A.sortWith (_.entry.order) (now <> items)) ui.loaded
+  refresh ui on
+
+-- | 保存してあるものを 1 つずつ開く。ask なら、読む許可がないときに利用者に聞く
+openStored :: Boolean -> Array SF.Stored -> ({ opened :: Array Loaded, failed :: Array Failed, warnings :: Array String } -> Effect Unit) -> Effect Unit
+openStored ask entries k = step 0 { opened: [], failed: [], warnings: [] }
+  where
+  step i acc = case A.index entries i of
+    Nothing -> k acc
+    Just stored ->
+      let
+        bad reason = step (i + 1) acc { failed = A.snoc acc.failed { entry: stored, reason } }
+        good entry font warnings = step (i + 1) acc { opened = A.snoc acc.opened { entry, font }, warnings = acc.warnings <> warnings }
+      in
+        SF.openEntry ask stored
+          ( \entry -> case A.head entry.files of
+              Nothing -> bad "missing"
+              Just first
+                | isSfz entry -> SF.parseSfz entry.files entry.program case _ of
+                    Left reason -> bad reason
+                    Right r -> good entry r.font (missingText entry.name r.missing)
+                | otherwise -> SF.parse first.data sampleFailed case _ of
+                    Left reason -> bad reason
+                    Right font -> good entry font []
+          )
+          bad

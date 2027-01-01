@@ -629,3 +629,4 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .sfpanel summary { cursor: pointer; }
 .sfrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .sfname { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
+.sfname.sfwaiting { color: #64748b; }
