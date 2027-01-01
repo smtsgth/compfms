@@ -5,7 +5,7 @@
 
 ## 収録曲管理
 
-再生の欄の「収録曲管理」で、曲の追加 (MML 欄の内容)、曲情報 (曲名・作曲者・グループ・読み) の変更、削除ができます。変更はブラウザに保存され、JSON に書き出してほかの端末で読み込めます (仕組みは `src/App/Library.purs`)。
+再生の欄の「収録曲管理」で、曲の追加 (MML 欄の内容)、曲情報 (曲名・作曲者・グループ・読み) の変更、削除ができます。変更はブラウザに保存され、JSON に書き出してほかの端末で読み込めます (仕組みは `src/App/Library.purs`)。作曲者とグループは、登録済みの名前から選ぶことも、新しい名前を打つこともできます。読みは、曲名を日本語入力で打つと自動で入ります (貼り付けた漢字の読みは入りません。`src/Web/kana.js`)。
 
 ## MIDI 鍵盤
 
@@ -147,6 +147,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `bench/wasm/` | JS 版と WebAssembly 版の速度比べ (`npm run bench:wasm`) |
 | `src/App/Library.purs` / `.js` | 曲の一覧と「収録曲管理」(内蔵曲の追加・削除・曲情報の変更と、その保存) |
 | `src/Web/idb.js` | IndexedDB の共通の操作 (追加した曲と、開いた SoundFont の保存) |
+| `src/Web/kana.js` | 日本語入力で変換する前のかなから、曲名の読みを作る (「曲情報を変更」の入力欄) |
 | `src/App/Soundfonts.purs` | 開いた SoundFont / SFZ の一覧 (重ねる順・SFZ の割り当て・保存) |
 | `tools/test.mjs` | アプリの計算部分のテスト (MML・楽譜・MIDI・MusicXML・SoundFont)。画面の動作は含まない |
 | `tools/test_wasm.mjs` | 音源ワークレットのテスト (3 つの音源の出力の一致) |
