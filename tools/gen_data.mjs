@@ -232,8 +232,8 @@ write('output-es/instruments-data.js', {
   drums,
   programsByName: patterns('programsByName'),
   drumsByName: patterns('drumsByName'),
-  // SFZ・EXS のファイル名用。128 はドラム
-  soundFontByName: patterns('soundFontByName', (where, n) => (n === 128 ? n : midi(where, n))),
+  // SFZ・EXS のファイル名用。128 はドラム、129〜131 は金管・木管・弦の全体 (src/SoundFont.purs の groups)
+  soundFontByName: patterns('soundFontByName', (where, n) => (n >= 128 && n <= 131 ? n : midi(where, n))),
   // "C5": [ふつうの符頭のときの番号, × の符頭のときの番号]。null (決めない) は -1 にする
   drumsByPosition: Object.entries(table.drumsByPosition).map(([at, [normal, cross]]) => ({ at, normal: normal ?? -1, cross: cross ?? -1 })),
   dynamics: Object.entries(table.dynamics).map(([mark, velocity]) => ({ mark, velocity: midi(`src/Instruments.json の "dynamics" の ${mark}`, velocity) })),

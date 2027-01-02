@@ -24,7 +24,7 @@ import Data.Foldable (foldl, for_)
 import Data.Int as Int
 import Data.Lazy (Lazy, defer, force)
 import Data.Map as Map
-import Data.Maybe (Maybe(..), fromMaybe, maybe)
+import Data.Maybe (Maybe(..), fromMaybe, maybe, isJust)
 import Data.Nullable (Nullable, toMaybe)
 import Data.Number (ln10, log, pow)
 import Data.String.CodeUnits as SCU
@@ -139,7 +139,7 @@ type File = { path :: String, data :: Blob, handle :: Nullable Handle }
 foreign import nameWords :: String -> String
 foreign import matches :: String -> String -> Boolean
 
--- | 開いた SoundFont / SFZ 1 件。program は SFZ を割り当てる音色 (128 はドラム。SF2 では使わない)、order は優先順 (小さいほど先)
+-- | 開いた SoundFont / SFZ 1 件。program は SFZ を割り当てる音色 (128 はドラム、129 からは仲間全体。SF2 では使わない)、order は優先順 (小さいほど先)
 type Entry = { id :: String, name :: String, program :: Int, order :: Int, files :: Array File }
 
 -- | 保存してあるファイル 1 つ (取っ手か、中身の写し)。openEntry で File にするまで読めない
@@ -204,26 +204,44 @@ type Font =
   -- presetKey (バンクと番号) → 鳴らし方。大きなファイルではすべてを組み立てると重いので、使うときに組み立てる (Lazy)
   { presets :: Map.Map Int (Lazy (Array Region))
   , buffers :: Cache
+  , group :: Boolean -- 仲間の音色をまとめて受け持つ SFZ (金管全体など)
   }
 
--- | 複数の SoundFont を重ねて 1 つにする。同じ音色は、並びの先にあるものを使う
+-- | 複数の SoundFont を重ねて 1 つにする。同じ音色は、並びの先にあるものを使う。
+-- | ただし、仲間をまとめた SFZ (group) は、その音色だけのものがほかにあれば、そちらに譲る
 merge :: Array Font -> Effect Unit -> Effect Font
 merge fonts onReadError = do
   buffers <- newCache onReadError
   let
     -- 波形の名前 (id) がフォントどうしで重ならないように、何番目のフォントかを前に付ける
     tagged i = map \l -> defer \_ -> map (\r -> r { id = show i <> "." <> r.id }) (force l)
-    presets = foldl (\acc (Tuple i font) -> Map.union acc (tagged i font.presets)) Map.empty (A.mapWithIndex Tuple fonts)
-  pure { presets, buffers }
+    ranked = A.sortWith (\(Tuple _ font) -> font.group) (A.mapWithIndex Tuple fonts)
+    presets = foldl (\acc (Tuple i font) -> Map.union acc (tagged i font.presets)) Map.empty ranked
+  pure { presets, buffers, group: false }
 
--- | SFZ を開き、program の音色 (128 はドラム) だけを持つ SoundFont にする。missing は、見つからなかった波形の数
+-- | 仲間の音色をまとめた割り当て。SFZ の番号は、0〜127 が GM の音色、128 がドラム、129 からがこの並び
+groups :: Array (Array Int)
+groups =
+  [ A.range 56 63 -- 129 金管全体
+  , A.range 64 79 -- 130 木管全体
+  , A.range 40 45 <> [ 48, 49 ] -- 131 弦全体
+  ]
+
+-- | 割り当ての番号の最大
+lastProgram :: Int
+lastProgram = drumBank + A.length groups
+
+-- | SFZ を開き、program の音色 (128 はドラム、129 からは groups の仲間全部) を持つ SoundFont にする。missing は、見つからなかった波形の数
 parseSfz :: Array File -> File -> Int -> (Either String { font :: Font, missing :: Int, used :: Array File } -> Effect Unit) -> Effect Unit
 parseSfz files main program k = do
   buffers <- newCache (pure unit)
   readSfz files main
     ( \{ regions, missing, used } -> do
         let
-          key = if program == drumBank then presetKey drumBank 0 else presetKey 0 program
+          members = A.index groups (program - drumBank - 1)
+          keys
+            | program == drumBank = [ presetKey drumBank 0 ]
+            | otherwise = map (presetKey 0) (fromMaybe [ program ] members)
           -- end・loopStart・loopEnd・rate は、指定がなければ仮の値のまま (鳴らすときに withHeader で補う)
           sample r =
             { start: 0, end: r.end, loopStart: r.loopStart, loopEnd: r.loopEnd, rate: 0, key: r.root, correction: 0
@@ -231,7 +249,9 @@ parseSfz files main program k = do
             }
           one i r = { keyLo: r.keyLo, keyHi: r.keyHi, velLo: r.velLo, velHi: r.velHi, id: show i, sample: sample r, gens: sfzGens r }
         -- 鳴らし方は使うときに組み立てる (SFZ が何百もあっても、鳴らさないものには手間をかけない)
-        k (Right { font: { presets: Map.singleton key (defer \_ -> A.mapWithIndex one regions), buffers }, missing, used })
+          built = defer \_ -> A.mapWithIndex one regions
+          presets = Map.fromFoldable (map (\key -> Tuple key built) keys)
+        k (Right { font: { presets, buffers, group: isJust members }, missing, used })
     )
     (k <<< Left)
 
@@ -484,7 +504,7 @@ build file { pdta: view, smplAt, smplFrames } buffers = do
       in
         Tuple (presetKey (u16 view (p + 22)) (u16 view (p + 20))) (defer regions)
     presets = Map.fromFoldable (times phdr.count preset)
-  if Map.isEmpty presets then Left "broken" else Right { presets, buffers }
+  if Map.isEmpty presets then Left "broken" else Right { presets, buffers, group: false }
 
 -- | 波形の表 (shdr) の i 番目。1 項目は 46 バイトで、先頭の 20 バイト (名前) は使わない。
 -- | 位置 (start など) は smpl の先頭から数えたサンプル数。key は元の音程 (MIDI の番号)、correction はそのずれ (セント)

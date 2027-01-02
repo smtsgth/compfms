@@ -344,9 +344,14 @@ programSelect :: Ui -> Loaded -> Effect D.Element
 programSelect ui item = do
   sel <- D.element "select" "mini"
   D.setTitle sel Txt.soundFont.programTip
-  -- 129 個の項目は、触れたときに作る (一覧が何百行もあると、全部の行に作るだけで固まる)
+  -- 百数十個の項目は、触れたときに作る (一覧が何百行もあると、全部の行に作るだけで固まる)
   let
-    label n = if n == drumProgram then Txt.soundFont.drums else "@" <> show n <> " " <> maybe "" _.name (A.index presetBank n)
+    label n
+      | n == drumProgram = Txt.soundFont.drums
+      | n > drumProgram = fromMaybe "" (A.index groupNames (n - drumProgram - 1))
+      | otherwise = "@" <> show n <> " " <> maybe "" _.name (A.index presetBank n)
+    -- SF.groups と同じ並び
+    groupNames = [ Txt.soundFont.allBrass, Txt.soundFont.allWoodwinds, Txt.soundFont.allStrings ]
     current = item.entry.program
   D.addOption sel (label current) (show current)
   filled <- Ref.new false
@@ -355,7 +360,7 @@ programSelect ui item = do
       Ref.write true filled
       value <- D.getValue sel
       D.setHTML sel ""
-      for_ (A.range 0 drumProgram) \n -> D.addOption sel (label n) (show n)
+      for_ (A.range 0 SF.lastProgram) \n -> D.addOption sel (label n) (show n)
       D.setValue sel value
   D.on sel "pointerdown" fill
   D.on sel "focus" fill

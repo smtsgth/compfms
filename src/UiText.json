@@ -42,6 +42,9 @@
     "programTip": "この SFZ を使う音色",
     "tooLargeToKeep": "写しの保存は合わせて 128 MB (ファイル 500 個) までです。{count} 件は写しを保存しません (次回は開き直してください)",
     "drums": "ドラム",
+    "allBrass": "金管全体",
+    "allWoodwinds": "木管全体",
+    "allStrings": "弦全体",
     "upTip": "優先順を上げる",
     "removeTip": "一覧から外す (元のファイルは消えません)"
   },
