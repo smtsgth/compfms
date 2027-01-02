@@ -74,6 +74,8 @@ foreign import loadSamples :: Cache -> Array SampleRef -> Effect Unit -> Effect 
 -- | 波形を、並んでいる順に裏で読んでおく
 foreign import prefetchSamples :: Cache -> Array SampleRef -> Effect Unit
 -- | 時刻 (秒) に音を鳴らし始める。引数は、音声、出力先、波形、鳴らし方、時刻
+-- | 音の出力先 (打楽器で、専用の通り道があれば、そちら)
+foreign import busOf :: forall node. node -> Boolean -> node
 foreign import startVoice :: forall ctx node. ctx -> node -> Buffer -> VoiceParams -> Number -> Effect Voice
 -- | 時刻 (秒) から、指定した秒数をかけて音を消す。もう消え始めている音には何もしない
 foreign import releaseVoice :: Voice -> Number -> Number -> Effect Unit
@@ -573,7 +575,7 @@ maxRelease = 20.0
 
 -- | 再生を始める前に、曲の初めの何秒ぶんの波形がそろうのを待つか
 leadSeconds :: Number
-leadSeconds = 2.0
+leadSeconds = 6.0
 
 -- | 鳴らしている音 1 つと、離したときの消音の時間 (秒)
 type Sounding = { voice :: Voice, release :: Number }
@@ -810,8 +812,10 @@ voiceOf ev key s g =
       , lfoCutoff
       , lfoVolume: tremolo
       }
+    -- SFZ の繰り返す波形は、繰り返しの終わりより後ろが鳴らないので、そこまでしか読まない (置き場を節約して、読み直しを減らす)
+    used = if s.whole && loop then loopEnd else end
   in
-    { start, end, release, params }
+    { start, end: used, release, params }
 
 -- | 1 つの鳴らし方を、時刻 t に始める (波形がないとき・読めなかったときは Nothing)。loops は繰り返して鳴り続けるか
 startRegion :: forall ctx node. Font -> ctx -> node -> EngineEvent -> Int -> Region -> Number -> Effect (Maybe { s :: Sounding, loops :: Boolean })
@@ -876,7 +880,7 @@ playNow player ctx out now at events = do
       ex <- Ref.read player.exclusive
       for_ (fromMaybe [] (Map.lookup (classKey c) ex)) \s -> releaseVoice s.voice t cutSeconds
     started <- map A.catMaybes $ for matched \r ->
-      map (map \x -> { s: x.s, loops: x.loops, cls: gen r.gens param.exclusive, oneShot: gen r.gens oneShotGen == 1 }) (startRegion player.font ctx out ev to.key r t)
+      map (map \x -> { s: x.s, loops: x.loops, cls: gen r.gens param.exclusive, oneShot: gen r.gens oneShotGen == 1 }) (startRegion player.font ctx (busOf out to.drum) ev to.key r t)
     -- ドラムは離す操作を無視して、波形の終わりまで鳴らす (ループする波形を除く)
     let held = map _.s (A.filter (\x -> x.loops || not (to.drum || x.oneShot)) started)
     Ref.modify_ (Map.insert ev.v held) player.held

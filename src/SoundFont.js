@@ -107,9 +107,17 @@ const readWavPart = async ({ file, start, frames, rate }, { at, size, channels, 
   const length = Math.max(1, Math.min(frames, Math.floor(size / align) - start));
   const view = await readPart(file, at + start * align, length * align);
   const buffer = new AudioBuffer({ length, numberOfChannels: channels, sampleRate: rate });
+  // 16 ビットは数が多いので、まとめて読む (1 つずつ DataView で読むと、再生中の先読みで音が途切れる)。WAV の並びは下の桁が先
+  const words = !float && bytes === 2 ? new Int16Array(view.buffer, 0, view.byteLength >> 1) : null;
+  if (words) {
+    for (let c = 0; c < channels; c++) {
+      const out = buffer.getChannelData(c);
+      for (let i = 0, p = c, n = Math.floor(view.byteLength / align); i < n; i++, p += channels) out[i] = words[p] / 32768;
+    }
+    return buffer;
+  }
   const value = float ? (p) => view.getFloat32(p, true)
     : bytes === 1 ? (p) => (view.getUint8(p) - 128) / 128
-    : bytes === 2 ? (p) => view.getInt16(p, true) / 32768
     : bytes === 3 ? (p) => ((view.getInt8(p + 2) << 16) | view.getUint16(p, true)) / 8388608
     : (p) => view.getInt32(p, true) / 2147483648;
   for (let c = 0; c < channels; c++) {
@@ -197,6 +205,8 @@ const tremoloCurve = (db) => {
 // 時刻 t に 1 つの波形を鳴らし始める。つなぎ方は、波形 → (ローパス) → エンベロープ → (音量の揺れ) → 消音 → 定位 → out。
 // LFO は三角波の発振器で、深さを決める GainNode を通して、音程・フィルタ・音量のつまみに足し込む。
 // 消音を別のノードにするので、アタックや減衰の途中で離しても、そのときの大きさから消えていく
+// 打楽器の音は、出力先に打楽器の通り道 (Audio.js の addDrumBus) があれば、そちらへつなぐ
+export const busOf = (out) => (drum) => (drum && out.drums) || out;
 export const startVoice = (ctx) => (out) => (buffer) => (p) => (t) => () => {
   const source = ctx.createBufferSource();
   source.buffer = buffer;

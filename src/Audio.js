@@ -12,7 +12,8 @@ import wasmScalar from '../engine.wasm';
 
 // Web Audio API への薄い接続 (1 つの API を呼ぶだけ。判断や計算は PureScript 側)
 // AudioContext を作る。latencyHint を interactive にして、鍵盤を押してから鳴るまでの遅れを小さくする
-export const newAudioContext = () => new AudioContext({ latencyHint: 'interactive' });
+// Firefox は interactive だと音の多い曲で出力が間に合わず、プツプツ途切れることがあるので、少し余裕 (秒) を持たせる
+export const newAudioContext = () => new AudioContext({ latencyHint: /Firefox/.test(navigator.userAgent) ? 0.1 : 'interactive' });
 // オフライン (WAV 書き出し用) のコンテキスト。チャンネル数・長さ (サンプル)・サンプルレート。実時間ではなく、できるだけ速く計算する
 export const newOfflineContext = (channels) => (length) => (rate) => () => new OfflineAudioContext(channels, length, rate);
 // AudioContext の状態・現在の時刻・サンプリング周波数と、出力先
@@ -67,6 +68,23 @@ export const postMessage = (node) => (msg) => () => { node.port.postMessage(msg)
 export const newGain = (ctx) => () => ctx.createGain();
 // 節の接続と、値の読み出し (どれもブラウザの API をそのまま呼ぶ)
 export const gainParam = (node) => node.gain;
+// 打楽器の通り道: master.drums (音量) → drumComp → 出口の調整 → sum。ほかの音は master → comp → sum。
+// 2 つを足しても大きくなりすぎないように、打楽器は少し下げる
+const DRUM_LEVEL = 0.7;
+export const addDrumBus = (ctx) => (master) => (comp) => (drumComp) => (gain) => () => {
+  const drums = ctx.createGain(), level = ctx.createGain(), sum = ctx.createGain();
+  drums.gain.value = gain;
+  level.gain.value = DRUM_LEVEL;
+  drums.connect(drumComp);
+  drumComp.connect(level);
+  level.connect(sum);
+  comp.connect(sum);
+  master.drums = drums;
+  return sum;
+};
+export const setDrumGain = (master) => (gain) => (time) => (smoothing) => () => {
+  master.drums?.gain.setTargetAtTime(gain, time, smoothing);
+};
 // コンプレッサー (音が大きすぎて割れるのを抑える) のノード
 export const newCompressor = (ctx) => () => ctx.createDynamicsCompressor();
 // コンプレッサーの設定項目 (threshold・ratio など) を名前で取り出す

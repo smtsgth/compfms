@@ -95,6 +95,10 @@ foreign import newGain :: Context -> Effect Node
 foreign import gainParam :: Node -> Param
 -- | 大きすぎる音を抑える部品 (DynamicsCompressorNode) を作る
 foreign import newCompressor :: Context -> Effect Node
+-- | 打楽器の通り道を作る。master にぶら下げ、comp とは別のコンプレッサーを通して、合わせた出口を返す
+foreign import addDrumBus :: Context -> Node -> Node -> Node -> Number -> Effect Node
+-- | 打楽器の通り道の音量も変える
+foreign import setDrumGain :: Node -> Number -> Number -> Number -> Effect Unit
 -- | DynamicsCompressorNode の threshold・knee・ratio・attack・release
 foreign import compressorParam :: Node -> String -> Param
 -- | つまみの値をすぐに変える
@@ -237,7 +241,11 @@ buildGraph ctx opts gain = do
     for_ compressorSettings \(name /\ value) -> setValue (compressorParam comp name) value
     connect node master
     connect master comp
-    pure { node, master, out: comp }
+    -- SoundFont の打楽器は別のコンプレッサーを通す。同じものを通すと、打楽器の大きな音のたびに、ほかの楽器まで小さくなる
+    drumComp <- newCompressor ctx
+    for_ compressorSettings \(name /\ value) -> setValue (compressorParam drumComp name) value
+    out <- addDrumBus ctx master comp drumComp gain
+    pure { node, master, out }
 
 -- | 音声を始める (済んでいれば再開)。準備ができたら onReady
 ensure :: Effect (Array Patch) -> Effect Number -> Effect Unit -> (String -> Effect Unit) -> Effect Unit -> Effect Unit
@@ -306,6 +314,7 @@ setMasterGain :: Number -> Effect Unit
 setMasterGain g = Ref.read live >>= \ml -> for_ ml \l -> for_ l.master \m -> do
   t <- ctxTime l.ctx
   setTargetAtTime (gainParam m) g t volumeSmoothing
+  setDrumGain m g t volumeSmoothing
 
 -- | オシロスコープ用の波形 (音声がまだなければ Nothing)。
 -- | 返す配列は使い回すので、次に呼ぶまでに読むこと
