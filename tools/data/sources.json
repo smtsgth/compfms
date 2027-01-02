@@ -53,6 +53,30 @@
     "url": "https://onlinesequencer.net/2545364",
     "rights": "利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認"
   },
+  "onlinesequencer.net/1513383": {
+    "title": "onlinesequencer.net の MIDI (リムスキー=コルサコフ)",
+    "content": "リムスキー=コルサコフのシェヘラザード (第 1 楽章の途中まで)",
+    "url": "https://onlinesequencer.net/1513383",
+    "rights": "利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認"
+  },
+  "onlinesequencer.net/5202946": {
+    "title": "onlinesequencer.net の MIDI (ボロディン)",
+    "content": "ボロディンの韃靼人の踊り (第 17 曲の前半。データ作成: soma)",
+    "url": "https://onlinesequencer.net/5202946",
+    "rights": "利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認。元のデータは全体が 1 つのテンポなので、楽譜のテンポを補った"
+  },
+  "onlinesequencer.net/5219621": {
+    "title": "onlinesequencer.net の MIDI (ロッシーニ)",
+    "content": "ロッシーニのウィリアム・テル序曲 (終曲「スイス軍の行進」。データ作成: i-am-me)",
+    "url": "https://onlinesequencer.net/5219621",
+    "rights": "利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認。6 つの楽器が同じ音を重ねているので、楽器の音域ごとに分けた"
+  },
+  "onlinesequencer.net/2307693": {
+    "title": "onlinesequencer.net の MIDI (スメタナ)",
+    "content": "スメタナのモルダウ (全曲)",
+    "url": "https://onlinesequencer.net/2307693",
+    "rights": "利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認。拍のずれと、重なった音を整理した"
+  },
   "onlinesequencer.net": {
     "title": "onlinesequencer.net の MIDI",
     "content": "ワーグナーの婚礼の合唱 (全曲版)、ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版・クラリネット合奏版)、オッフェンバックの天国と地獄 (序曲)",
@@ -73,7 +97,7 @@
   },
   "midi.kaigakan.akazunoma.com": {
     "title": "midi.kaigakan.akazunoma.com の MIDI",
-    "content": "ロッシーニの序曲 2 曲、ワーグナーのワルキューレの騎行、ヴェルディの凱旋行進曲 (全曲版)",
+    "content": "ロッシーニのセビリアの理髪師 序曲、ワーグナーのワルキューレの騎行、ヴェルディの凱旋行進曲 (全曲版)",
     "url": "http://midi.kaigakan.akazunoma.com/",
     "rights": "利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認"
   },
@@ -85,7 +109,7 @@
   },
   "midisfree.com": {
     "title": "midisfree.com の MIDI",
-    "content": "シベリウスのフィンランディア、ボロディンの韃靼人の踊り、熊蜂の飛行",
+    "content": "熊蜂の飛行",
     "url": "https://midisfree.com/",
     "rights": "利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認"
   },
@@ -109,7 +133,7 @@
   },
   "gifx.co": {
     "title": "gifx.co の MIDI",
-    "content": "ポーランド民謡のクラリネットポルカ (バンド版)、メンデルスゾーンの無言歌集 Op. 38・53・62・67・85・102 のうち 33 曲 (データ作成: J. A. Gangi、G. Giulimondi、C. Mote、Angelo Ovidi。Ovidi の 6 曲は「Angelo Ovidi, 1999」の著作権表示あり)、ショパンの 3 つの新しい練習曲 第 2・3 番 (データ作成: Neil Martinez、Brian Bachelder。第 2 番は「(C) Neil Martinez」の著作権表示あり)、ショパンのワルツ第 15〜19 番 (第 15〜18 番は、アシュケナージの録音 (Decca) を採譜したとみられるデータ。拍を検出して小節に揃え、第 18 番は変ホ長調に移した。第 19 番のデータ作成は Antonio Laviano で「Copyright © 2003」の著作権表示あり)、モーツァルトのクラリネット協奏曲 K. 622 全 3 楽章 (データ作成: Reinier Bakels、1996 年)、メンデルスゾーンの「真夏の夜の夢」序曲 Op. 21 と劇音楽 Op. 61 の 13 曲 (データ作成: J. F. Lucarelli。「Copyright © 2001 by J.F. Lucarelli」の著作権表示あり)、メンデルスゾーンのヴァイオリン協奏曲 Op. 64 全 3 楽章 (データ作成: B. Fisher)、ピアノ協奏曲 第 1 番 Op. 25 全 3 楽章 (データ作成: M. G. Redding。強弱はこのプロジェクトで補った)、グリーグの朝・ソルヴェイグの歌、チャイコフスキーの白鳥の湖の情景と花のワルツ、ドヴォルザークの 8 つのユーモレスク Op. 101、ラヴェルのクープランの墓 (ピアノ版全 6 曲)",
+    "content": "ポーランド民謡のクラリネットポルカ (バンド版)、メンデルスゾーンの無言歌集 Op. 38・53・62・67・85・102 のうち 33 曲 (データ作成: J. A. Gangi、G. Giulimondi、C. Mote、Angelo Ovidi。Ovidi の 6 曲は「Angelo Ovidi, 1999」の著作権表示あり)、ショパンの 3 つの新しい練習曲 第 2・3 番 (データ作成: Neil Martinez、Brian Bachelder。第 2 番は「(C) Neil Martinez」の著作権表示あり)、ショパンのワルツ第 15〜19 番 (第 15〜18 番は、アシュケナージの録音 (Decca) を採譜したとみられるデータ。拍を検出して小節に揃え、第 18 番は変ホ長調に移した。第 19 番のデータ作成は Antonio Laviano で「Copyright © 2003」の著作権表示あり)、モーツァルトのクラリネット協奏曲 K. 622 全 3 楽章 (データ作成: Reinier Bakels、1996 年)、メンデルスゾーンの「真夏の夜の夢」序曲 Op. 21 と劇音楽 Op. 61 の 13 曲 (データ作成: J. F. Lucarelli。「Copyright © 2001 by J.F. Lucarelli」の著作権表示あり)、メンデルスゾーンのヴァイオリン協奏曲 Op. 64 全 3 楽章 (データ作成: B. Fisher)、ピアノ協奏曲 第 1 番 Op. 25 全 3 楽章 (データ作成: M. G. Redding。強弱はこのプロジェクトで補った)、グリーグの朝・ソルヴェイグの歌、チャイコフスキーの白鳥の湖の情景と花のワルツ、ドヴォルザークの 8 つのユーモレスク Op. 101、ラヴェルのクープランの墓 (ピアノ版全 6 曲)、シベリウスのフィンランディア (全曲。データ作成: Per Ostrup、1996 年。「No commercial use」の表示あり)、モーツァルトのピアノソナタ K. 545 第 1 楽章 (データ作成: Bunji Hisamori、2000 年)",
     "url": "https://gifx.co/",
     "rights": "利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認"
   },
