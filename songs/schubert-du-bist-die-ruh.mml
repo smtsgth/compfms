@@ -1,7 +1,7 @@
 #meter 3/8
 #key -3   ; 変ホ長調 / ハ短調
 ; 君は憩い D 776 (Op. 59-3) (Mutopia Project #1053 より)
-A  t28.73 @0 v7 p64 q7 l16 o4 g b- g b- g b- | g > c < g > c < g > c | c < f > c < f b- f | > e-4.
+A  t28.73 @0 v8 p64 q7 l16 o4 g b- g b- g b- | g > c < g > c < g > c | c < f > c < f b- f | > e-4.
 A  < 'b->e-b-'4. | > e-8 d c d8 | e-8 < g b- g b- | g b- g b- g b-
 A  g > c < g > c < g > c | < g b- g b- a- b- | g b- g b- g b- | g b- g b- g b-
 A  g r g r g r | g b- g b- a- b- | g b- g b- g b- | 'g-a' > c < 'g-a' > c < 'g-a' > c
@@ -22,7 +22,7 @@ A  g- r g- r g- r | > d-4. | d-4 < b8 | b- f b- f b- f
 A  'g>d-e-g'4. | r4. | r4. | r4.
 A  r > f r4 | r4. | < e- f g a-32 b-32 'b->c'16. a32 | 'dfb-'4.
 A  'e-gb-'4 g8 | < 'gb->e-'4.& | 'gb->e-'8
-B  @0 v7 p64 q7 l16 r4. | r4. | r4. | r4.
+B  @0 v8 p64 q7 l16 r4. | r4. | r4. | r4.
 B  r4. | o5 b-4.& | b-8 r4 | r4.
 B  r4. | e-4 d8 | e-4. | r4.
 B  r c r c r c | e-4 d8 | e-4. | r4.
@@ -42,7 +42,7 @@ B  e-4. | d4. | 'e-b-'4. | r b- r b- r b-
 B  r b r b r b | b g- b g- b- g- | g- e- g- e- g- e- | > f4.
 B  r4. | r4. | r4. | r4.
 B  e- r4&16 | 'db-'4.
-C  @0 v8 p64 q7 l2 r4. | r4. | r4. | r4.
+C  @0 v9 p64 q7 l2 r4. | r4. | r4. | r4.
 C  r4. | r4. | r4. | r4.
 C  r4. | r4. | r4. | r4.
 C  r4. | r4. | r4. | r4.
@@ -62,7 +62,7 @@ C  r4. | r4. | r4. | r4.
 C  r4. | r4. | > e-4. | e-4 d8
 C  r4. | < 'a->ce-a-'4.& | 'a->ce-a-'8 r4 | r4.
 C  r8 > g16 a-32 b-32 'b->c'16. a32 | r4. | e-8
-D  @0 v8 p64 q7 l4. o4 e-8 e-8. e-16 | e- | d | c
+D  @0 v9 p64 q7 l4. o4 e-8 e-8. e-16 | e- | d | c
 D  < b- | 'b->b-' | r | > e-8 e-8. e-16
 D  e- | < 'g>e-'4 'b->f'8 | > e- | e-8 e-8. e-16
 D  e- | < 'g>e-'4 'b->f'8 | > e- | e-8 e-8. e-16
@@ -83,7 +83,7 @@ D  r | r | 'b>g-b' | 'b->fb-'
 D  'e-b->e-' | < 'a->a-'& | 'a->a-'8 r4 | r
 D  r | > b- | > e- | e-
 D  e- | 'e-b->e-'& | 'e-b->e-'8
-E  @0 v7 p64 q7 l16 r4. | r4. | r4. | o4 b- e- b- e- a- e-
+E  @0 v8 p64 q7 l16 r4. | r4. | r4. | o4 b- e- b- e- a- e-
 E  a- e- a- e- g e- | f a- f a- f a- | 'e-gb-'8 r4 | r4.
 E  r4. | r4. | r4. | r4.
 E  r4. | r4. | r4. | r4.
@@ -104,7 +104,7 @@ E  r4. | 'g->d-'4. | r4. | r4.
 E  r4. | r4. | r4. | > c4.
 E  < b-4. | a- b- a- b- a- b- | g b- g b- g b- | a- b- a- b- a- b-
 E  g b- g b- r b-
-F  @0 v7 p64 q7 l16 r4. | r4. | r4. | r4.
+F  @0 v8 p64 q7 l16 r4. | r4. | r4. | r4.
 F  r4. | r4. | r4. | r4.
 F  r4. | r4. | r4. | r4.
 F  r4. | r4. | r4. | r4.
@@ -125,7 +125,7 @@ F  e-4. | r4. | r4. | r4.
 F  r4. | r4. | r4. | e- a- e- a- e- a-
 F  g e- g e- g e- | r4. | r4. | r4.
 F  r4 e-
-G  @52 v10 p64 q7 l16 r4. | r4. | r4. | r4.
+G  @52 v11 p64 q7 l16 r4. | r4. | r4. | r4.
 G  r4. | r4. | r4. | o4 b-8 b-8. b-
 G  > c4 c8 | e-4 d8 | e-4. | < b-8 b-8. b-
 G  > c4 c8 | e-4 d8 | e-4. | c8 c8. c

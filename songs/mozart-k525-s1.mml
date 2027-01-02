@@ -1,7 +1,7 @@
 #meter 4/4
 #key 1   ; ト長調 / ホ短調
 ; アイネ・クライネ・ナハトムジーク K. 525 第 1 楽章 (弦楽合奏) (Mutopia Project #2230 より)
-A  t132 @40 v8 p64 q7 l8 o4 'db>g'4 r > d g4 r d | g d g b > d4 r4 | c4 r < a > c4 r < a | > c < a f+ a d4 r4
+A  t132 @40 v12 p64 q7 l8 o4 'db>g'4 r > d g4 r d | g d g b > d4 r4 | c4 r < a > c4 r < a | > c < a f+ a d4 r4
 A  < 'db>g' r > g4. b a g | g f+ f+4. a > c < f+ | a g g4. b a g | g f+ f+4. a > c < f+
 A  g g g32 r&32 f+16 g g b32 r&32 a16 | b b > d32 r8.. d4 r4 | r1 | < c4 c4 c32 r4..&32
 A  < a4 a4 g f+ e f+ | g r a r2&8 | r1 | r1
@@ -36,7 +36,7 @@ A  r1 | r1 | r1 | d c+ c < b > d c+ c < b
 A  r4. a g f+ r4 | > d e f+ g d e f+ g | a4 r4 'd>d'4 r4 | g4 r d < b g b > d
 A  g d g b > d4 < f+4 | g4 r d < b g b > d | g d g b > d4 < f+4 | g4 r4 g4 r4
 A  g4 r2.
-B  @40 v7 p64 q7 l8 r1 | r1 | r1 | r1
+B  @40 v11 p64 q7 l8 r1 | r1 | r1 | r1
 B  r1 | r1 | r1 | r1
 B  r4 o5 f+ e16 r4&16 a g16 r16 | r4 > c < b16 > c16 r2 | < d2 e2 | d32 r4..&32 < b4 b4
 B  b32 r2..&16. | r2 b r4. | > d2 e2 | d c c c c < b b b
@@ -71,7 +71,7 @@ B  b f+ g a b b > c < b16 > c16 | d d d+ c+16 d+16 e4 r4 | < e4. a g f+ e d | r1
 B  e4. r4. e d | r1 | r1 | r1
 B  r1 | r1 | r1 | r1
 B  r4 g8. g16 g4
-C  @40 v5 p64 q7 l8 o4 'db>g'4 r > d g4 r d | g d g b > d4 r4 | c4 r < a > c4 r < a | > c < a f+ a d4 r4
+C  @40 v9 p64 q7 l8 o4 'db>g'4 r > d g4 r d | g d g b > d4 r4 | c4 r < a > c4 r < a | > c < a f+ a d4 r4
 C  o3 'b>d'16 'b>d'16 'b>d'16 'b>d'16 'b>d'4 'b>d'2 | > 'cd'2 'cd'2 | < 'b>d'2 'b>d'2 | > 'cd'2 'cd'2
 C  < 'b>d'4 o5 c c d d c < b16 a16 | g g f+ f+ g4 r4 | b2 > c2 | < b32 r4..&32 g4 g4
 C  e4 e4 c4 < a4 | > d r2.. | r1 | r1
@@ -106,7 +106,7 @@ C  b f+ g a b b > c < b16 > c16 | d d d+ c+16 d+16 e4 r4 | < c1 | < b4 r2.
 C  > c1 | < b4 r2. | r1 | 'b>d'2 'b>d'2
 C  'b>d'2 'b>d'4 > 'cd'4 | < 'b>d'2 'b>d'2 | 'b>d'2 'b>d'4 > 'cd'4 | < 'b>d'4 r4 > 'db'4 r4
 C  'db>g'4
-D  @40 v5 p64 q7 l8 r1 | r1 | r1 | r1
+D  @40 v9 p64 q7 l8 r1 | r1 | r1 | r1
 D  r1 | r1 | r1 | r1
 D  r1 | r1 | r1 | o4 a4 a4 a32 r4..&32
 D  r1 | r4 f+ r g r4. | b2 > c2 | < b a a a a g g g
@@ -141,7 +141,7 @@ D  r1 | r1 | r1 | r1
 D  r1 | r2 < b4 r4 | > e4 r4 'df+'4 r4 | r1
 D  r1 | r1 | r1 | r1
 D  r4 o3 'g>g'8. 'g>g'16 'g>g'4
-E  @41 v5 p64 q7 l8 o4 g4 r d g4 r d | g d g b > d4 r4 | c4 r < a > c4 r < a | > c < a f+ a d4 r4
+E  @41 v9 p64 q7 l8 o4 g4 r d g4 r d | g d g b > d4 r4 | c4 r < a > c4 r < a | > c < a f+ a d4 r4
 E  g g g g g g g g | a a a a a > c < f+ a | g g g g g g g g | a a a a a > c < f+ a
 E  d2 d2 | d2 d4 r4 | r1 | < f+2 g2
 E  > c4 c4 < a4 f+4 | d r > d r d4 r4 | r1 | f+2 g2
@@ -176,7 +176,7 @@ E  b < f+ g a b b > c c | d d d+ d+ e4 r4 | < a2. g f+ | g4 r2.
 E  a2. g f+ | g4 r4 > g4 r4 | e4 r4 'da'4 r4 | < g2 g2
 E  g2 g4 a4 | g2 g2 | g2 g4 a4 | g b > d g b g > d < b
 E  g4 < g8. g16 g4
-F  @42 v7 p64 q7 l8 o3 g4 r d g4 r d | g d g b > d4 r4 | c4 r < a > c4 r < a | > c < a f+ a d4 r4
+F  @42 v11 p64 q7 l8 o3 g4 r d g4 r d | g d g b > d4 r4 | c4 r < a > c4 r < a | > c < a f+ a d4 r4
 F  g g g g g g g g | g g g g g g g g | g g g g g g g g | g g g g g g g g
 F  g g a a b b f+ f+ | g g a a b4 r4 | r1 | d2 e2
 F  c4 c4 d4 d4 | < b r > d r g4 r4 | r1 | d2 e2

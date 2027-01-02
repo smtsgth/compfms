@@ -1,7 +1,7 @@
 #meter 4/4
 #key 1   ; ト長調 / ホ短調
 ; メヌエット ト長調 WoO 10-2 (ベートーヴェン) (onlinesequencer.net の MIDI より)
-A  t101 @0 v5 p64 q7 l4 o4 'gb'8. 'a>c'16 o2 g b > d | g < g r > d | < d r 'g>>g' < g | r > g b > d+
+A  t101 @0 v12 p64 q7 l4 o4 'gb'8. 'a>c'16 o2 g b > d | g < g r > d | < d r 'g>>g' < g | r > g b > d+
 A  e f+ g a | < a r > 'd>d' > d | r o2 g b > d | g < g r > d
 A  < d r 'g>>g' < g | r > g b > d+ | e f+ g a | < a r > 'd>d' > d
 A  r < 'b>d>dg' 'a>d>cf+' 'g>db>g' | 'f+>a' d f+ g& | g c 'd>gb' > 'f+a'8 r8 | < 'b>g'8. > 'ca'16 'db'8. 'c+a+'16 'db'8. 'c+a+'16 'db'8. 'c+a+'16
@@ -17,7 +17,7 @@ A  g16 r < g b > d8.& | d16 g < g r > d8.& | d16 < d r 'g>>g' < g8.& | g16 r > g
 A  d+16 e f+ g a8.& | a16 < a r > 'd>d' > d8.& | d16 r < 'b>d>dg' r4.. | r16 'f+>a' d f+ g8.&
 A  g&16 c 'd>gb' > 'f+a'8 r16 | r16 < 'b>g'8. > 'ca'16 'db'8. 'c+a+'16 'db'8. 'c+a+'16 'db'8. | 'c+a+'16 'db'2 'e>c'8. < 'b>g+'16 > 'ca'8.& | 'ca'&16 'db'8. < 'a>f+'16 'b>g'4. r16
 A  r1
-B  @0 v5 p64 q7 l4 r o4 'b>d'8. 'a+>c+'16 'b>d'8. 'a+>c+'16 'b>d'8. 'a+>c+'16 | 'b>d'2 > 'ce'8. < 'g+b'16 'a>c'& | 'a>c' 'b>d'8. 'f+a'16 b4. r8 | < 'b>g'8. > 'da'16 'gb'8. 'f+a+'16 'gb'8. 'f+a+'16 'gb'8. 'f+a+'16
+B  @0 v12 p64 q7 l4 r o4 'b>d'8. 'a+>c+'16 'b>d'8. 'a+>c+'16 'b>d'8. 'a+>c+'16 | 'b>d'2 > 'ce'8. < 'g+b'16 'a>c'& | 'a>c' 'b>d'8. 'f+a'16 b4. r8 | < 'b>g'8. > 'da'16 'gb'8. 'f+a+'16 'gb'8. 'f+a+'16 'gb'8. 'f+a+'16
 B  'gb'2 'f+a'8 'eg'8 'eg'8 'df+'8 | 'df+'8 'f+a'8 'eg'8 'c+e'8 r2 | 'gb'8. 'a>c'16 'b>d'8. 'a+>c+'16 'b>d'8. 'a+>c+'16 'b>d'8. 'a+>c+'16 | 'b>d'2 > 'ce'8. < 'g+b'16 'a>c'&
 B  'a>c' 'b>d'8. 'f+a'16 b4. r8 | < 'b>g'8. > 'da'16 'gb'8. 'f+a+'16 'gb'8. 'f+a+'16 'gb'8. 'f+a+'16 | 'gb'2 'f+a'8 'eg'8 'eg'8 'df+'8 | 'df+'8 'f+a'8 'eg'8 'c+e'8 r2
 B  > d8 g8 r2. | < d2. r | 'gb' r8. 'a>c'16 r2 | < b o1 'g>g' 'b>b' > 'd>d'
@@ -33,7 +33,7 @@ B  'b>g'16 > 'gb'8. r16 'b>d'8. r 'a+>c+'16 'b>d'8. | 'a+>c+'16 'b>d'2 > 'ce'8. 
 B  r1 | r1 | r16 d8 g8 r2&8. | r16 < d2. r8.
 B  r16 'gb' r8. 'a>c'16 r4.. | r16 < b o1 'g>g' 'b>b' > 'd>d'8.& | 'd>d'16 'g>g' 'f>f' 'e>e'4..& | 'e>e'16 'd+>d+' 'd>d' g > g8.&
 B  g16
-C  @0 v5 p64 q7 l8 r1 | r1 | r1 | r1
+C  @0 v12 p64 q7 l8 r1 | r1 | r1 | r1
 C  r1 | r1 | r1 | r1
 C  r1 | r1 | r1 | r1
 C  r1 | o5 a2 g16 f+16 e16 d16 < 'a>c'4 | r4 > 'ce'8. r2&16 | r1
