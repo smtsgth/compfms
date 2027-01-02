@@ -412,6 +412,7 @@ export const onEachStep = (ctx) => (step) => (count) => (k) => () => {
 //   handle があるとき (パソコンと Android の Chrome・Edge など) … 端末のファイルを指す「取っ手」(FileSystemFileHandle) だけを覚える。
 //     中身は写さず、次に来たときも元のファイルを読む。読む許可は来るたびに切れることがあり、そのときは openEntry で聞き直す
 //   handle がないとき (Firefox・Safari など)                  … ファイルの中身を、ブラウザの保存場所に写しておく
+// どちらでもないもの (写しを保存しないもの) は、道筋だけを覚える。次に来たときは、同じファイルを選び直してもらう
 // DB の名前は、アプリの名前が変わっても変えない (変えると、前に保存した SoundFont が見つからなくなる)
 const DB = 'fm-synth-player', STORE = 'soundfont';
 // run(置き場) の操作をして、書き込みが終わったら ok(結果)。失敗は ng(理由)
@@ -421,8 +422,9 @@ const withStore = (mode, run, ok, ng) => {
 // entry は { id, name, program 割り当てる音色 (SFZ のみ。128 はドラム), order 優先順, files: [{ path, data, handle }] }。
 // 取っ手があれば data は渡さない (渡すと、ブラウザが中身をディスクへ写してしまう)。
 // 取っ手がなければファイル (Blob) のまま渡す。ブラウザが中身をディスクへ直接写すので、大きくてもメモリを使わない
-export const saveEntry = (entry) => (ok) => (ng) => () => {
-  const files = entry.files.map(({ path, data, handle }) => (handle ? { path, handle } : { path, data }));
+// withData が偽なら、取っ手のないファイルは道筋だけを覚える
+export const saveEntry = (withData) => (entry) => (ok) => (ng) => () => {
+  const files = entry.files.map(({ path, data, handle }) => (handle ? { path, handle } : withData ? { path, data } : { path }));
   withStore('readwrite', (s) => s.put({ ...entry, files }, entry.id), () => ok(), (e) => ng(e)());
 };
 // 保存したものを優先順に渡す (中身はまだ読まない)。読めないときは、何もしない
@@ -437,15 +439,19 @@ export const loadEntries = (ok) => () => {
     ok(list.sort((a, b) => a.order - b.order))();
   }, () => {});
 };
+// 道筋だけを覚えているものか
+export const pathsOnly = (entry) => entry.files.every(({ data, handle }) => !data && !handle);
 // 取っ手の指すファイルを読む許可があるか。ask なら、なければ利用者に聞く (聞けるのは、ボタンを押した直後だけ)
 const permitted = async (handle, ask) => {
   const mode = { mode: 'read' };
   if (await handle.queryPermission?.(mode) === 'granted') return true;
   return ask && await handle.requestPermission?.(mode) === 'granted';
 };
-// 保存した 1 件のファイルを、読める形にして ok に渡す。だめなら ng(理由の名前): permission 許可がない、missing 元のファイルがない。
+// 保存した 1 件のファイルを、読める形にして ok に渡す。だめなら ng(理由の名前): permission 許可がない、missing 元のファイルがない、
+// reselect 道筋しか覚えていない (選び直しが要る)。
 // SFZ の音声ファイルは、一部がなくても残りで開く (足りない数は readSfz が数える)
 export const openEntry = (ask) => (entry) => (ok) => (ng) => () => {
+  if (pathsOnly(entry)) { ng('reselect')(); return; }
   (async () => {
     // 許可は 1 つずつ確かめる (同時に聞くと、確認の画面がいくつも出るため。フォルダごと選んだものは、1 回の許可で全部読める)
     for (const { handle } of entry.files) {

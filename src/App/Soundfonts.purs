@@ -32,7 +32,7 @@ import Util (storageKeys)
 import Web.Dom as D
 
 -- | 開いてある 1 件 (保存の内容と、読み解いたもの)。kept は、次に来たときのために保存するもの
--- | (写しを保存しない設定で開いたものだけが false で、ページを閉じるまで使える)
+-- | (写しを保存しないものは false。道筋だけを覚えて、次回は同じファイルを選び直してもらう)
 type Loaded = { entry :: SF.Entry, font :: SF.Font, kept :: Boolean }
 
 -- | 端末のファイルを直接読むもの (写しではないもの) か
@@ -96,6 +96,7 @@ type Ui =
   , loaded :: Ref.Ref (Array Loaded)
   , waiting :: Ref.Ref (Array SF.Stored) -- 前に開いたもののうち、まだ読み込めていないもの (読む許可がない・元のファイルがない)
   , merged :: Ref.Ref (Maybe SF.Font)
+  , reselecting :: Ref.Ref Boolean -- 再読み込みのための選び直し中 (覚えているものだけを開く)
   }
 
 -- | 音源の欄に操作を付け、前に保存した SoundFont / SFZ を開き直す
@@ -115,7 +116,8 @@ setupSoundSource = do
   loaded <- Ref.new ([] :: Array Loaded)
   waiting <- Ref.new ([] :: Array SF.Stored)
   merged <- Ref.new (Nothing :: Maybe SF.Font)
-  let ui = { select, sfOption, list, panel, current, reload, keep, note, all, removeSel, picked, loaded, waiting, merged }
+  reselecting <- Ref.new false
+  let ui = { select, sfOption, list, panel, current, reload, keep, note, all, removeSel, picked, loaded, waiting, merged, reselecting }
   D.on all "click" \_ -> pickAll ui
   D.on removeSel "click" \_ -> removePicked ui
   -- 音源の切り替え
@@ -123,7 +125,10 @@ setupSoundSource = do
     v <- D.getValue select
     remember v
     useFont ui =<< if v == "sf" then Ref.read merged else pure Nothing
-  for_ [ "#fileSf2", "#fileSfzDir" ] \id -> D.qs id >>= \input -> SF.onPickFiles input (D.setOptionText select "sf" Txt.soundFont.listing) (openFiles ui)
+  for_ [ "#fileSf2", "#fileSfzDir" ] \id -> D.qs id >>= \input -> do
+    -- 自分で開くボタンを押したときは、選んだものをすべて開く
+    D.on input "click" \_ -> Ref.write false ui.reselecting
+    SF.onPickFiles input (D.setOptionText select "sf" Txt.soundFont.listing) (openFiles ui)
   D.on reload "click" \_ -> reopen ui
   direct <- SF.readsDirectly
   keepLabel <- D.qs "#sfKeepLabel"
@@ -213,10 +218,15 @@ type Opened = { name :: String, program :: Int, files :: Array SF.File, font :: 
 openFiles :: Ui -> Array SF.File -> Effect Unit
 openFiles ui files = do
   showErrors []
+  only <- Ref.read ui.reselecting
+  Ref.write false ui.reselecting
+  waiting <- Ref.read ui.waiting
   SF.mainSfz files \mains -> do
     let
+      known name = A.find (\w -> w.name == name) waiting
       jobs = A.sortWith (S.toLower <<< jobName)
-        (map Sf2 (A.filter (hasExtension ".sf2" <<< _.path) files) <> map (\main -> Sfz main files) mains)
+        (A.filter (\job -> not only || isJust (known (jobName job)))
+          (map Sf2 (A.filter (hasExtension ".sf2" <<< _.path) files) <> map (\main -> Sfz main files) mains))
       step i opened messages = case A.index jobs i of
         Nothing -> do
           addAll ui opened \skipped -> do
@@ -224,22 +234,22 @@ openFiles ui files = do
             unless (A.null notes) $ showErrors notes
         Just job -> do
           D.setOptionText ui.select "sf" (Txt.soundFont.loadingOf { done: show (i + 1), total: show (A.length jobs) })
-          readJob job \result -> do
+          readJob (_.program <$> known (jobName job)) job \result -> do
             -- SFZ が何百もあるときに画面が固まらないように、1 件ごとにブラウザに処理を返す
             let next o m = void $ D.setTimeout 0 (step (i + 1) o m)
             case result of
               Left message -> next opened (A.snoc messages message)
               Right r -> next (A.snoc opened r.item) (messages <> r.warnings)
-    if A.null jobs then refresh ui false *> showErrors [ Txt.soundFont.noFile ] else step 0 [] []
+    if A.null jobs then refresh ui false *> showErrors [ if only then Txt.soundFont.notFound else Txt.soundFont.noFile ] else step 0 [] []
 
--- | 1 件を読み解く。だめなら、ファイル名を添えた理由
-readJob :: Job -> (Either String { item :: Opened, warnings :: Array String } -> Effect Unit) -> Effect Unit
-readJob job k = case job of
+-- | 1 件を読み解く。saved は前に割り当てた音色 (あれば SFZ に使う)。だめなら、ファイル名を添えた理由
+readJob :: Maybe Int -> Job -> (Either String { item :: Opened, warnings :: Array String } -> Effect Unit) -> Effect Unit
+readJob saved job k = case job of
   Sf2 file -> SF.parse file.data sampleFailed case _ of
     Left error -> k (Left (named file.path (failureText error)))
     Right font -> k (Right { item: { name: file.path, program: 0, files: [ file ], font }, warnings: [] })
   Sfz main files -> do
-    let program = guessProgram main.path
+    let program = fromMaybe (guessProgram main.path) saved
     readSfzAs files main program case _ of
       Left error -> k (Left (named main.path (failureText error)))
       Right r -> k (Right
@@ -260,7 +270,7 @@ readSfzAs :: Array SF.File -> SF.File -> Int -> (Either String { font :: SF.Font
 readSfzAs = SF.parseSfz
 
 -- | 開いたものを一覧の先頭 (いちばん優先) にまとめて足して、すぐに使い、保存する。何もなければ表示を戻すだけ。
--- | まだ読み込めていないものと同じ名前なら、開き直したとみなして、古い方を消す
+-- | まだ読み込めていないものと同じ名前なら、開き直したとみなして、順番を引き継ぎ、古い方を消す
 addAll :: Ui -> Array Opened -> (Int -> Effect Unit) -> Effect Unit
 addAll ui opened done
   | A.null opened = refresh ui false *> done 0
@@ -270,24 +280,26 @@ addAll ui opened done
       again <- Ref.read ui.waiting <#> A.partition \old -> A.any (\new -> new.name == old.name) opened
       Ref.write again.no ui.waiting
       for_ again.yes \old -> SF.removeEntry old.id (pure unit) (const (pure unit))
-      let top = A.foldl min 0 (map _.entry.order items <> map _.order again.no)
+      let top = A.foldl min 0 (map _.entry.order items <> map _.order (again.no <> again.yes))
       added <- for (A.mapWithIndex Tuple opened) \(Tuple i item) -> do
         id <- SF.newEntryId
-        let entry = { id, name: item.name, program: item.program, order: top - A.length opened + i, files: item.files }
+        let
+          order = maybe (top - A.length opened + i) _.order (A.find (\old -> old.name == item.name) again.yes)
+          entry = { id, name: item.name, program: item.program, order, files: item.files }
         pure { entry, font: item.font, kept: false }
       let
         marked =
           if keep then withinLimit (A.filter isCopy items) added
           else map (\x -> x { kept = isDirect x.entry }) added
-      Ref.modify_ (marked <> _) ui.loaded
+      Ref.modify_ (\now -> A.sortWith (_.entry.order) (marked <> now)) ui.loaded
       remember "sf"
       refresh ui true
       for_ marked save
       done (if keep then A.length (A.filter (not <<< _.kept) marked) else 0)
 
--- | 次に来たときのために保存する (保存しないことにしたものには、何もしない)。保存できなくても、開いている間は使える
+-- | 次に来たときのために保存する (写しを保存しないことにしたものは、道筋だけ)。保存できなくても、開いている間は使える
 save :: Loaded -> Effect Unit
-save x = when x.kept $ SF.saveEntry x.entry (pure unit) (\error -> showErrors [ Txt.soundFont.saveFailed { error } ])
+save x = SF.saveEntry x.kept x.entry (pure unit) (\error -> showErrors [ Txt.soundFont.saveFailed { error } ])
 
 -- | 「写しを保存」を切り替えたとき。入にしたら、いま開いているものも保存する。
 -- | 切にしても、前に保存した写しは勝手に消さない (残っていることと消し方を、一覧を開いて知らせる)
@@ -381,7 +393,8 @@ render ui items waiting = do
   for_ waiting \entry -> do
     row <- D.element "div" "sfrow"
     D.appendChild row =<< pickButton ui entry.id entry.name
-    D.appendChild row =<< D.textElement "span" "sfname sfwaiting" (Txt.soundFont.waiting { name: entry.name })
+    let text = if SF.pathsOnly entry then Txt.soundFont.reselect else Txt.soundFont.waiting
+    D.appendChild row =<< D.textElement "span" "sfname sfwaiting" (text { name: entry.name })
     D.appendChild row =<< button "×" Txt.soundFont.removeTip (remove ui entry.id (Txt.soundFont.removeConfirm { name: entry.name }))
     D.appendChild ui.list row
 
@@ -496,15 +509,28 @@ restore ui = SF.loadEntries \entries -> unless (A.null entries) do
     source <- toMaybe <$> D.lsGet storageKeys.soundSource
     addOpened ui (source == Just "sf") r.opened
     -- 許可を待っているだけのものは、ボタンで分かるので知らせない
-    let messages = r.warnings <> map reasonText (A.filter (\f -> f.reason /= "permission") r.failed)
+    let messages = r.warnings <> map reasonText (A.filter (\f -> f.reason /= "permission" && f.reason /= "reselect") r.failed)
     unless (A.null messages) $ showErrors messages
 
--- | 読み込めていないものを、許可を聞いて開き直す (ボタンを押したとき)。開けたら、すぐに SoundFont で鳴らす
+-- | 読み込めていないものを開き直す (ボタンを押したとき)。道筋しか覚えていないものだけなら、選び直してもらう
+-- | (選ぶ画面は、ボタンを押した直後にしか出せないので、待たずに出す)
 reopen :: Ui -> Effect Unit
 reopen ui = do
   showErrors []
+  waiting <- Ref.read ui.waiting
+  let { yes: paths, no: entries } = A.partition SF.pathsOnly waiting
+  if A.null entries then do
+    -- フォルダから開いたもの (道筋に / がある) は、フォルダを選んでもらう
+    let inFolder = A.any (\w -> S.contains (Pattern "/") w.name) paths
+    input <- D.qs (if inFolder then "#fileSfzDir" else "#fileSf2")
+    D.click input
+    Ref.write true ui.reselecting
+  else reopenStored ui entries
+
+-- | 取っ手か写しのあるものを、許可を聞いて開き直す。開けたら、すぐに SoundFont で鳴らす
+reopenStored :: Ui -> Array SF.Stored -> Effect Unit
+reopenStored ui entries = do
   D.setDisabled ui.reload true
-  entries <- Ref.read ui.waiting
   openStored true entries \r -> do
     D.setDisabled ui.reload false
     -- 開いている間に外したものは、もう足さない

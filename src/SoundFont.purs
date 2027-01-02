@@ -148,12 +148,15 @@ foreign import data StoredFile :: Type
 -- | 保存してある 1 件 (files のほかは Entry と同じ)
 type Stored = { id :: String, name :: String, program :: Int, order :: Int, files :: Array StoredFile }
 
--- | 次に来たときのための保存。取っ手のあるファイルは取っ手だけを、ないファイルは中身をブラウザに写す
-foreign import saveEntry :: Entry -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
+-- | 次に来たときのための保存。取っ手のあるファイルは取っ手だけを覚える。取っ手のないファイルは、
+-- | はじめの引数が真なら中身をブラウザに写し、偽なら道筋だけを覚える
+foreign import saveEntry :: Boolean -> Entry -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
 -- | 保存したものを、優先順に並べて渡す (前の版の保存も、同じ形にして渡す)
 foreign import loadEntries :: (Array Stored -> Effect Unit) -> Effect Unit
+-- | 道筋だけを覚えているものか (中身を読むには、同じファイルを選び直してもらう)
+foreign import pathsOnly :: Stored -> Boolean
 -- | 保存した 1 件を読める形にする。はじめの引数は、読む許可がないときに利用者に聞くか (聞けるのは、ボタンを押した直後だけ)。
--- | 続く引数は、できたときと、だめなとき (理由の名前: "permission" / "missing")
+-- | 続く引数は、できたときと、だめなとき (理由の名前: "permission" / "missing" / "reselect")
 foreign import openEntry :: Boolean -> Stored -> (Entry -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 -- | 保存を 1 件消す (id、できたとき、だめなとき)
 foreign import removeEntry :: String -> Effect Unit -> (String -> Effect Unit) -> Effect Unit
