@@ -208,7 +208,7 @@ async function testSoundFont({ SF }) {
     ['波形の始まりをずらすと、ループの位置も合わせる', [offset.source.buffer.length, round(offset.source.loopStart)], [890, round(90 / 48000)]],
     ['音量を 0.1 dB 単位で下げる (係数 0.4)', round((await play([[48, 500]])).gains[0].gain.calls[2][1] / plain.gains[0].gain.calls[2][1]), 0.1],
     // 1 秒待ち、2 秒で立ち上がり、1 秒保ち、100 dB あたり 1 秒の速さで 20 dB 下がる
-    ['音量のエンベロープ', env.gains[0].gain.calls, [['set', 0, 2], ['set', 0, 3], ['linearRamp', 0.5, 5], ['set', 0.5, 6], ['exponentialRamp', 0.05, 6.2]]],
+    ['音量のエンベロープ', env.gains[0].gain.calls, [['set', 0, 2], ['set', 0, 3], ['linearRamp', 1, 5], ['set', 1, 6], ['exponentialRamp', 0.1, 6.2]]],
     ['高い鍵ほど保つ時間が短い', round(high.gains[0].gain.calls[3][2] - high.gains[0].gain.calls[2][2]), 0.5],
     ['定位', [plain.pan.pan.value, (await play([[17, 500]])).pan.pan.value, (await play([[17, -250]])).pan.pan.value], [0, 1, -0.5]],
     ['フィルタの高さと共振', [round(filter.filter.frequency.value), round(filter.filter.Q.value)], [round(8.176 * 32), 6.99]],

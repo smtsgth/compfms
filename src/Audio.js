@@ -69,8 +69,8 @@ export const newGain = (ctx) => () => ctx.createGain();
 // 節の接続と、値の読み出し (どれもブラウザの API をそのまま呼ぶ)
 export const gainParam = (node) => node.gain;
 // 打楽器の通り道: master.drums (音量) → drumComp → 出口の調整 → sum。ほかの音は master → comp → sum。
-// 2 つを足しても大きくなりすぎないように、打楽器は少し下げる
-const DRUM_LEVEL = 0.7;
+// 打楽器の音量はほかの楽器より大きく聞こえやすいので下げる。足した後は、はみ出す分だけを抑える (limiter)
+const DRUM_LEVEL = 0.35;
 export const addDrumBus = (ctx) => (master) => (comp) => (drumComp) => (gain) => () => {
   const drums = ctx.createGain(), level = ctx.createGain(), sum = ctx.createGain();
   drums.gain.value = gain;
@@ -79,8 +79,15 @@ export const addDrumBus = (ctx) => (master) => (comp) => (drumComp) => (gain) =>
   drumComp.connect(level);
   level.connect(sum);
   comp.connect(sum);
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -3;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.1;
+  sum.connect(limiter);
   master.drums = drums;
-  return sum;
+  return limiter;
 };
 export const setDrumGain = (master) => (gain) => (time) => (smoothing) => () => {
   master.drums?.gain.setTargetAtTime(gain, time, smoothing);

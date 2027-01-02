@@ -555,7 +555,7 @@ times n f = map f (rangeTo 0 n)
 
 -- | 全体の音量。FM 音源と聞こえる大きさが近くなるように決めた値
 outputLevel :: Number
-outputLevel = 0.5
+outputLevel = 1.0
 
 -- | initialAttenuation に掛ける係数 (SoundFont を作る道具が前提にしている音源の動きに合わせる)
 attenuationFactor :: Number
@@ -866,8 +866,17 @@ playNow player ctx out now at events = do
     Ref.write kept player.sounding
   for_ events \ev -> do
     let t = max now (at ev)
-    if ev.on then noteOn t ev else noteOff t ev.v
+    if ev.on then noteOn t ev *> trim t else noteOff t ev.v
   where
+  -- 同時に鳴る数を抑える (速い曲では余韻が重なって数が増え、音の処理が間に合わずに途切れる)。
+  -- 超えた分は、早く終わる音 (離した音) から、同じなら古い音から短く消す
+  trim t = when player.live do
+    voices <- Ref.read player.sounding
+    ends <- for voices \x -> map (\end -> { end, x }) (voiceEnd x.s.voice)
+    let
+      ringing = A.filter (\v -> v.end > t + cutSeconds) ends
+      over = A.length ringing - maxVoices
+    when (over > 0) $ for_ (A.take over (A.sortWith _.end ringing)) \v -> releaseVoice v.x.s.voice t cutSeconds
   -- 鳴らす: 鍵と強さに合う鳴らし方 (いくつか重なることもある) を、すべて同時に始める
   noteOn t ev = do
     let
@@ -897,6 +906,10 @@ playNow player ctx out now at events = do
     h <- Ref.read player.held
     for_ (fromMaybe [] (Map.lookup v h)) \s -> releaseVoice s.voice t cutSeconds
     Ref.write (Map.delete v h) player.held
+
+-- | 演奏中に同時に鳴らす数の上限
+maxVoices :: Int
+maxVoices = 64
 
 -- | WAV 書き出しで、予約を何秒ぶんずつ進めるか
 renderStep :: Number

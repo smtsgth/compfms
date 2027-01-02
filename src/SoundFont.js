@@ -307,11 +307,13 @@ const stopAll = (lfos, at) => {
 // 時刻 t から seconds 秒で小さくして止める (60 dB 下がるまで)
 export const releaseVoice = (voice) => (t) => (seconds) => () => {
   const at = Math.max(t, voice.start);
-  // もう消え始めている音は、そのままにする。まだ先の消音は、取り消して早い方にする
-  if (at >= voice.end || at >= voice.releaseAt) return;
-  // 予定していた消音を取り消し、at から seconds 秒で 1/1000 (-60 dB) まで下げる
+  // 指定より早く消える音は、そのままにする
+  if (at >= voice.end || (at >= voice.releaseAt && voice.end <= at + seconds)) return;
+  // もう消え始めている音 (余韻) は、at の時点の大きさから続けて下げる
+  const level = at > voice.releaseAt ? Math.pow(0.001, (at - voice.releaseAt) / (voice.end - voice.releaseAt)) : 1;
+  // まだ先の消音は、取り消して早い方にする。at から seconds 秒で 1/1000 (-60 dB) まで下げる
   voice.release.cancelScheduledValues(0);
-  voice.release.setValueAtTime(1, at);
+  voice.release.setValueAtTime(level, at);
   voice.release.exponentialRampToValueAtTime(0.001, at + seconds);
   voice.releaseAt = at;
   voice.end = at + seconds;
