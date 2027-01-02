@@ -43,6 +43,18 @@ isDirect entry = A.any (isJust <<< toMaybe <<< _.handle) entry.files
 isCopy :: Loaded -> Boolean
 isCopy x = x.kept && not (isDirect x.entry)
 
+-- | SFZ の写しを保存する上限 (ファイルの数と合計のバイト数)。写すには全部の音声ファイルを読むので、
+-- | これより多いと、直接読めないブラウザ (Firefox など) が長く固まる
+maxCopyFiles :: Int
+maxCopyFiles = 500
+maxCopyBytes :: Number
+maxCopyBytes = 256.0 * 1024.0 * 1024.0
+
+-- | 写しを保存してよい大きさか (SF2 は 1 つのファイルなので、制限しない)
+copyable :: SF.Entry -> Boolean
+copyable entry = not (isSfz entry)
+  || A.length entry.files <= maxCopyFiles && A.foldl (\n f -> n + SF.blobSize f.data) 0.0 entry.files <= maxCopyBytes
+
 -- | ドラムの音色として割り当てる番号
 drumProgram :: Int
 drumProgram = 128
@@ -188,7 +200,12 @@ openFiles ui files = do
       step i opened messages = case A.index jobs i of
         Nothing -> do
           addAll ui opened
-          unless (A.null messages) $ showErrors messages
+          keep <- D.getChecked ui.keep
+          -- 大きいので写しを保存しなかった SFZ を知らせる (取っ手で覚えるものは、写さないので関係ない)
+          let
+            large = A.filter (\o -> keep && not (A.any (isJust <<< toMaybe <<< _.handle) o.files) && not (copyable { id: "", name: o.name, program: o.program, order: 0, files: o.files })) opened
+            notes = messages <> map (\o -> Txt.soundFont.tooLargeToKeep { name: o.name }) large
+          unless (A.null notes) $ showErrors notes
         Just job -> do
           D.setOptionText ui.select "sf" (Txt.soundFont.loadingOf { done: show (i + 1), total: show (A.length jobs) })
           readJob job \result -> case result of
@@ -238,7 +255,7 @@ addAll ui opened
       added <- for (A.mapWithIndex Tuple opened) \(Tuple i item) -> do
         id <- SF.newEntryId
         let entry = { id, name: item.name, program: item.program, order: top - A.length opened + i, files: item.files }
-        pure { entry, font: item.font, kept: keep || isDirect entry }
+        pure { entry, font: item.font, kept: isDirect entry || keep && copyable entry }
       Ref.modify_ (added <> _) ui.loaded
       remember "sf"
       refresh ui true
@@ -255,8 +272,9 @@ keepChanged ui keep = do
   items <- Ref.read ui.loaded
   unless (A.null items) do
     when keep do
-      for_ (A.filter (not <<< _.kept) items) \x -> save x { kept = true }
-      Ref.write (map _ { kept = true } items) ui.loaded
+      let keepable x = isDirect x.entry || copyable x.entry
+      for_ (A.filter (\x -> not x.kept && keepable x) items) \x -> save x { kept = true }
+      Ref.write (map (\x -> x { kept = x.kept || keepable x }) items) ui.loaded
     unless keep $ when (A.any isCopy items) $ D.setAttr ui.panel "open" ""
     refresh ui false
 

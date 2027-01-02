@@ -109,11 +109,26 @@ const readAudio = async ({ file, start, frames, rate }) => {
   for (let c = 0; c < whole.numberOfChannels; c++) buffer.getChannelData(c).set(whole.getChannelData(c).subarray(start, start + length));
   return buffer;
 };
+// 読み解きは同時に READ_LIMIT 本まで。和音や打楽器で要る波形が一度に何十もあると、全部を同時に読み解くと
+// メモリが足りなくなり、ブラウザ (特に Firefox) が応答しなくなる
+const READ_LIMIT = 4;
+const limiter = (limit) => {
+  let running = 0;
+  const queue = [];
+  const next = () => {
+    if (running >= limit || !queue.length) return;
+    running += 1;
+    const { task, done, fail } = queue.shift();
+    task().then(done, fail).finally(() => { running -= 1; next(); });
+  };
+  return (task) => new Promise((done, fail) => { queue.push({ task, done, fail }); next(); });
+};
+const decoding = limiter(READ_LIMIT);
 const loadSample = (cache, sample) => { // 返すのは、読み終わりを待てる Promise
   const { key } = sample;
   let job = cache.loading.get(key);
   if (!job) {
-    job = (sample.whole ? readAudio(sample) : readPcm(sample)).then((buffer) => {
+    job = decoding(() => (sample.whole ? readAudio(sample) : readPcm(sample))).then((buffer) => {
       keep(cache, key, buffer);
     }).catch(() => {
       // 元のファイルが消された・書き換えられたときなど。その音は鳴らさずに続ける。
@@ -141,6 +156,7 @@ export const prefetchSamples = (cache) => (samples) => () => {
     let bytes = 0;
     for (const s of samples) {
       bytes += Math.min(s.frames, s.rate * 600) * FRAME_BYTES;
+      // 長さが分からない (見出しから読めない形式の) 波形で打ち切らないように、上の式は 1 つ 10 分ぶんまでで数える
       if (cache.turn !== turn || bytes > CACHE_BYTES) return;
       if (!findSample(cache)(s.key)()) await loadSample(cache, s);
     }
@@ -363,8 +379,16 @@ const keyNumber = (v) => {
 // 2 と 3 では home の中のものを先にする (複数の SFZ に同じ名前の波形があっても、取り違えないように)
 const finder = (files, home, used) => {
   const root = '/' + home;
-  const byPath = files.map((f) => ({ path: '/' + normalizePath(f.path), data: f.data }))
-    .sort((a, b) => b.path.startsWith(root) - a.path.startsWith(root));
+  // 鳴らし方も波形も何千とある SFZ があるので、道筋とファイル名の索引を作っておく (毎回すべてを調べると、画面が止まる)
+  const exactPaths = new Map(), names = new Map();
+  files.map((f) => ({ path: '/' + normalizePath(f.path), data: f.data }))
+    .sort((a, b) => b.path.startsWith(root) - a.path.startsWith(root))
+    .forEach((f) => {
+      if (!exactPaths.has(f.path)) exactPaths.set(f.path, f);
+      const name = baseName(f.path);
+      if (!names.has(name)) names.set(name, []);
+      names.get(name).push(f);
+    });
   // 「..」は、手前のフォルダと打ち消し合う
   const collapse = (path) => {
     while (path.includes('/../')) path = path.replace(/\/[^/]*\/\.\.\//, '/');
@@ -373,9 +397,9 @@ const finder = (files, home, used) => {
   return (path) => {
     const exact = collapse(root + normalizePath(path));
     const want = collapse('/' + normalizePath(path));
-    const found = byPath.find((f) => f.path === exact)
-      ?? byPath.find((f) => f.path.endsWith(want))
-      ?? byPath.find((f) => baseName(f.path) === baseName(want));
+    // 末尾が合うものは、必ずファイル名も同じなので、同じ名前のものだけを調べればよい
+    const same = names.get(baseName(want)) ?? [];
+    const found = exactPaths.get(exact) ?? same.find((f) => f.path.endsWith(want)) ?? same[0];
     if (found) used.add(found.data);
     return found?.data;
   };
@@ -443,6 +467,21 @@ const audioInfo = async (file) => {
   }
   return info;
 };
+// 読んだ見出し (ファイル → audioInfo の値)。同じファイルを別の鳴らし方や SFZ が使っても、読むのは 1 回
+const headers = new WeakMap();
+// 読んである見出し (まだなら null)
+export const headerOf = (file) => () => headers.get(file) ?? null;
+const reading = limiter(8);
+// blobs の見出しがすべてそろってから k を呼ぶ。そろっていれば、その場で呼ぶ
+export const readHeaders = (blobs) => (k) => () => {
+  const missing = [...new Set(blobs)].filter((b) => !headers.has(b));
+  if (missing.length === 0) return k();
+  // 読めないファイルは既定値にして先へ進む (その波形は、読み解くときに失敗して知らせが出る)
+  const one = (b) => reading(() => audioInfo(b)).catch(() => ({ rate: 44100, frames: 1 << 28, loopStart: -1, loopEnd: -1 }))
+    .then((info) => { headers.set(b, info); });
+  Promise.all(missing.map(one)).then(() => k());
+};
+export const blobSize = (blob) => blob.size;
 // 使わない鳴らし方を除く: 鍵を離したときの音、順番やでたらめで取り替える音の 2 つ目以降、選んでいないキースイッチの音
 const usable = (regions) => {
   const switches = regions.map((r) => r.sw_last).filter((v) => v !== undefined).map(keyNumber);
@@ -453,20 +492,22 @@ const usable = (regions) => {
     && Number(r.seq_position ?? 1) === 1 && Number(r.lorand ?? 0) === 0
     && (r.sw_last === undefined || keyNumber(r.sw_last) === chosen));
 };
-// <region> の指定 r (名前と値の表) を、波形 data とその見出しから読んだ info を合わせて、SoundFont.purs が受け取る形にする。
-// 指定がないものは、SFZ の決まりの既定値 (ループは、指定がなければ波形ファイルに書かれた位置)。
+// <region> の指定 r (名前と値の表) と波形 data を、SoundFont.purs が受け取る形にする。
+// 波形ファイルはここでは読まない。ファイルの見出しで決まる値 (サンプルレート・長さ・ループの位置) は、指定がなければ
+// end は 0、loopStart・loopEnd は -1 にしておき、鳴らすときに見出しから補う (SoundFont.purs の withHeader)。
 // 長さの単位は秒、音量は dB、位置はサンプル数で、SF2 の単位への変換は SoundFont.purs が行う
-const toRegion = (r, data, info) => {
+const toRegion = (r, data) => {
   const num = (name, fallback) => (r[name] !== undefined && Number.isFinite(Number(r[name])) ? Number(r[name]) : fallback);
   const key = (name, fallback) => (r[name] !== undefined ? keyNumber(r[name]) : fallback);
   const fixed = r.key !== undefined ? keyNumber(r.key) : undefined;
-  const loopStart = num('loop_start', num('loopstart', info.loopStart));
-  const loopEnd = r.loop_end !== undefined || r.loopend !== undefined ? num('loop_end', num('loopend', 0)) + 1 : info.loopEnd;
-  const mode = r.loop_mode ?? r.loopmode ?? (info.loopEnd > 0 ? 'loop_continuous' : 'no_loop');
+  const loopStart = num('loop_start', num('loopstart', -1));
+  const loopEnd = r.loop_end !== undefined || r.loopend !== undefined ? num('loop_end', num('loopend', 0)) + 1 : -1;
+  const mode = r.loop_mode ?? r.loopmode;
   return {
-    data, rate: info.rate, frames: Math.min(info.frames, num('end', info.frames - 1) + 1),
+    data, end: r.end !== undefined ? num('end', -1) + 1 : 0,
     offset: num('offset', 0), loopStart, loopEnd,
-    loop: mode.startsWith('loop') && loopEnd > loopStart && loopStart >= 0, oneShot: mode === 'one_shot',
+    // autoLoop は、ループの指定がなく「波形ファイルにループがあれば繰り返す」もの
+    loop: mode === undefined || mode.startsWith('loop'), autoLoop: mode === undefined, oneShot: mode === 'one_shot',
     keyLo: key('lokey', fixed ?? 0), keyHi: key('hikey', fixed ?? 127),
     velLo: num('lovel', 0), velHi: num('hivel', 127),
     root: key('pitch_keycenter', fixed ?? 60),
@@ -489,14 +530,12 @@ export const readSfz = (files) => (ok) => (ng) => () => {
     const find = finder(files, path.slice(0, path.lastIndexOf('/') + 1), used);
     const { control, regions } = parseRegions(await expand(await main.data.text(), find, new Map(), 0));
     const base = control.default_path ?? '';
-    const infos = new Map(), out = [];
+    const out = [];
     let missing = 0;
     for (const r of usable(regions)) {
       const data = find(base + r.sample);
       if (!data) { missing += 1; continue; }
-      let info = infos.get(data);
-      if (!info) infos.set(data, info = await audioInfo(data));
-      out.push(toRegion(r, data, info));
+      out.push(toRegion(r, data));
     }
     if (out.length === 0) return () => ng(missing ? 'noSamples' : 'broken')();
     // used はこの SFZ が使ったファイル (main が先頭)。保存するのはこれだけ

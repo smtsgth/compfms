@@ -156,11 +156,19 @@ foreign import newEntryId :: Effect String
 
 -- | SFZ の鳴らし方 1 つ (値は SFZ の単位のまま。時間は秒、音量は dB)
 type SfzRegion =
-  { data :: Blob, rate :: Int, frames :: Int, offset :: Int, loopStart :: Int, loopEnd :: Int, loop :: Boolean, oneShot :: Boolean
+  { data :: Blob, end :: Int, offset :: Int, loopStart :: Int, loopEnd :: Int, loop :: Boolean, autoLoop :: Boolean, oneShot :: Boolean
   , keyLo :: Int, keyHi :: Int, velLo :: Int, velHi :: Int, root :: Int, tune :: Int, transpose :: Int, keytrack :: Int
   , volume :: Number, pan :: Number, delay :: Number, attack :: Number, hold :: Number, decay :: Number, sustain :: Number, release :: Number
   , cutoff :: Number, resonance :: Number, exclusive :: Int
   }
+-- | 音声ファイルの見出しから分かる値
+type Header = { rate :: Int, frames :: Int, loopStart :: Int, loopEnd :: Int }
+-- | 読んである見出し
+foreign import headerOf :: Blob -> Effect (Nullable Header)
+-- | ファイルの見出しがそろってから続きを行う (そろっていれば、その場で)
+foreign import readHeaders :: Array Blob -> Effect Unit -> Effect Unit
+-- | ファイルの大きさ (バイト)
+foreign import blobSize :: Blob -> Number
 -- | SFZ (files の先頭の .sfz) を読み、鳴らし方の一覧にする。missing は見つからなかった波形の数、used は使ったファイル
 foreign import readSfz :: Array File -> ({ regions :: Array SfzRegion, missing :: Int, used :: Array File } -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 -- | ほかの .sfz から #include されていない .sfz (それぞれが 1 つの音色)
@@ -175,7 +183,7 @@ foreign import onPickFiles :: Element -> Effect Unit -> (Array File -> Effect Un
 -- | 波形 1 つの見出し (shdr)。位置は smpl の先頭からのサンプル数
 type Sample =
   { start :: Int, end :: Int, loopStart :: Int, loopEnd :: Int, rate :: Int, key :: Int, correction :: Int
-  , file :: Blob, at :: Number, whole :: Boolean
+  , file :: Blob, at :: Number, whole :: Boolean, autoLoop :: Boolean
   }
 
 -- | 項目番号 (SF2 の generator) → 値
@@ -216,9 +224,10 @@ parseSfz files program k = do
     ( \{ regions, missing, used } -> do
         let
           key = if program == drumBank then presetKey drumBank 0 else presetKey 0 program
+          -- end・loopStart・loopEnd・rate は、指定がなければ仮の値のまま (鳴らすときに withHeader で補う)
           sample r =
-            { start: 0, end: max 1 r.frames, loopStart: r.loopStart, loopEnd: r.loopEnd, rate: r.rate, key: r.root, correction: 0
-            , file: r.data, at: 0.0, whole: true
+            { start: 0, end: r.end, loopStart: r.loopStart, loopEnd: r.loopEnd, rate: 0, key: r.root, correction: 0
+            , file: r.data, at: 0.0, whole: true, autoLoop: r.autoLoop
             }
           one i r = { keyLo: r.keyLo, keyHi: r.keyHi, velLo: r.velLo, velHi: r.velHi, sample: i, gens: sfzGens r }
           built = A.mapWithIndex one regions
@@ -485,7 +494,7 @@ readSample view shdr file at i =
   in
     { start: u32 view (p + 20), end: u32 view (p + 24), loopStart: u32 view (p + 28), loopEnd: u32 view (p + 32)
     , rate: u32 view (p + 36), key: u8 view (p + 40), correction: i8 view (p + 41)
-    , file, at, whole: false
+    , file, at, whole: false, autoLoop: false
     }
 
 -- | 区画 (bag) の番号 from〜to-1 の、それぞれの指定 (項目番号 → 値)。プリセット側と楽器側の両方に使う。
@@ -654,15 +663,29 @@ matching font ev = { to, regions: A.filter fits (regionsOf font to.bank to.progr
 velocityOf :: EngineEvent -> Int
 velocityOf ev = clamp 1 127 (Int.round (ev.gain * 127.0))
 
--- | これらの音を鳴らすのに要る波形 (最初に使う順、重複なし)。
--- | 使う範囲は鳴らすときと同じ voiceOf で決めるので、ここで読んだものと、startRegion が探すものは必ず同じ key になる
-samplesFor :: Font -> Array EngineEvent -> Array SampleRef
-samplesFor font events = distinct _.key do
+-- | 鳴らす音 1 つと、それに使う波形 1 つ
+type Use = { ev :: EngineEvent, key :: Int, id :: Int, sample :: Sample, gens :: Gens }
+
+-- | これらの音に使う鳴らし方 (使う順)
+usesOf :: Font -> Array EngineEvent -> Array Use
+usesOf font events = do
   -- 音色・高さ・強さが同じ音は、同じ波形を使うので 1 回だけ調べる
   ev <- distinct (\e -> (e.patch * 128 + e.note) * 128 + velocityOf e) (A.filter _.on events)
   let { to, regions } = matching font ev
   r <- regions
-  A.mapMaybe (map \s -> let v = voiceOf ev to.key s r.gens in sampleRef r.sample s v.start v.end) [ A.index font.samples r.sample ]
+  A.mapMaybe (map \sample -> { ev, key: to.key, id: r.sample, sample, gens: r.gens }) [ A.index font.samples r.sample ]
+
+-- | 見出しを読む必要のある音声ファイル (SFZ のもの)
+audioFiles :: Array Use -> Array Blob
+audioFiles = map _.sample.file <<< A.filter _.sample.whole
+
+-- | 読む波形 (最初に使う順、重複なし)。見出しを読んだ後に呼ぶ。
+-- | 使う範囲は鳴らすときと同じ voiceOf で決めるので、ここで読んだものと、startRegion が探すものは必ず同じ key になる
+samplesFor :: Array Use -> Effect (Array SampleRef)
+samplesFor uses = distinct _.key <$> for uses \u -> do
+  s <- resolve u.sample
+  let v = voiceOf u.ev u.key s u.gens
+  pure (sampleRef u.id s v.start v.end)
 
 -- | f の値が同じものを、最初の 1 つだけ残す (並びは変えない)。
 -- | A.nubBy は値で並べ替えて調べるので、曲全体の音 (何万個) でも速い
@@ -671,15 +694,40 @@ distinct f xs = A.mapWithIndex Tuple xs
   # A.nubBy (\(Tuple _ a) (Tuple _ b) -> compare (f a) (f b))
   # map \(Tuple _ a) -> a
 
--- | 音を鳴らすのに要る波形がそろってから、続きを行う (そろっていれば、待たずにその場で)
+-- | SFZ の波形の仮の値を、音声ファイルの見出しで補う (指定があるものは、指定を使う)
+withHeader :: Header -> Sample -> Sample
+withHeader h s = s
+  { rate = h.rate
+  , end = max 1 (if s.end > 0 then min h.frames s.end else h.frames)
+  , loopStart = if noLoop then -1 else if s.loopStart >= 0 then s.loopStart else h.loopStart
+  , loopEnd = if noLoop then -1 else if s.loopEnd >= 0 then s.loopEnd else h.loopEnd
+  }
+  where
+  -- ループの指定がない波形は、ファイルにループが書かれているときだけ繰り返す
+  noLoop = s.autoLoop && h.loopEnd <= 0
+
+-- | 鳴らす前の形にした波形 (SF2 はそのまま。SFZ は、読んである見出しで補う)
+resolve :: Sample -> Effect Sample
+resolve s
+  | s.whole = headerOf s.file <#> \h -> maybe s (\x -> withHeader x s) (toMaybe h)
+  | otherwise = pure s
+
+-- | 音を鳴らすのに要る波形がそろってから、続きを行う (そろっていれば、待たずにその場で)。
+-- | SFZ は、要る音声ファイルの見出しを読んでから、中身を読む (使わないファイルは開かない)
 prepare :: Font -> Array EngineEvent -> Effect Unit -> Effect Unit
-prepare font events = loadSamples font.buffers (samplesFor font events)
+prepare font events k = do
+  let uses = usesOf font events
+  readHeaders (audioFiles uses) do
+    samples <- samplesFor uses
+    loadSamples font.buffers samples k
 
 -- | 曲の再生の準備: 初めの leadSeconds 秒の波形がそろったら続きを行い、残りは鳴らす順に裏で読んでおく。
 -- | events の t は秒 (時刻順。再生を始める位置から)
 prepareSong :: Font -> Array EngineEvent -> Effect Unit -> Effect Unit
 prepareSong font events k = prepare font (A.takeWhile (\e -> e.t < from + leadSeconds) events) do
-  prefetchSamples font.buffers (samplesFor font events)
+  -- 残りは、曲で使うファイルだけを、見出し → 中身の順に裏で読む (待たずに k へ進む)
+  let uses = usesOf font events
+  readHeaders (audioFiles uses) (samplesFor uses >>= prefetchSamples font.buffers)
   k
   where
   -- 途中からの再生では、最初の音の時刻から数える
@@ -771,17 +819,20 @@ voiceOf ev key s g =
   in
     { start, end, release, params }
 
--- | 1 つの鳴らし方を、時刻 t に始める (波形がないとき・読めなかったときは Nothing)
-startRegion :: forall ctx node. Font -> ctx -> node -> EngineEvent -> Int -> Region -> Number -> Effect (Maybe Sounding)
+-- | 1 つの鳴らし方を、時刻 t に始める (波形がないとき・読めなかったときは Nothing)。loops は繰り返して鳴り続けるか
+startRegion :: forall ctx node. Font -> ctx -> node -> EngineEvent -> Int -> Region -> Number -> Effect (Maybe { s :: Sounding, loops :: Boolean })
 startRegion font ctx out ev key r t = case A.index font.samples r.sample of
   Nothing -> pure Nothing
-  Just s -> do
+  Just raw -> do
+    s <- resolve raw
     let v = voiceOf ev key s r.gens
+    -- SFZ は、ファイルを読むまでループの有無が決まらないので、実際に繰り返すかで見る
+    let loops = if s.whole then v.params.loop else gen r.gens param.sampleModes `mod` 2 == 1
     -- 波形は prepare が読んでおいたもの
     found <- toMaybe <$> findSample font.buffers (sampleRef r.sample s v.start v.end).key
     for found \buffer -> do
       voice <- startVoice ctx out buffer v.params t
-      pure { voice, release: v.release }
+      pure { s: { voice, release: v.release }, loops }
 
 -- | 音を鳴らす。波形をまだ読んでいなければ、読み終えてから鳴らす (その分だけ遅れる)。
 -- | 「離す」が「鳴らす」を追い越さないように、待っている音があれば、その後ろに並べて順に鳴らす。
@@ -833,7 +884,7 @@ playNow player ctx out now at events = do
       ex <- Ref.read player.exclusive
       for_ (fromMaybe [] (Map.lookup (classKey c) ex)) \s -> releaseVoice s.voice t cutSeconds
     started <- map A.catMaybes $ for matched \r ->
-      map (map \s -> { s, loops: gen r.gens param.sampleModes `mod` 2 == 1, cls: gen r.gens param.exclusive, oneShot: gen r.gens oneShotGen == 1 }) (startRegion player.font ctx out ev to.key r t)
+      map (map \x -> { s: x.s, loops: x.loops, cls: gen r.gens param.exclusive, oneShot: gen r.gens oneShotGen == 1 }) (startRegion player.font ctx out ev to.key r t)
     -- ドラムは離す操作を無視して、波形の終わりまで鳴らす (ループする波形を除く)
     let held = map _.s (A.filter (\x -> x.loops || not (to.drum || x.oneShot)) started)
     Ref.modify_ (Map.insert ev.v held) player.held
