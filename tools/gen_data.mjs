@@ -220,18 +220,20 @@ const drums = table.drums.map(({ key, gm, from, line, head }) => {
   return { key, gm, from, line, head };
 });
 // [名前の正規表現, 番号] の並び。上から順に調べて最初に合ったものを使うので、長い名前 (bass guitar) を短い名前 (guit) より前に置く
-const patterns = (key) => table[key].map(([pattern, number]) => {
+const patterns = (key, check = midi) => table[key].map(([pattern, number]) => {
   try {
     new RegExp(pattern);
   } catch {
     fail(`src/Instruments.json の "${key}": "${pattern}" は正規表現として読めません`);
   }
-  return { pattern, number: midi(`src/Instruments.json の "${key}" の "${pattern}"`, number) };
+  return { pattern, number: check(`src/Instruments.json の "${key}" の "${pattern}"`, number) };
 });
 write('output-es/instruments-data.js', {
   drums,
   programsByName: patterns('programsByName'),
   drumsByName: patterns('drumsByName'),
+  // SFZ・EXS のファイル名用。128 はドラム
+  soundFontByName: patterns('soundFontByName', (where, n) => (n === 128 ? n : midi(where, n))),
   // "C5": [ふつうの符頭のときの番号, × の符頭のときの番号]。null (決めない) は -1 にする
   drumsByPosition: Object.entries(table.drumsByPosition).map(([at, [normal, cross]]) => ({ at, normal: normal ?? -1, cross: cross ?? -1 })),
   dynamics: Object.entries(table.dynamics).map(([mark, velocity]) => ({ mark, velocity: midi(`src/Instruments.json の "dynamics" の ${mark}`, velocity) })),

@@ -25,7 +25,7 @@ import Data.String as S
 import Data.String.Pattern (Pattern(..))
 import Effect (Effect)
 import Effect.Ref as Ref
-import Presets (presetBank)
+import Presets (instruments, presetBank)
 import SoundFont as SF
 import UiText as Txt
 import Util (storageKeys)
@@ -71,14 +71,14 @@ withinLimit used items = (A.foldl add { total: A.foldl plus { files: 0, bytes: 0
 drumProgram :: Int
 drumProgram = 128
 
--- | SFZ のファイル名から、割り当てる音色を推し量る (打楽器の名前ならドラム、楽器名が含まれればその番号、なければピアノ)
+-- | SFZ・EXS のファイル名から、割り当てる音色を推し量る (対応表は src/Instruments.json)。
+-- | ファイル名で分からなければ近い方のフォルダ名から順に見て、どれでも分からなければピアノ
 guessProgram :: String -> Int
-guessProgram path =
-  if has [ "drum", "kit", "perc" ] then drumProgram
-  else fromMaybe 0 (A.findIndex (\p -> S.contains (Pattern (S.toLower p.name)) lower) (A.take drumProgram presetBank))
+guessProgram path = fromMaybe 0 (A.findMap match (A.reverse (S.split (Pattern "/") path)))
   where
-  lower = S.toLower path
-  has = A.any (\w -> S.contains (Pattern w) lower)
+  match part =
+    let words = SF.nameWords part
+    in map _.number (A.find (\p -> SF.matches p.pattern words) (instruments.soundFontByName <> instruments.programsByName))
 
 -- | 画面の要素と状態。loaded は開いてあるもの (優先順)、merged はそれを重ねたもの (選択欄で SoundFont を選んだときに使う)
 type Ui =

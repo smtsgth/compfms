@@ -86,11 +86,13 @@ type NamePattern = { pattern :: String, number :: Int }
 
 -- | 楽器の対応表 (src/Instruments.json)。
 -- | drums 打楽器 (並び順がドラム番号)、programsByName・drumsByName 番号の書かれていない MusicXML のための、名前から番号を決める表、
+-- | soundFontByName SFZ・EXS のファイル名から割り当てる音色を決める表、
 -- | drumsByPosition ドラム譜の位置 ("C5" など) と符頭の形から GM のドラム番号を決める表 (無いものは負の数)、
 -- | dynamics 強弱記号とベロシティ
 foreign import instruments ::
   { drums :: Array Drum
   , programsByName :: Array NamePattern
+  , soundFontByName :: Array NamePattern
   , drumsByName :: Array NamePattern
   , drumsByPosition :: Array { at :: String, normal :: Int, cross :: Int }
   , dynamics :: Array { mark :: String, velocity :: Number }

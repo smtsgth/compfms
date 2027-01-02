@@ -135,6 +135,10 @@ foreign import data Handle :: Type
 -- | 開いたファイル 1 つ (path はフォルダからの道筋)。handle は、端末のファイルを直接読めるブラウザだけにある
 type File = { path :: String, data :: Blob, handle :: Nullable Handle }
 
+-- | 楽器を推し量るための、名前の語分けと正規表現の照合
+foreign import nameWords :: String -> String
+foreign import matches :: String -> String -> Boolean
+
 -- | 開いた SoundFont / SFZ 1 件。program は SFZ を割り当てる音色 (128 はドラム。SF2 では使わない)、order は優先順 (小さいほど先)
 type Entry = { id :: String, name :: String, program :: Int, order :: Int, files :: Array File }
 

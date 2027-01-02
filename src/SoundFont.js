@@ -829,3 +829,12 @@ export const onPickFiles = (input) => (start) => (k) => () => {
     k(files)();
   });
 };
+
+// 楽器を推し量るために、ファイル名・フォルダ名を語に分ける (拡張子を除き、記号と大文字の切れ目で区切って小文字にする)
+export const nameWords = (name) => name
+  .replace(/\.(sfz|exs)$/i, '')
+  .replace(/([a-z])([A-Z])/g, '$1 $2')
+  .replace(/[_\-.,+()[\]]+/g, ' ')
+  .toLowerCase()
+  .trim();
+export const matches = (pattern) => (text) => new RegExp(pattern).test(text);
