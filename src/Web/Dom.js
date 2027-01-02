@@ -142,6 +142,7 @@ export const targetIsRange = (e) => !!(e.target && e.target.type === 'range');
 // テキスト欄のカーソル位置にタブ文字を入れる (Tab キーで入力欄から出ないように)
 export const insertTab = (el) => () => { el.setRangeText('\t', el.selectionStart, el.selectionEnd, 'end'); };
 export const fileName = (f) => f.name || '';
+export const fileSize = (f) => f.size;
 // ファイルの中身をバイト列 (数の配列) で読む。読み終えたら k を呼ぶ
 export const readFileBytes = (f) => (k) => () => {
   f.arrayBuffer().then((buf) => k(Array.from(new Uint8Array(buf)))());

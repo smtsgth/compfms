@@ -77,7 +77,12 @@ patchPreviewMs = 400
 -- | 読んだばかりなので、MML への書き戻しはしない (changed の noExport)
 loadFromMML :: Env -> String -> Boolean -> Effect Unit
 loadFromMML env text keepView = do
-  let s = (SM.importMML text).score
+  let
+    full = (SM.importMML text).score
+    -- 多すぎる曲は空の楽譜にして、MML を書き換えないようにする
+    dense = SM.tooDense full { parts = map SM.sortNotes full.parts }
+    s = if dense then SM.emptyScore else full
+  Ref.write dense env.locked
   Ref.modify_ (max (SM.maxId s + 1)) env.nextId
   Ref.modify_ (\st -> st { score = s, cur = if keepView then clampI 0 (A.length s.parts - 1) st.cur else 0, sel = Set.empty, cursor = if keepView then st.cursor else 0.0 }) env.st
   unless keepView do
@@ -135,6 +140,7 @@ newEnv api = do
   nextId <- Ref.new 1
   exportTimer <- Ref.new 0
   lastExported <- Ref.new ""
+  locked <- Ref.new false
   -- 表示: 横の倍率 (1 ティックの px)、表示領域の大きさ、画面の画素の倍率
   ppt <- Ref.new 1.0
   viewW <- Ref.new 0.0
@@ -153,7 +159,7 @@ newEnv api = do
   maps <- Ref.new []
   mapDirty <- Ref.new true
   pure
-    { api, st, undoStack, redoStack, clip, nextId, exportTimer, lastExported, canvas, ctx, playArea, playhead, mapPlayhead, scroller, inner, ppt, viewW, viewH, dpr
+    { api, st, undoStack, redoStack, clip, nextId, exportTimer, lastExported, locked, canvas, ctx, playArea, playhead, mapPlayhead, scroller, inner, ppt, viewW, viewH, dpr
     , hover, rubber, playTick, renderQueued, drag, pan, touches, touch, maps, mapDirty
     }
 

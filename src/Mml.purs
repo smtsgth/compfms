@@ -57,7 +57,8 @@ import Data.Either (Either(..))
 import Data.Foldable (foldl, for_, null)
 import Data.Int as Int
 import Data.List (List(..), (:))
-import Data.Maybe (Maybe(..), fromMaybe, maybe)
+import Data.Maybe (Maybe(..), fromMaybe, isJust, maybe)
+import Data.Traversable (mapAccumL)
 import Data.Number (pow)
 import Data.String as S
 import Data.String.CodeUnits as SCU
@@ -1091,20 +1092,20 @@ makeTempoMap tempos =
     list = case A.head sorted of
       Just t | t.tick <= 0.0 -> sorted
       _ -> A.cons { tick: 0.0, bpm: defaultBpm } sorted
-    step segs t =
+    -- 同じ時刻に 2 つ書かれていたら、後のものを使う (次も同じ時刻のものを捨てる)
+    used = A.filter isJust (A.mapWithIndex (\i t -> if map _.tick (A.index list (i + 1)) == Just t.tick then Nothing else Just t) list)
+    -- 区間の始まりの時刻 (秒) = 前の区間の始まり + 前の区間の長さ。
+    -- (テンポは数十万個書けるので、区間を 1 つ足すたびに配列を写さない)
+    step prev t =
       let
-        -- 同じ時刻に 2 つ書かれていたら、後のものを使う
-        segs' = case A.last segs of
-          Just p | p.tick == t.tick -> fromMaybe [] (A.init segs)
-          _ -> segs
-        -- 区間の始まりの時刻 (秒) = 前の区間の始まり + 前の区間の長さ
-        sec = case A.last segs' of
+        sec = case prev of
           Just p -> p.sec + (t.tick - p.tick) * p.spt
           Nothing -> 0.0
+        seg = { tick: t.tick, sec, spt: secPerTick t.bpm, bpm: t.bpm }
       in
-        A.snoc segs' { tick: t.tick, sec, spt: secPerTick t.bpm, bpm: t.bpm }
+        { accum: Just seg, value: seg }
   in
-    foldl step [] list
+    (mapAccumL step Nothing (A.catMaybes used)).value
 
 -- | テンポ bpm のときの 1 ティックの秒数
 secPerTick :: Number -> Number

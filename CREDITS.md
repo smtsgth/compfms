@@ -1,6 +1,6 @@
 # 外部から取り込んだ曲の出典
 
-`songs/` の外部から取り込んだ曲 (全 869 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
+`songs/` の外部から取り込んだ曲 (全 863 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
 
 いずれも元のデータを MML に変換したもので、読みやすくするための手直し (小節の頭の揃え直し、細かいテンポ変更の整理など) を含む曲があります。
 
@@ -17,20 +17,16 @@
 | [onlinesequencer.net の MIDI (ボッケリーニ)](https://onlinesequencer.net/3277704) | 1 | ボッケリーニのメヌエット | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
 | [onlinesequencer.net の MIDI (ヘンデル)](https://onlinesequencer.net/4664216) | 1 | ヘンデルの王宮の花火の音楽 (序曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
 | [onlinesequencer.net の MIDI (ラデツキー)](https://onlinesequencer.net/2545364) | 1 | J. シュトラウス I のラデツキー行進曲 | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
-| [onlinesequencer.net の MIDI (リムスキー=コルサコフ)](https://onlinesequencer.net/1513383) | 1 | リムスキー=コルサコフのシェヘラザード (第 1 楽章の途中まで) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
-| [onlinesequencer.net の MIDI (ボロディン)](https://onlinesequencer.net/5202946) | 1 | ボロディンの韃靼人の踊り (第 17 曲の前半。データ作成: soma) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認。元のデータは全体が 1 つのテンポなので、楽譜のテンポを補った |
-| [onlinesequencer.net の MIDI (ロッシーニ)](https://onlinesequencer.net/5219621) | 1 | ロッシーニのウィリアム・テル序曲 (終曲「スイス軍の行進」。データ作成: i-am-me) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認。6 つの楽器が同じ音を重ねているので、楽器の音域ごとに分けた |
 | [onlinesequencer.net の MIDI (スメタナ)](https://onlinesequencer.net/2307693) | 1 | スメタナのモルダウ (全曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認。拍のずれと、重なった音を整理した |
-| [onlinesequencer.net の MIDI](https://onlinesequencer.net/4353438) | 39 | ワーグナーの婚礼の合唱 (全曲版)、ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版・クラリネット合奏版)、オッフェンバックの天国と地獄 (序曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
-| [mu-tech.co.jp の MIDI](http://www.mu-tech.co.jp/FirstSongWeb/midi/Les_Contes_d_Hoffmann_unpluged.mid) | 1 | オッフェンバックのホフマンの舟歌 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
+| [onlinesequencer.net の MIDI](https://onlinesequencer.net/4353438) | 38 | ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版・クラリネット合奏版)、オッフェンバックの天国と地獄 (序曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
 | [windy-vis.com の MIDI](https://windy-vis.com/) | 3 | メンデルスゾーンの春の歌、エルガーの愛の挨拶 (全曲版)、宮城道雄の春の海 (MIDI の表記「Copyright © 2010 by Windy softmedia service」) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
-| [midi.kaigakan.akazunoma.com の MIDI](http://midi.kaigakan.akazunoma.com/) | 8 | ロッシーニのセビリアの理髪師 序曲、ワーグナーのワルキューレの騎行、ヴェルディの凱旋行進曲 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
+| [midi.kaigakan.akazunoma.com の MIDI](http://midi.kaigakan.akazunoma.com/) | 8 | ロッシーニの序曲 2 曲、ワーグナーのワルキューレの騎行 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [scorebase.org の MIDI](https://scorebase.org/) | 7 | プッチーニの誰も寝てはならぬ・私のお父さん、ラヴェルの亡き王女のためのパヴァーヌ、ガストルディの気ままな人 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
-| [midisfree.com の MIDI](https://midisfree.com/) | 1 | 熊蜂の飛行 | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
+| [midisfree.com の MIDI](https://midisfree.com/) | 1 | リムスキー=コルサコフの熊蜂の飛行 | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [ne.jp/asahi/yyy/simarisu の MIDI](http://www.ne.jp/asahi/yyy/simarisu/midi/009/049.lzh) | 1 | ヘンデルのオンブラ・マイ・フ | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [home.g07.itscom.net/chappy の MIDI](http://home.g07.itscom.net/chappy/) | 1 | ハイドンのセレナーデ | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [chiptune.app の MIDI](https://chiptune.app/browse/Classical%20MIDI/Ravel) | 1 | ラヴェルのピアノ協奏曲 ト長調 (全 3 楽章。作者表記「J. Nishio」) | 利用者がサイトから用意したファイル (https://chiptune.app/browse/Classical MIDI/Ravel)。再配布の可否はサイトの利用条件を要確認 |
-| [gifx.co の MIDI](https://gifx.co/) | 78 | ポーランド民謡のクラリネットポルカ (バンド版)、メンデルスゾーンの無言歌集 Op. 38・53・62・67・85・102 のうち 33 曲 (データ作成: J. A. Gangi、G. Giulimondi、C. Mote、Angelo Ovidi。Ovidi の 6 曲は「Angelo Ovidi, 1999」の著作権表示あり)、ショパンの 3 つの新しい練習曲 第 2・3 番 (データ作成: Neil Martinez、Brian Bachelder。第 2 番は「(C) Neil Martinez」の著作権表示あり)、ショパンのワルツ第 15〜19 番 (第 15〜18 番は、アシュケナージの録音 (Decca) を採譜したとみられるデータ。拍を検出して小節に揃え、第 18 番は変ホ長調に移した。第 19 番のデータ作成は Antonio Laviano で「Copyright © 2003」の著作権表示あり)、モーツァルトのクラリネット協奏曲 K. 622 全 3 楽章 (データ作成: Reinier Bakels、1996 年)、メンデルスゾーンの「真夏の夜の夢」序曲 Op. 21 と劇音楽 Op. 61 の 13 曲 (データ作成: J. F. Lucarelli。「Copyright © 2001 by J.F. Lucarelli」の著作権表示あり)、メンデルスゾーンのヴァイオリン協奏曲 Op. 64 全 3 楽章 (データ作成: B. Fisher)、ピアノ協奏曲 第 1 番 Op. 25 全 3 楽章 (データ作成: M. G. Redding。強弱はこのプロジェクトで補った)、グリーグの朝・ソルヴェイグの歌、チャイコフスキーの白鳥の湖の情景と花のワルツ、ドヴォルザークの 8 つのユーモレスク Op. 101、ラヴェルのクープランの墓 (ピアノ版全 6 曲)、シベリウスのフィンランディア (全曲。データ作成: Per Ostrup、1996 年。「No commercial use」の表示あり)、モーツァルトのピアノソナタ K. 545 第 1 楽章 (データ作成: Bunji Hisamori、2000 年) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
+| [gifx.co の MIDI](https://gifx.co/) | 77 | ポーランド民謡のクラリネットポルカ (バンド版)、メンデルスゾーンの無言歌集 Op. 38・53・62・67・85・102 のうち 33 曲 (データ作成: J. A. Gangi、G. Giulimondi、C. Mote、Angelo Ovidi。Ovidi の 6 曲は「Angelo Ovidi, 1999」の著作権表示あり)、ショパンの 3 つの新しい練習曲 第 2・3 番 (データ作成: Neil Martinez、Brian Bachelder。第 2 番は「(C) Neil Martinez」の著作権表示あり)、ショパンのワルツ第 15〜19 番 (第 15〜18 番は、アシュケナージの録音 (Decca) を採譜したとみられるデータ。拍を検出して小節に揃え、第 18 番は変ホ長調に移した。第 19 番のデータ作成は Antonio Laviano で「Copyright © 2003」の著作権表示あり)、モーツァルトのクラリネット協奏曲 K. 622 全 3 楽章 (データ作成: Reinier Bakels、1996 年)、メンデルスゾーンの「真夏の夜の夢」序曲 Op. 21 と劇音楽 Op. 61 の 13 曲 (データ作成: J. F. Lucarelli。「Copyright © 2001 by J.F. Lucarelli」の著作権表示あり)、メンデルスゾーンのヴァイオリン協奏曲 Op. 64 全 3 楽章 (データ作成: B. Fisher)、ピアノ協奏曲 第 1 番 Op. 25 全 3 楽章 (データ作成: M. G. Redding。強弱はこのプロジェクトで補った)、グリーグの朝・ソルヴェイグの歌、チャイコフスキーの白鳥の湖の情景と花のワルツ、ドヴォルザークの 8 つのユーモレスク Op. 101、ラヴェルのクープランの墓 (ピアノ版全 6 曲)、シベリウスのフィンランディア (全曲。データ作成: Per Ostrup、1996 年。「No commercial use」の表示あり) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [piano-midi.de の MIDI (データ作成: Bernd Krueger)](http://www.piano-midi.de/) | 9 | メンデルスゾーンの無言歌集 Op. 19-1〜4・Op. 30-1〜5 | Copyright © 2004–2015 by Bernd Krueger。利用者がサイトから用意したファイル。強弱を調整して MML に変換した。再配布の条件はサイトの利用条件を要確認 |
 | [Tirol's midi works の MIDI (データ作成: Tirol)](https://tirolmusic.blogspot.com/) | 2 | シューマンのピアノ協奏曲 イ短調 Op. 54、ベートーヴェンの交響曲第 5 番「運命」Op. 67 (全 4 楽章) | Copyright (C) 2006, 2010 Tirol。CC BY-NC-SA 2.1 JP (表示・非営利・継承、http://creativecommons.org/licenses/by-nc-sa/2.1/jp/)。楽章ごとに分け、強弱とテンポの指定をまとめて MML に変換した。変換した MML にも同じ条件が適用される |
 | [papageno620.sakura.ne.jp の MIDI (データ作成: 島田哲夫)](https://papageno620.sakura.ne.jp/sub6/dvosym9/dvosym9_1.mid) | 1 | ドヴォルザークの交響曲第 9 番「新世界より」全 4 楽章 | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
@@ -54,7 +50,7 @@
 | ヘンデル | ゲオルク・フリードリヒ・ヘンデル (George Frideric Handel) | 1685–1759 | 5 |
 | ハイドン | フランツ・ヨーゼフ・ハイドン (Franz Joseph Haydn) | 1732–1809 | 5 |
 | ボッケリーニ | ルイジ・ボッケリーニ (Luigi Boccherini) | 1743–1805 | 1 |
-| モーツァルト | ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart) | 1756–1791 | 39 |
+| モーツァルト | ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart) | 1756–1791 | 38 |
 | ベートーヴェン | ルートヴィヒ・ヴァン・ベートーヴェン (Ludwig van Beethoven) | 1770–1827 | 38 |
 | ウェーバー | カール・マリア・フォン・ウェーバー (Carl Maria von Weber) | 1786–1826 | 1 |
 | シューベルト | フランツ・シューベルト (Franz Schubert) | 1797–1828 | 52 |
@@ -62,13 +58,12 @@
 | ショパン | フレデリック・ショパン (Frédéric Chopin) | 1810–1849 | 53 |
 | シューマン | ローベルト・シューマン (Robert Schumann) | 1810–1856 | 55 |
 | リスト | フランツ・リスト (Franz Liszt) | 1811–1886 | 3 |
-| ヴェルディ | ジュゼッペ・ヴェルディ (Giuseppe Verdi) | 1813–1901 | 3 |
-| オッフェンバック | ジャック・オッフェンバック (Jacques Offenbach) | 1819–1880 | 2 |
+| ヴェルディ | ジュゼッペ・ヴェルディ (Giuseppe Verdi) | 1813–1901 | 2 |
+| オッフェンバック | ジャック・オッフェンバック (Jacques Offenbach) | 1819–1880 | 1 |
 | クララ・シューマン | クララ・シューマン (旧姓ヴィーク) (Clara Schumann, née Wieck) | 1819–1896 | 4 |
 | ピアポント | ジェームズ・ピアポント (James Pierpont) | 1822–1893 | 2 |
 | スメタナ | ベドルジハ・スメタナ (Bedřich Smetana) | 1824–1884 | 1 |
 | J. シュトラウス II | ヨハン・シュトラウス 2 世 (Johann Strauss II) | 1825–1899 | 1 |
-| ボロディン | アレクサンドル・ボロディン (Alexander Borodin) | 1833–1887 | 1 |
 | ブラームス | ヨハネス・ブラームス (Johannes Brahms) | 1833–1897 | 5 |
 | サン=サーンス | カミーユ・サン=サーンス (Camille Saint-Saëns) | 1835–1921 | 2 |
 | ビゼー | ジョルジュ・ビゼー (Georges Bizet) | 1838–1875 | 3 |
@@ -76,7 +71,7 @@
 | チャイコフスキー | ピョートル・チャイコフスキー (Pyotr Tchaikovsky) | 1840–1893 | 7 |
 | ドヴォルザーク | アントニーン・ドヴォルザーク (Antonín Dvořák) | 1841–1904 | 9 |
 | グリーグ | エドヴァルド・グリーグ (Edvard Grieg) | 1843–1907 | 3 |
-| リムスキー=コルサコフ | ニコライ・リムスキー=コルサコフ (Nikolai Rimsky-Korsakov) | 1844–1908 | 2 |
+| リムスキー=コルサコフ | ニコライ・リムスキー=コルサコフ (Nikolai Rimsky-Korsakov) | 1844–1908 | 1 |
 | ドビュッシー | クロード・ドビュッシー (Claude Debussy) | 1862–1918 | 61 |
 | シベリウス | ジャン・シベリウス (Jean Sibelius) | 1865–1957 | 1 |
 | サティ | エリック・サティ (Erik Satie) | 1866–1925 | 2 |
@@ -85,8 +80,8 @@
 | 宮城道雄 | 宮城道雄 (Miyagi Michio) | 1894–1956 | 1 |
 | J. シュトラウス I | J. シュトラウス I |  | 1 |
 | エルガー | エルガー |  | 2 |
-| ワーグナー | ワーグナー |  | 2 |
 | ロッシーニ | ロッシーニ |  | 2 |
+| ワーグナー | ワーグナー |  | 1 |
 | プッチーニ | プッチーニ |  | 2 |
 | ガストルディ | ジョヴァンニ・ジャコモ・ガストルディ (Giovanni Giacomo Gastoldi) | c.1554–1609 | 1 |
 | 民謡・賛美歌 | 民謡・賛美歌 (作者不詳) | — | 5 |
@@ -946,12 +941,6 @@
 | 真夏の夜の夢 Op. 61 第 12 曲 結婚行進曲の再現 | `songs/mendelssohn-msnd-13.mml` |
 | 真夏の夜の夢 Op. 61 第 13 曲 終曲 | `songs/mendelssohn-msnd-14.mml` |
 
-### モーツァルト — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / gifx.co (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| ピアノソナタ K. 545 第 1 楽章 | `songs/mozart-k545-m1.mml` |
-
 ### モーツァルト 名曲 — ヴォルフガング・アマデウス・モーツァルト (Wolfgang Amadeus Mozart, 1756–1791) / gifx.co (1 曲)
 
 | 曲名 | ファイル |
@@ -1011,10 +1000,11 @@
 |---|---|
 | 愛の夢 第 3 番 S. 541-3 (リスト) | `songs/liszt-liebestraum-3.mml` |
 
-### ロッシーニ 名曲 — ロッシーニ / midi.kaigakan.akazunoma.com (1 曲)
+### ロッシーニ 名曲 — ロッシーニ / midi.kaigakan.akazunoma.com (2 曲)
 
 | 曲名 | ファイル |
 |---|---|
+| ウィリアム・テル序曲 | `songs/rossini-tell.mml` |
 | セビリアの理髪師 序曲 | `songs/rossini-seville.mml` |
 
 ### ワーグナー 名曲 — ワーグナー / midi.kaigakan.akazunoma.com (1 曲)
@@ -1022,12 +1012,6 @@
 | 曲名 | ファイル |
 |---|---|
 | ワルキューレの騎行 | `songs/wagner-valkyrie.mml` |
-
-### ヴェルディ 名曲 — ジュゼッペ・ヴェルディ (Giuseppe Verdi, 1813–1901) / midi.kaigakan.akazunoma.com (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| 凱旋行進曲 (アイーダ) | `songs/verdi-triumphal.mml` |
 
 ### リムスキー=コルサコフ 名曲 — ニコライ・リムスキー=コルサコフ (Nikolai Rimsky-Korsakov, 1844–1908) / midisfree.com (1 曲)
 
@@ -1040,12 +1024,6 @@
 | 曲名 | ファイル |
 |---|---|
 | 小フーガ ト短調 BWV 578 | `songs/bach-org-bwv578.mml` |
-
-### オッフェンバック 名曲 — ジャック・オッフェンバック (Jacques Offenbach, 1819–1880) / mu-tech.co.jp (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| ホフマンの舟歌 | `songs/offenbach-barcarolle.mml` |
 
 ### ウェーバー — カール・マリア・フォン・ウェーバー (Carl Maria von Weber, 1786–1826) / music21 コーパス (1 曲)
 
@@ -1432,12 +1410,6 @@
 | ハンガリー狂詩曲 第 2 番 S. 244-2 (リスト) | `songs/liszt-hungarian-rhapsody-2.mml` |
 | ラ・カンパネラ S. 141-3 (リスト/パガニーニ) | `songs/liszt-campanella.mml` |
 
-### ワーグナー 名曲 — ワーグナー / onlinesequencer.net (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| 婚礼の合唱 | `songs/wagner-bridal.mml` |
-
 ### ヴィヴァルディ 名曲 — アントニオ・ヴィヴァルディ (Antonio Vivaldi, 1678–1741) / onlinesequencer.net (2 曲)
 
 | 曲名 | ファイル |
@@ -1452,12 +1424,6 @@
 | クラリネットポルカ | `songs/clarinet-polka.mml` |
 | クラリネットポルカ (クラリネット版) | `songs/clarinet-polka-2.mml` |
 | クラリネットポルカ (クラリネット合奏版) | `songs/clarinet-polka-4.mml` |
-
-### リムスキー=コルサコフ 名曲 — ニコライ・リムスキー=コルサコフ (Nikolai Rimsky-Korsakov, 1844–1908) / onlinesequencer.net/1513383 (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| シェヘラザード Op. 35 (リムスキー=コルサコフ) | `songs/rimsky-scheherazade.mml` |
 
 ### スメタナ 名曲 — ベドルジハ・スメタナ (Bedřich Smetana, 1824–1884) / onlinesequencer.net/2307693 (1 曲)
 
@@ -1482,18 +1448,6 @@
 | 曲名 | ファイル |
 |---|---|
 | 王宮の花火の音楽 HWV 351 (Royal Fireworks) | `songs/handel-org-royal-fireworks.mml` |
-
-### ボロディン 名曲 — アレクサンドル・ボロディン (Alexander Borodin, 1833–1887) / onlinesequencer.net/5202946 (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| 韃靼人の踊り (ボロディン) | `songs/borodin-polovtsian.mml` |
-
-### ロッシーニ 名曲 — ロッシーニ / onlinesequencer.net/5219621 (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| ウィリアム・テル序曲 | `songs/rossini-tell.mml` |
 
 ### ドヴォルザーク 名曲 — アントニーン・ドヴォルザーク (Antonín Dvořák, 1841–1904) / papageno620.sakura.ne.jp (1 曲)
 

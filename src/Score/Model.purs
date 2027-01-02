@@ -37,6 +37,7 @@ module Score.Model
   , importMML
   , exportMML
   , sortNotes
+  , tooDense
   , notesEnd
   , resolveOverlaps
   , clearRange
@@ -53,11 +54,13 @@ import Prelude
 
 import Data.Array as A
 import Data.Foldable (foldl, maximum, sum)
+import Data.FoldableWithIndex (foldlWithIndex)
 import Data.Int as Int
 import Data.List (List(..), (:))
 import Data.Maybe (Maybe(..), fromMaybe, isJust, maybe)
 import Data.Number as N
 import Data.Set as Set
+import Data.Traversable (mapAccumL)
 import Data.String as S
 import Data.String.CodeUnits as SCU
 import Data.String.Regex (match) as Re
@@ -324,6 +327,38 @@ sortNotes p = p { notes = sortWithImpl cmp p.notes }
   where
   cmp a b = if a.tick /= b.tick then a.tick - b.tick else toN (val a - val b)
   val n = if n.drum >= 0 then n.drum else n.note
+
+-- | 楽譜に表示できる音符の数の上限 (1 パートの 1 小節に掛かる数と、曲全体の数)。
+-- | 短い MML でもループで何十万個も作れて、描画・編集・清書が固まるので、超える曲は楽譜にしない (MML と演奏はそのまま)。
+-- | 2048 は 32/1 拍子を 64 分音符で埋めた数。内蔵曲の全体の音符は 13 万個ほど
+maxBarNotes :: Int
+maxBarNotes = 2048
+
+maxScoreNotes :: Int
+maxScoreNotes = 300000
+
+-- | テンポの指定の数の上限 (楽譜の描画と清書は、指定の数だけ手間が掛かる)。内蔵曲は 300 個ほど
+maxScoreTempos :: Int
+maxScoreTempos = 5000
+
+-- | 音符かテンポの指定が上限を超える楽譜か (各パートの音符は時刻順に並んでいること)。
+-- | 音符が始まる小節ごとに、そこまでに始まった数から、小節の前に鳴り終わった数を引いて数える
+tooDense :: Score -> Boolean
+tooDense s =
+  A.length s.tempos > maxScoreTempos || sum (map (\p -> A.length p.notes) s.parts) > maxScoreNotes || A.any dense s.parts
+  where
+  -- 音符は数十万個あるので、再帰ではなく foldlWithIndex でたどる (呼び出しがあふれないように)
+  dense p = A.length p.notes > maxBarNotes && (foldlWithIndex step { done: 0, over: false } p.notes).over
+    where
+    ends = A.sort (map (\n -> n.tick + n.len) p.notes)
+    step i acc n
+      | acc.over = acc
+      | otherwise =
+          let done = skip (barStart s (barAt s n.tick)) acc.done
+          in { done, over: i + 1 - done > maxBarNotes }
+    skip b0 d = case A.index ends d of
+      Just e | e <= b0 -> skip b0 (d + 1)
+      _ -> d
 
 -- | 全パートの音符のうち、一番最後に終わる時刻 (ティック)
 notesEnd :: Array Part -> Number
@@ -836,7 +871,7 @@ replaceHits isPlaced notes = A.filter (\n -> isPlaced n || not (Set.member (Tupl
 -- | 同じ時刻の音は、一番長い音に長さをそろえて 1 つの和音にし、次の和音に食い込む分は切り詰める。
 -- | 同じ時刻・同じ高さの音が 2 つあれば、1 つにする。spans は、できた和音の始まり (s) と終わり (e)
 alignPlaced :: (SNote -> Boolean) -> Array SNote -> { notes :: Array SNote, spans :: Array { s :: Number, e :: Number } }
-alignPlaced isPlaced notes = { notes: (foldl unique { out: [], seen: Set.empty } (map fit notes)).out, spans }
+alignPlaced isPlaced notes = { notes: A.catMaybes (mapAccumL unique Set.empty (map fit notes)).value, spans }
   where
   placed = A.filter isPlaced notes
   chords = A.sort (A.nub (map _.tick placed)) <#> \t ->
@@ -845,10 +880,11 @@ alignPlaced isPlaced notes = { notes: (foldl unique { out: [], seen: Set.empty }
   fit n
     | isPlaced n = maybe n (\sp -> n { len = sp.e - sp.s }) (A.find (\sp -> sp.s == n.tick) spans)
     | otherwise = n
-  unique acc n
-    | not (isPlaced n) = acc { out = A.snoc acc.out n }
-    | n.len <= 0.0 || Set.member (Tuple n.tick n.note) acc.seen = acc
-    | otherwise = { out: A.snoc acc.out n, seen: Set.insert (Tuple n.tick n.note) acc.seen }
+  -- 配列を 1 音ごとに写すと音の数の二乗の時間が掛かるので、残す音に印を付けてから 1 回で集める
+  unique seen n
+    | not (isPlaced n) = { accum: seen, value: Just n }
+    | n.len <= 0.0 || Set.member (Tuple n.tick n.note) seen = { accum: seen, value: Nothing }
+    | otherwise = { accum: Set.insert (Tuple n.tick n.note) seen, value: Just n }
 
 -- | 前からある音に、置いた和音 sp の範囲をあけさせる。前から伸びてきている音は、和音の手前で切る。
 -- | 同じ時刻に始まる違う高さの音は、join なら長さをそろえて和音に加える。範囲の中で始まるほかの音は消す

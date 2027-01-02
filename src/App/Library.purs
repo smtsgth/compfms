@@ -60,6 +60,10 @@ foreign import exportJson :: Lib -> (String -> Effect Unit) -> (String -> Effect
 -- | 書き出した JSON を今の変更に重ねる (追加した曲の MML は、ここで保存する)
 foreign import importJson :: String -> Lib -> (Lib -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 
+-- | 読み込む変更の JSON の大きさの上限 (バイト)。追加した曲の MML も入るので、曲リストより大きい (件数の上限は Library.js)
+maxImportBytes :: Number
+maxImportBytes = 64.0 * 1024.0 * 1024.0
+
 -- | 曲名の欄に打った言葉の読みを、読みの欄に入れ続ける (曲名の欄、読みの欄)。
 -- | 返すのは、入力欄を開いて値を入れたあとに呼ぶ操作 (前に覚えた読みを捨てる)
 foreign import followReading :: D.Element -> D.Element -> Effect (Effect Unit)
@@ -202,11 +206,14 @@ setupLibrary env catalog songSel picker onAdded = do
     lib <- loadLibrary
     exportJson lib (\json -> D.downloadText "compfms-songs.json" json "application/json") (\_ -> D.alert Txt.library.saveFailed)
   input <- D.qs "#fileSongs"
-  D.onPickFile input \file -> D.readFileBytes file \bytes -> do
-    lib <- loadLibrary
-    importJson (D.decodeUtf8 bytes) lib
-      (\next -> store next >>= \ok -> when ok catalog.rebuild)
-      (\_ -> D.alert Txt.library.importFailed)
+  D.onPickFile input \file ->
+    -- 大きすぎるファイルは読まずに断る
+    if D.fileSize file > maxImportBytes then D.alert Txt.library.importFailed
+    else D.readFileBytes file \bytes -> do
+      lib <- loadLibrary
+      importJson (D.decodeUtf8 bytes) lib
+        (\next -> store next >>= \ok -> when ok catalog.rebuild)
+        (\_ -> D.alert Txt.library.importFailed)
 
 -- | 入力欄の値
 field :: String -> Effect String

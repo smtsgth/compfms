@@ -117,16 +117,27 @@ known :: Songs -> Array String -> Array Entry
 known songs = A.mapMaybe (\k -> Map.lookup k songs)
 
 -- | 保存されていた曲のキー (組、タブ、曲名) を、今の曲名のキーにする。曲名を直した曲の表は src/Songs/renamed.json
+-- | (起動のたびに曲の数だけ呼ぶので、キーを分けるのは 1 回だけにして、表は文字列の比較だけでたどる)
 currentKey :: String -> String
-currentKey key = A.foldl one key renamedSongs
+currentKey key = case S.split (Pattern "\t") key of
+  [ group, name ] -> group <> "\t" <> A.foldl rename name renamedSongs
+  _ -> key
   where
   -- 曲名の全部が一致するものを読み替える。空白で終わる old は、前の部分だけが一致すればよい
-  one k song = case S.split (Pattern "\t") k of
-    [ group, name ]
-      | name == song.old -> group <> "\t" <> song.new
-      | S.drop (S.length song.old - 1) (S.take (S.length song.old) name) == " " && S.take (S.length song.old) name == song.old ->
-          group <> "\t" <> song.new <> S.drop (S.length song.old) name
-    _ -> k
+  rename name song
+    | name == song.old = song.new
+    | Just _ <- S.stripSuffix (Pattern " ") song.old
+    , Just rest <- S.stripPrefix (Pattern song.old) name = song.new <> rest
+    | otherwise = name
+
+-- | 曲リスト 1 つに入れられる曲の数の上限。曲リストは起動のたびに読み直し、開けば全曲の行を作るので、
+-- | 多すぎるものを保存すると、ページを開くたびに固まる
+maxListSongs :: Int
+maxListSongs = 5000
+
+-- | 読み込む曲リストの JSON の大きさの上限 (バイト)。上限の曲数を書き出したファイルが、十分に収まる大きさ
+maxImportBytes :: Number
+maxImportBytes = 4.0 * 1024.0 * 1024.0
 
 -- | 文字列の配列を localStorage から読む (壊れていれば空)
 loadStrings :: String -> Effect (Array String)
@@ -151,7 +162,7 @@ loadSaved = do
     o <- J.toObject j
     name <- O.lookup "name" o >>= J.toString
     keys <- O.lookup "keys" o >>= J.toArray >>= traverse J.toString
-    pure { name, keys: map currentKey keys }
+    pure { name, keys: map currentKey (A.take maxListSongs keys) }
 
 -- | 名前付きの曲リストを保存する
 storeSaved :: Array Saved -> Effect Unit
@@ -506,7 +517,7 @@ newPicker :: D.Element -> Effect Picker
 newPicker sel = do
   -- 曲と曲リスト (App からも使う)
   entries <- Ref.new ([] :: Array Entry)
-  keys <- loadStrings storageKeys.playlist >>= Ref.new <<< map currentKey
+  keys <- loadStrings storageKeys.playlist >>= Ref.new <<< map currentKey <<< A.take maxListSongs
   saved <- loadSaved >>= Ref.new
   active <- Ref.new ""
   openLists <- loadStrings storageKeys.openLists >>= Ref.new
@@ -563,9 +574,12 @@ open ui = do
   D.focus ui.filterBox
 
 -- | 曲リストを f で変え、保存して描き直す。曲リストを変える操作はすべてここを通る
+-- | (上限の曲数を超える分は、知らせて入れない)
 changeKeys :: Dialog -> (Array String -> Array String) -> Effect Unit
 changeKeys ui f = do
-  Ref.modify_ f ui.picker.keys
+  ks <- f <$> Ref.read ui.picker.keys
+  when (A.length ks > maxListSongs) $ D.alert (Txt.songPicker.listFull { max: show maxListSongs })
+  Ref.write (A.take maxListSongs ks) ui.picker.keys
   saveKeys =<< Ref.read ui.picker.keys
   renderLists ui.picker
   renderKeep ui
@@ -800,10 +814,17 @@ importButton ui label title append = do
   D.setAttr input "accept" ".json,application/json"
   D.setHidden input true
   D.appendChild button input
-  D.onPickFile input \f -> D.readFileBytes f \bytes ->
-    case parsePlaylist (D.decodeUtf8 bytes) of
-      Nothing -> D.alert Txt.songPicker.importInvalid
-      Just songs -> importSongs ui append songs
+  let tooLarge = D.alert (Txt.songPicker.importTooLarge { max: show maxListSongs })
+  D.onPickFile input \f ->
+    -- 大きすぎるファイルは読まずに断る
+    if D.fileSize f > maxImportBytes then tooLarge
+    else D.readFileBytes f \bytes ->
+      case parsePlaylist (D.decodeUtf8 bytes) of
+        Nothing -> D.alert Txt.songPicker.importInvalid
+        -- 曲の読み替え (importSongs) は曲の数だけ掛かるので、多すぎるものはその前に断る
+        Just songs
+          | A.length songs > maxListSongs -> tooLarge
+          | otherwise -> importSongs ui append songs
   pure button
 
 -- | 読み込んだ曲を曲リストに入れる (append なら、入っていない曲を後ろに足す)。
