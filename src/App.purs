@@ -10,7 +10,7 @@ import App.Library (Catalog, itemText, setupLibrary, setupSongList)
 import App.Library as Lib
 import App.Keyboard (setupKeyboard, updateKeyboardUI, voiceOff, voiceOn)
 import App.PatchEditor (initPatchPicker, setupPatchEditor, drawPatchVisuals)
-import App.Player (ensureAudio, exportWav, fmtTime, masterGain, play, renderSong, safeName, songTime, stop, updateAudioBadge, updatePlayerUI)
+import App.Player (ensureAudio, exportWav, fmtTime, masterGain, play, renderSong, safeName, songTime, stop, updateAudioBadge, updatePlayerUI, masterBoost)
 import App.Visuals (drawScope, newScope, spectrum)
 import App.SongPicker as SP
 import App.Soundfonts (setupSoundSource)
@@ -247,8 +247,7 @@ setupPanelFolding env = do
   fold "#editorToggle" ".panel.editor" storageKeys.editorShown \open -> when open (drawPatchVisuals env)
   fold "#keyboardToggle" ".panel.keyboard-panel" storageKeys.keyboardShown \_ -> pure unit
   draw <- flip spectrum Au.analyserNode =<< D.qs "#spectrum"
-  fold "#spectrumToggle" ".panel.spectrum-panel" storageKeys.spectrumShown draw
-  fold "#eqToggle" ".panel.eq-panel" storageKeys.eqShown \_ -> pure unit
+  fold "#soundToggle" ".panel.sound-panel" storageKeys.soundShown draw
   where
   fold button panel key changed = do
     toggle <- D.qs button
@@ -613,7 +612,16 @@ setupPlayback env mml = do
     when (key == "Tab") do
       D.preventDefault e
       D.insertTab mml
-  D.on' "#masterVol" "input" (Au.setMasterGain =<< masterGain)
+  volume <- D.qs "#masterVol"
+  volumeText <- D.qs "#masterVolV"
+  let
+    applyVolume = do
+      v <- D.getValue volume
+      D.setText volumeText (v <> "%")
+      Au.setMasterGain =<< masterGain
+      Au.setOutputBoost =<< masterBoost
+  D.rememberedSlider volume storageKeys.volume \_ -> applyVolume
+  applyVolume
   setupSoundSource
   D.on' "#audioState" "click" (ensureAudio env (pure unit))
   D.on' "#btnPanic" "click" do

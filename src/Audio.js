@@ -81,6 +81,12 @@ export const setEqGain = (band) => (db) => () => {
   eqGains[band] = db;
   liveEq?.[band].gain.setTargetAtTime(db, liveEq[band].context.currentTime, 0.02);
 };
+// 音量が 100% を超える分は、コンプレッサーの後で大きくする (前で大きくしても、抑えられて大きく聞こえないため)
+let outputBoost = 1, liveBoost = null;
+export const setOutputBoost = (value) => () => {
+  outputBoost = value;
+  liveBoost?.gain.setTargetAtTime(value, liveBoost.context.currentTime, 0.02);
+};
 const equalizer = (ctx, input, output) => {
   const filters = EQ_FREQS.map((freq, i) => {
     const f = ctx.createBiquadFilter();
@@ -90,8 +96,11 @@ const equalizer = (ctx, input, output) => {
     f.gain.value = eqGains[i];
     return f;
   });
-  filters.reduce((from, to) => (from.connect(to), to), input).connect(output);
-  if (typeof OfflineAudioContext === 'undefined' || !(ctx instanceof OfflineAudioContext)) liveEq = filters;
+  const boost = ctx.createGain();
+  boost.gain.value = outputBoost;
+  filters.reduce((from, to) => (from.connect(to), to), input).connect(boost);
+  boost.connect(output);
+  if (typeof OfflineAudioContext === 'undefined' || !(ctx instanceof OfflineAudioContext)) { liveEq = filters; liveBoost = boost; }
 };
 export const addDrumBus = (ctx) => (master) => (comp) => (drumComp) => (gain) => () => {
   const drums = ctx.createGain(), level = ctx.createGain(), sum = ctx.createGain();
@@ -109,8 +118,15 @@ export const addDrumBus = (ctx) => (master) => (comp) => (drumComp) => (gain) =>
   limiter.release.value = 0.1;
   // 上げすぎて音が割れないように、イコライザーはリミッターの前に置く
   equalizer(ctx, sum, limiter);
+  // 音量を大きくしても割れないように、最後に上限をなだらかに抑える (0.8 まではそのまま、超える分は 0.98 に近づける)
+  const clip = ctx.createWaveShaper();
+  clip.curve = Float32Array.from({ length: 2001 }, (_, i) => {
+    const x = (i - 1000) / 1000, a = Math.abs(x);
+    return a <= 0.8 ? x : Math.sign(x) * (0.8 + 0.18 * Math.tanh((a - 0.8) / 0.18));
+  });
+  limiter.connect(clip);
   master.drums = drums;
-  return limiter;
+  return clip;
 };
 export const setDrumGain = (master) => (gain) => (time) => (smoothing) => () => {
   master.drums?.gain.setTargetAtTime(gain, time, smoothing);

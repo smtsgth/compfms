@@ -32,7 +32,7 @@ import UiText as Txt
 
 -- | マスター音量の欄が読めないときの値 (index.html の初期値と同じ) と、最大の音量 (倍)
 defaultMasterVol :: Number
-defaultMasterVol = 70.0
+defaultMasterVol = 100.0
 
 -- | スライダーが最大 (100) のときの音量 (倍)
 maxMasterGain :: Number
@@ -75,12 +75,23 @@ meterSilence = 0.05
 rollSeconds :: Number
 rollSeconds = 1.5
 
--- | マスター音量のスライダー (0〜100) → 音量。二乗にして耳の感覚に合わせ、最大 maxMasterGain 倍まで上げられる
+-- | 音量が 100% を超える分の、出口での倍率 (200% で maxBoost 倍)
+masterBoost :: Effect Number
+masterBoost = do
+  v <- D.getValue =<< D.qs "#masterVol"
+  let x = fromMaybe defaultMasterVol (N.fromString v) / 100.0
+  pure (1.0 + max 0.0 (x - 1.0) * (maxBoost - 1.0))
+
+maxBoost :: Number
+maxBoost = 4.0
+
+-- | マスター音量のスライダー (0〜100、それより上は 100 と同じ) → 音量。二乗にして耳の感覚に合わせ、最大 maxMasterGain 倍まで上げられる
 masterGain :: Effect Number
 masterGain = do
   v <- D.getValue =<< D.qs "#masterVol"
   let x = fromMaybe defaultMasterVol (N.fromString v) / 100.0
-  pure (x * x * maxMasterGain)
+  let y = min 1.0 x
+  pure (y * y * maxMasterGain)
 
 -- | 画面の「音声」の表示を更新する (AudioContext の状態とサンプルレート)
 updateAudioBadge :: Effect Unit

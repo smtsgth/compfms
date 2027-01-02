@@ -14,6 +14,7 @@ module Audio
   , analyserNode
   , Node
   , setEqGain
+  , setOutputBoost
   , postEvents
   , postPatch
   , postPatches
@@ -335,6 +336,9 @@ analyserNode = Ref.read live <#> \l -> toNullable (l >>= _.analyser)
 
 -- | イコライザーの帯 (0 から) の上げ下げ (dB)
 foreign import setEqGain :: Int -> Number -> Effect Unit
+
+-- | 出口の音量の倍率 (音量のつまみが 100% を超える分)
+foreign import setOutputBoost :: Number -> Effect Unit
 
 -- | 音源を切り替える (Nothing は FM 音源)。鳴っている音はすべて止める
 setSoundFont :: Maybe SF.Font -> Effect Unit

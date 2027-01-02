@@ -32,7 +32,7 @@ foreign import fromCharCodes :: Array Int -> String
 -- | 名前を変えると、使っている人の保存済みの値が読めなくなるので、書き方がそろっていなくても変えない
 storageKeys
   :: { song :: String, bank :: String, oldBank :: String, polyLimit :: String, soundSource :: String, keepCopy :: String, sheetTitle :: String, sheetComposer :: String
-     , playlist :: String, playlists :: String, openLists :: String, listsShown :: String, editorShown :: String, keyboardShown :: String, spectrumShown :: String, eqShown :: String, eq :: String, reading :: String
+     , playlist :: String, playlists :: String, openLists :: String, listsShown :: String, editorShown :: String, keyboardShown :: String, soundShown :: String, eq :: String, volume :: String, reading :: String
      , rollFps :: String, rollHeight :: String, keyHint :: String -> String
      , keyLang :: String, partsOpen :: String, verticalMap :: String, scoreHeight :: String, mapTop :: String, midi :: String, unreadableSong :: String
      }
@@ -54,8 +54,8 @@ storageKeys =
   , listsShown: "fmListsShown"
   , editorShown: "fme.editorShown" -- 音色編集の欄を開いているか
   , keyboardShown: "fme.keyboardShown" -- 鍵盤の欄を開いているか
-  , spectrumShown: "fme.spectrumShown" -- スペクトラムアナライザーの欄を開いているか
-  , eqShown: "fme.eqShown" -- イコライザーの欄を開いているか
+  , soundShown: "fme.soundShown" -- 波形・スペクトラム・イコライザーの欄を開いているか
+  , volume: "fme.volume" -- 音量 (0〜200%)
   , eq: "fme.eq" -- イコライザーの値 (帯の順に、コンマで区切る)
   , reading: "fmShowYomi"
   -- 鍵盤: ピアノロールの fps と高さ、キー表示の入切 (row は "upper" か "lower")

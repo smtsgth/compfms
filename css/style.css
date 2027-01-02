@@ -153,7 +153,8 @@ input[type="range"] { accent-color: var(--accent); }
 /* 左がアプリの名前と説明、右が音量と音声の状態 (.badge。.on は音声が動いているとき) */
 .brand h1 { display: inline; margin: 0 12px 0 0; font-size: 20px; letter-spacing: 0.04em; }
 .brand .sub { color: var(--dim); }
-.master { display: flex; align-items: center; gap: 12px; }
+.master { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.master > * { white-space: nowrap; }
 .master select { max-width: 100%; min-width: 0; }
 .badge { font-size: 12px; color: var(--dim); }
 .badge.on { color: var(--accent); border-color: #8fd3cc; background: var(--accent-soft); }
@@ -170,6 +171,10 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 .panel.folded > :not(.panel-head), .panel.folded .panel-head > :not(h2) { display: none; }
 .panel.folded .panel-head { margin-bottom: 0; }
 #spectrum { display: block; width: 100%; height: 180px; color: var(--dim); border-top-color: var(--accent); background: var(--field); border-radius: 8px; }
+.sound-panel h3 { margin: 10px 0 6px; font-size: 13px; color: var(--dim); }
+/* 音量のつまみは、合わせやすいように長く太くする */
+.mastervol input { width: 260px; height: 28px; cursor: pointer; }
+.mastervol span { min-width: 3.5em; }
 .eqbands { display: flex; justify-content: space-between; gap: 2px; max-width: 560px; }
 .eqband { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; min-width: 0; font-size: 11px; color: var(--dim); }
 .eqband input { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 130px; margin: 0; }
@@ -274,7 +279,7 @@ button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
 #mml:focus { outline: 1px solid var(--accent); }
 /* 右側の列。min-width: 0 は、長い音色名で列が広がらないようにするため */
 .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-#scope { width: 100%; height: 110px; background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
+#scope { display: block; width: 100%; height: 110px; background: var(--field); border: 1px solid var(--border); border-radius: 8px; }
 .tracks { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
 /* プレイヤーのパート状態の行 (パート名・アイコン・音色・音名・メーターの 5 列) */
 /* contain: 行の中の文字が変わっても、配置の計算をその行の中だけで済ませる */
@@ -566,7 +571,7 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 @media (max-width: 1000px) {
   .player-body { grid-template-columns: 1fr; }
   .side { flex-direction: row; }
-  #scope { width: 45%; height: 96px; flex: none; }
+  #scope { height: 96px; }
   .tracks { flex: 1; max-height: 160px; }
   .ops { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .score-body.parts-open { grid-template-columns: 1fr; }
@@ -583,6 +588,8 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
   .brand .sub { display: none; }
   .master { flex-wrap: wrap; gap: 8px; }
   .master .inline input { width: 90px; }
+  .master .mastervol { flex: 1 1 100%; }
+  .master .mastervol input { flex: 1; width: auto; }
   main { padding: 8px 6px 24px; gap: 10px; }
   .panel { padding: 10px 8px; border-radius: 8px; }
   .panel-head { gap: 8px; margin-bottom: 8px; }
@@ -598,7 +605,7 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
   #mml { min-height: 200px; font-size: 12.5px; }
   /* 1000px 以下で横に並べたスコープとパートの状態を、また縦に戻す */
   .side { flex-direction: column; }
-  #scope { width: 100%; height: 80px; }
+  #scope { height: 80px; }
   .help { font-size: 13px; }
   .help-body { overflow-x: auto; }
   /* 音色編集 */
