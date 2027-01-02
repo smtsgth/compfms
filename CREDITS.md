@@ -1,6 +1,6 @@
 # 外部から取り込んだ曲の出典
 
-`songs/` の外部から取り込んだ曲 (全 868 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
+`songs/` の外部から取り込んだ曲 (全 866 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
 
 いずれも元のデータを MML に変換したもので、読みやすくするための手直し (小節の頭の揃え直し、細かいテンポ変更の整理など) を含む曲があります。
 
@@ -22,8 +22,8 @@
 | [mu-tech.co.jp の MIDI](http://www.mu-tech.co.jp/FirstSongWeb/midi/Les_Contes_d_Hoffmann_unpluged.mid) | 1 | オッフェンバックのホフマンの舟歌 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [windy-vis.com の MIDI](https://windy-vis.com/) | 3 | メンデルスゾーンの春の歌、エルガーの愛の挨拶 (全曲版)、宮城道雄の春の海 (MIDI の表記「Copyright © 2010 by Windy softmedia service」) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [midi.kaigakan.akazunoma.com の MIDI](http://midi.kaigakan.akazunoma.com/) | 9 | ロッシーニの序曲 2 曲、ワーグナーのワルキューレの騎行、ヴェルディの凱旋行進曲 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
-| [scorebase.org の MIDI](https://scorebase.org/) | 8 | プッチーニの誰も寝てはならぬ・私のお父さん、ラヴェルの亡き王女のためのパヴァーヌ、ガストルディの気ままな人 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
-| [midisfree.com の MIDI](https://midisfree.com/) | 2 | ボロディンの韃靼人の踊り、熊蜂の飛行 | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
+| [scorebase.org の MIDI](https://scorebase.org/) | 7 | プッチーニの誰も寝てはならぬ・私のお父さん、ラヴェルの亡き王女のためのパヴァーヌ、ガストルディの気ままな人 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
+| [midisfree.com の MIDI](https://midisfree.com/) | 1 | リムスキー=コルサコフの熊蜂の飛行 | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [ne.jp/asahi/yyy/simarisu の MIDI](http://www.ne.jp/asahi/yyy/simarisu/midi/009/049.lzh) | 1 | ヘンデルのオンブラ・マイ・フ | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [home.g07.itscom.net/chappy の MIDI](http://home.g07.itscom.net/chappy/) | 1 | ハイドンのセレナーデ | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [chiptune.app の MIDI](https://chiptune.app/browse/Classical%20MIDI/Ravel) | 1 | ラヴェルのピアノ協奏曲 ト長調 (全 3 楽章。作者表記「J. Nishio」) | 利用者がサイトから用意したファイル (https://chiptune.app/browse/Classical MIDI/Ravel)。再配布の可否はサイトの利用条件を要確認 |
@@ -65,7 +65,6 @@
 | ピアポント | ジェームズ・ピアポント (James Pierpont) | 1822–1893 | 2 |
 | スメタナ | ベドルジハ・スメタナ (Bedřich Smetana) | 1824–1884 | 1 |
 | J. シュトラウス II | ヨハン・シュトラウス 2 世 (Johann Strauss II) | 1825–1899 | 1 |
-| ボロディン | アレクサンドル・ボロディン (Alexander Borodin) | 1833–1887 | 1 |
 | ブラームス | ヨハネス・ブラームス (Johannes Brahms) | 1833–1897 | 5 |
 | サン=サーンス | カミーユ・サン=サーンス (Camille Saint-Saëns) | 1835–1921 | 2 |
 | ビゼー | ジョルジュ・ビゼー (Georges Bizet) | 1838–1875 | 3 |
@@ -73,7 +72,7 @@
 | チャイコフスキー | ピョートル・チャイコフスキー (Pyotr Tchaikovsky) | 1840–1893 | 7 |
 | ドヴォルザーク | アントニーン・ドヴォルザーク (Antonín Dvořák) | 1841–1904 | 9 |
 | グリーグ | エドヴァルド・グリーグ (Edvard Grieg) | 1843–1907 | 3 |
-| リムスキー=コルサコフ | ニコライ・リムスキー=コルサコフ (Nikolai Rimsky-Korsakov) | 1844–1908 | 2 |
+| リムスキー=コルサコフ | ニコライ・リムスキー=コルサコフ (Nikolai Rimsky-Korsakov) | 1844–1908 | 1 |
 | ドビュッシー | クロード・ドビュッシー (Claude Debussy) | 1862–1918 | 61 |
 | シベリウス | ジャン・シベリウス (Jean Sibelius) | 1865–1957 | 1 |
 | サティ | エリック・サティ (Erik Satie) | 1866–1925 | 2 |
@@ -1021,12 +1020,6 @@
 |---|---|
 | 凱旋行進曲 (アイーダ) | `songs/verdi-triumphal.mml` |
 
-### ボロディン 名曲 — アレクサンドル・ボロディン (Alexander Borodin, 1833–1887) / midisfree.com (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| 韃靼人の踊り (ボロディン) | `songs/borodin-polovtsian.mml` |
-
 ### リムスキー=コルサコフ 名曲 — ニコライ・リムスキー=コルサコフ (Nikolai Rimsky-Korsakov, 1844–1908) / midisfree.com (1 曲)
 
 | 曲名 | ファイル |
@@ -1531,12 +1524,6 @@
 | 曲名 | ファイル |
 |---|---|
 | 亡き王女のためのパヴァーヌ M. 19 | `songs/ravel-pavane.mml` |
-
-### リムスキー=コルサコフ 名曲 — ニコライ・リムスキー=コルサコフ (Nikolai Rimsky-Korsakov, 1844–1908) / scorebase.org (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| シェヘラザード Op. 35 (リムスキー=コルサコフ) | `songs/rimsky-scheherazade.mml` |
 
 ### シューマン 名曲 — ローベルト・シューマン (Robert Schumann, 1810–1856) / tirolmusic.blogspot.com (1 曲)
 
