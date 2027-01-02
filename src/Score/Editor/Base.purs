@@ -254,6 +254,8 @@ type Env =
   , nextId :: Ref.Ref Int
   , exportTimer :: Ref.Ref Int
   , lastExported :: Ref.Ref String
+  -- MML の音符が多すぎて楽譜にしていない (編集と MML への書き戻しを止める)
+  , locked :: Ref.Ref Boolean
   , canvas :: D.Element
   , ctx :: D.Ctx
   , playArea :: D.Element

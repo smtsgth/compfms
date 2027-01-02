@@ -208,6 +208,7 @@
   },
 
   "score": {
+    "tooDense": "音符が多すぎるため、楽譜は表示しません (1 パートの 1 小節に 2048 個、全体で 30 万個まで)。MML と演奏はそのままです。",
     "sectionPrompt": "{position} の小節の頭に付ける区切りの名前",
     "sectionDefault": "第{n}楽章",
     "sectionRemoveConfirm": "区切り「{name}」を外しますか?",

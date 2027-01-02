@@ -404,7 +404,11 @@ fileOf env format song@{ title } text onDone onError = do
   bank <- Ref.read env.bank
   let
     patchName i = maybe "" _.name (A.index bank i)
-    withSheet use = sheetNames song (\n -> use { title: n.title, composer: n.composer, score: (SM.importMML text).score, patchName }) onError
+    score = (SM.importMML text).score
+    -- 楽譜に表示できないほど音符の多い曲は、清書もしない
+    withSheet use
+      | SM.tooDense score { parts = map SM.sortNotes score.parts } = onError Txt.score.tooDense
+      | otherwise = sheetNames song (\n -> use { title: n.title, composer: n.composer, score, patchName }) onError
   case format of
     "mid" -> onDone (D.bytesBlob (Midi.fromMML text (gmOf bank)).bytes "audio/midi")
     "musicxml" -> onDone (D.textBlob (MX.fromMML text { title, gmOf: gmOf bank, patchName }).text "application/vnd.recordare.musicxml+xml")

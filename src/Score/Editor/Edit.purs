@@ -100,6 +100,9 @@ redo env = do
 -- | 編集後: 並べ直し・描画・MML への書き戻し
 changed :: Env -> Boolean -> Effect Unit
 changed env noExport = do
+  -- 楽譜にしていない曲では、置こうとした音符も残さない
+  locked <- Ref.read env.locked
+  when locked $ Ref.modify_ (_ { score = SM.emptyScore, sel = Set.empty }) env.st
   -- 音符は時刻順に並んでいる前提の処理が多いので、まず並べ直す
   Ref.modify_ (\st -> st { score = st.score { parts = map SM.sortNotes st.score.parts } }) env.st
   refreshPanels env
@@ -108,7 +111,7 @@ changed env noExport = do
   -- 続けて編集している間は待ち時間を延ばし、手が止まってから 1 回だけ書き戻す
   D.clearTimeout =<< Ref.read env.exportTimer
   Ref.write 0 env.exportTimer
-  unless noExport do
+  unless (noExport || locked) do
     t <- D.setTimeout exportDelayMs (flushExport env)
     Ref.write t env.exportTimer
 
@@ -117,10 +120,12 @@ flushExport :: Env -> Effect Unit
 flushExport env = do
   D.clearTimeout =<< Ref.read env.exportTimer
   Ref.write 0 env.exportTimer
-  st <- Ref.read env.st
-  let text = SM.exportMML st.score ""
-  Ref.write text env.lastExported
-  env.api.setMML text
+  locked <- Ref.read env.locked
+  unless locked do
+    st <- Ref.read env.st
+    let text = SM.exportMML st.score ""
+    Ref.write text env.lastExported
+    env.api.setMML text
 
 -- | 新しい音符の id を振る
 newId :: Env -> Effect Int
@@ -541,5 +546,6 @@ updateStatus env = do
           else Txt.score.statusCount { count: show (A.length sel) }
       _ -> ""
   el <- D.qs "#scStatus"
-  D.setText el (base <> selS)
+  locked <- Ref.read env.locked
+  D.setText el (if locked then Txt.score.tooDense else base <> selS)
   refreshToolbar env
