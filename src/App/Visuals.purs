@@ -5,7 +5,7 @@
 -- | - canvas の大きさは ResizeObserver で変わったときだけ測る (毎フレーム測るとレイアウト計算が起きる)
 -- | - 波形は Float32Array のまま読み、描く x の数だけ取り出す
 -- | - 無音が続いている間は描き直さない
-module App.Visuals (Scope, newScope, drawScope, setRollNotes, setRollFps, drawRoll) where
+module App.Visuals (Scope, newScope, drawScope, setRollNotes, setRollFps, drawRoll, spectrum) where
 
 import Prelude
 
@@ -171,3 +171,6 @@ foreign import drawRollImpl :: RollStyle -> Int -> Int -> Number -> Number -> Bo
 drawRoll :: Int -> Int -> Number -> Number -> Boolean -> Number -> Effect Unit
 drawRoll = drawRollImpl
   { isBlack, blackShift: blackKeyShift, blackWidth: blackKeyWidth, bg: cssVar "--roll-bg", octaveLine: cssVar "--roll-octave" }
+
+-- | スペクトラムアナライザー (canvas、波形を読む部品を返す操作)。返す操作に True を渡すと描き始め、False で止める
+foreign import spectrum :: forall node. D.Element -> Effect node -> Effect (Boolean -> Effect Unit)

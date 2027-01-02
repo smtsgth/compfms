@@ -169,6 +169,10 @@ main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 
 /* 折り畳んだ欄は見出しだけにする (音色編集・鍵盤。src/App.purs の setupPanelFolding) */
 .panel.folded > :not(.panel-head), .panel.folded .panel-head > :not(h2) { display: none; }
 .panel.folded .panel-head { margin-bottom: 0; }
+#spectrum { display: block; width: 100%; height: 180px; color: var(--dim); border-top-color: var(--accent); background: var(--field); border-radius: 8px; }
+.eqbands { display: flex; justify-content: space-between; gap: 2px; max-width: 560px; }
+.eqband { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; min-width: 0; font-size: 11px; color: var(--dim); }
+.eqband input { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 130px; margin: 0; }
 .transport, .patch-tools, .kbd-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* 区切り (楽章など) の移動: ◀ 選択欄 ▶ をまとめて並べる */
 .sectionnav { display: inline-flex; gap: 4px; max-width: 100%; }

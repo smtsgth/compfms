@@ -71,6 +71,28 @@ export const gainParam = (node) => node.gain;
 // 打楽器の通り道: master.drums (音量) → drumComp → 出口の調整 → sum。ほかの音は master → comp → sum。
 // 打楽器の音量はほかの楽器より大きく聞こえやすいので下げる。足した後は、はみ出す分だけを抑える (limiter)
 const DRUM_LEVEL = 0.35;
+// イコライザー: 帯の中心の周波数 (index.html の欄と同じ並び) と、今の上げ下げ (dB)。
+// 値はここに持ち、後から作る経路 (WAV の書き出し) にも使う。liveEq は鳴らしている経路のフィルタ
+const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+const eqGains = EQ_FREQS.map(() => 0);
+let liveEq = null;
+export const setEqGain = (band) => (db) => () => {
+  if (!(band >= 0 && band < eqGains.length)) return;
+  eqGains[band] = db;
+  liveEq?.[band].gain.setTargetAtTime(db, liveEq[band].context.currentTime, 0.02);
+};
+const equalizer = (ctx, input, output) => {
+  const filters = EQ_FREQS.map((freq, i) => {
+    const f = ctx.createBiquadFilter();
+    f.type = 'peaking';
+    f.frequency.value = Math.min(freq, ctx.sampleRate * 0.45);
+    f.Q.value = 1.41; // 帯の幅は約 1 オクターブ
+    f.gain.value = eqGains[i];
+    return f;
+  });
+  filters.reduce((from, to) => (from.connect(to), to), input).connect(output);
+  if (typeof OfflineAudioContext === 'undefined' || !(ctx instanceof OfflineAudioContext)) liveEq = filters;
+};
 export const addDrumBus = (ctx) => (master) => (comp) => (drumComp) => (gain) => () => {
   const drums = ctx.createGain(), level = ctx.createGain(), sum = ctx.createGain();
   drums.gain.value = gain;
@@ -85,7 +107,8 @@ export const addDrumBus = (ctx) => (master) => (comp) => (drumComp) => (gain) =>
   limiter.ratio.value = 20;
   limiter.attack.value = 0.002;
   limiter.release.value = 0.1;
-  sum.connect(limiter);
+  // 上げすぎて音が割れないように、イコライザーはリミッターの前に置く
+  equalizer(ctx, sum, limiter);
   master.drums = drums;
   return limiter;
 };

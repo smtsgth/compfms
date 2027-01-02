@@ -153,3 +153,57 @@ export const drawRollImpl = (style) => (low) => (high) => (el) => (baseWin) => (
   if (loop && total > 0 && el + win > total) pass(el - total);
   g.globalAlpha = 1;
 };
+
+// スペクトラムアナライザー: 出力の周波数ごとの大きさを棒で描く (横は 20Hz〜20kHz の対数、縦は -90〜-10 dB)。
+// 欄を開いている間だけ描く。getNode は音声の波形を読む部品 (音声を始める前は null)。返すのは開閉を伝える操作
+const SPEC_LOW = 20, SPEC_HIGH = 20000, SPEC_MIN_DB = -90, SPEC_MAX_DB = -10, SPEC_BARS = 96;
+export const spectrum = (canvas) => (getNode) => () => {
+  let running = false, analyser = null, source = null, data = null, last = 0;
+  const draw = (time) => {
+    if (!running) return;
+    requestAnimationFrame(draw);
+    if (time - last < 33) return; // 1 秒に 30 回まで
+    last = time;
+    const node = getNode();
+    if (node && node !== source) {
+      source = node;
+      analyser = node.context.createAnalyser();
+      analyser.fftSize = 8192; // 低い音も分かれて見える細かさ
+      analyser.smoothingTimeConstant = 0.7;
+      node.connect(analyser);
+      data = new Float32Array(analyser.frequencyBinCount);
+    }
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const g = canvas.getContext('2d');
+    const style = getComputedStyle(canvas);
+    g.clearRect(0, 0, w, h);
+    const label = 16 * dpr, floor = h - label;
+    const x = (freq) => Math.log(freq / SPEC_LOW) / Math.log(SPEC_HIGH / SPEC_LOW) * w;
+    g.fillStyle = style.color;
+    g.font = `${11 * dpr}px sans-serif`;
+    g.textAlign = 'center';
+    for (const [f, text] of [[50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k']]) {
+      g.globalAlpha = 0.25;
+      g.fillRect(x(f), 0, 1, floor);
+      g.globalAlpha = 1;
+      g.fillText(text, x(f), h - 4 * dpr);
+    }
+    if (!analyser) return;
+    analyser.getFloatFrequencyData(data);
+    g.fillStyle = style.borderTopColor;
+    const hz = analyser.context.sampleRate / analyser.fftSize;
+    for (let i = 0; i < SPEC_BARS; i++) {
+      const lo = SPEC_LOW * (SPEC_HIGH / SPEC_LOW) ** (i / SPEC_BARS), hi = SPEC_LOW * (SPEC_HIGH / SPEC_LOW) ** ((i + 1) / SPEC_BARS);
+      const first = Math.min(data.length - 1, Math.round(lo / hz));
+      let db = data[first];
+      for (let k = first + 1; k < Math.min(data.length, Math.round(hi / hz)); k++) db = Math.max(db, data[k]);
+      const level = Math.min(1, Math.max(0, (db - SPEC_MIN_DB) / (SPEC_MAX_DB - SPEC_MIN_DB)));
+      g.fillRect(i * w / SPEC_BARS, floor - level * floor, Math.max(1, w / SPEC_BARS - dpr), level * floor);
+    }
+  };
+  return (open) => () => {
+    if (open && !running) { running = true; requestAnimationFrame(draw); } else if (!open) running = false;
+  };
+};

@@ -11,9 +11,11 @@ import App.Library as Lib
 import App.Keyboard (setupKeyboard, updateKeyboardUI, voiceOff, voiceOn)
 import App.PatchEditor (initPatchPicker, setupPatchEditor, drawPatchVisuals)
 import App.Player (ensureAudio, exportWav, fmtTime, masterGain, play, renderSong, safeName, songTime, stop, updateAudioBadge, updatePlayerUI)
-import App.Visuals (drawScope, newScope)
+import App.Visuals (drawScope, newScope, spectrum)
 import App.SongPicker as SP
 import App.Soundfonts (setupSoundSource)
+import Data.Number as Number
+import Data.Traversable (traverse)
 import Audio as Au
 import Data.Array as A
 import Data.Either (Either(..))
@@ -231,6 +233,7 @@ init = do
   setupPatchEditor env
   setupKeyboard env
   setupPanelFolding env
+  setupEqualizer
   setupCredits
   -- 画面の更新ループ
   updateAudioBadge
@@ -241,15 +244,39 @@ init = do
 setupPanelFolding :: Env -> Effect Unit
 setupPanelFolding env = do
   -- 閉じている間は図の大きさが 0 なので、開いたときに描き直す
-  fold "#editorToggle" ".panel.editor" storageKeys.editorShown (drawPatchVisuals env)
-  fold "#keyboardToggle" ".panel.keyboard-panel" storageKeys.keyboardShown (pure unit)
+  fold "#editorToggle" ".panel.editor" storageKeys.editorShown \open -> when open (drawPatchVisuals env)
+  fold "#keyboardToggle" ".panel.keyboard-panel" storageKeys.keyboardShown \_ -> pure unit
+  draw <- flip spectrum Au.analyserNode =<< D.qs "#spectrum"
+  fold "#spectrumToggle" ".panel.spectrum-panel" storageKeys.spectrumShown draw
+  fold "#eqToggle" ".panel.eq-panel" storageKeys.eqShown \_ -> pure unit
   where
-  fold button panel key opened = do
+  fold button panel key changed = do
     toggle <- D.qs button
     section <- D.qs panel
     D.foldable toggle key false \open -> do
       D.setClass section "folded" (not open)
-      when open opened
+      changed open
+
+-- | イコライザーの欄: つまみを動かすと音に反映し、値を覚える
+setupEqualizer :: Effect Unit
+setupEqualizer = do
+  sliders <- D.qsa "#eqBands input"
+  texts <- D.qsa "#eqBands .eqv"
+  saved <- maybe [] (S.split (S.Pattern ",")) <<< toMaybe <$> D.lsGet storageKeys.eq
+  let
+    apply band slider = do
+      value <- D.getValue slider
+      for_ (Number.fromString value) (Au.setEqGain band)
+      for_ (A.index texts band) \t -> D.setText t value
+    save = traverse D.getValue sliders >>= \vs -> void $ D.lsSet storageKeys.eq (S.joinWith "," vs)
+  forWithIndex_ sliders \band slider -> do
+    for_ (A.index saved band) (D.setValue slider)
+    apply band slider
+    D.on slider "input" \_ -> apply band slider *> save
+  reset <- D.qs "#eqReset"
+  D.on reset "click" \_ -> do
+    forWithIndex_ sliders \band slider -> D.setValue slider "0" *> apply band slider
+    save
 
 -- | 「曲の出典」のダイアログ (中身は index.html に書いてある)
 setupCredits :: Effect Unit

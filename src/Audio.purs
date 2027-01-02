@@ -11,6 +11,9 @@ module Audio
   , hasNode
   , setMasterGain
   , scopeData
+  , analyserNode
+  , Node
+  , setEqGain
   , postEvents
   , postPatch
   , postPatches
@@ -30,6 +33,7 @@ import Data.ArrayBuffer.Types (Float32Array, Int16Array, Int8Array)
 import Data.Char (toCharCode)
 import Data.Either (Either(..))
 import Data.Int.Bits (and, shr)
+import Data.Nullable (Nullable, toNullable)
 import Data.Maybe (Maybe(..), isJust, maybe)
 import Data.Number (ceil, round)
 import Data.String.CodeUnits (toCharArray)
@@ -324,6 +328,13 @@ scopeData = Ref.read live >>= \l -> case l >>= _.analyser of
   Just an -> do
     getFloatTimeDomainData an scopeBuf
     pure (Just scopeBuf)
+
+-- | 出力の波形を読む部品 (スペクトラムアナライザーをつなぐ先。音声がまだなければ null)
+analyserNode :: Effect (Nullable Node)
+analyserNode = Ref.read live <#> \l -> toNullable (l >>= _.analyser)
+
+-- | イコライザーの帯 (0 から) の上げ下げ (dB)
+foreign import setEqGain :: Int -> Number -> Effect Unit
 
 -- | 音源を切り替える (Nothing は FM 音源)。鳴っている音はすべて止める
 setSoundFont :: Maybe SF.Font -> Effect Unit
