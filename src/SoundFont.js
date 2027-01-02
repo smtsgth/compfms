@@ -102,13 +102,14 @@ const readPcm = async ({ file, at, start, frames, rate }) => {
 };
 // 音声ファイルは、元のサンプルレートのまま読み解いて (位置の指定がずれないように)、使う範囲を切り出す
 // 非圧縮の WAV (整数 8・16・24・32 ビット、小数 32 ビット) は、使う範囲だけを読んで自分で変換する。pcm は audioInfo が調べた並び
-const readWavPart = async ({ file, start, frames, rate }, { at, size, channels, bytes, float }) => {
+const readWavPart = async ({ file, start, frames, rate }, { at, size, channels, bytes, float, big = false, signed = false }) => {
+  const little = !big;
   const align = channels * bytes;
   const length = Math.max(1, Math.min(frames, Math.floor(size / align) - start));
   const view = await readPart(file, at + start * align, length * align);
   const buffer = new AudioBuffer({ length, numberOfChannels: channels, sampleRate: rate });
   // 16 ビットは数が多いので、まとめて読む (1 つずつ DataView で読むと、再生中の先読みで音が途切れる)。WAV の並びは下の桁が先
-  const words = !float && bytes === 2 ? new Int16Array(view.buffer, 0, view.byteLength >> 1) : null;
+  const words = little && !float && bytes === 2 ? new Int16Array(view.buffer, 0, view.byteLength >> 1) : null;
   if (words) {
     for (let c = 0; c < channels; c++) {
       const out = buffer.getChannelData(c);
@@ -116,15 +117,68 @@ const readWavPart = async ({ file, start, frames, rate }, { at, size, channels, 
     }
     return buffer;
   }
-  const value = float ? (p) => view.getFloat32(p, true)
-    : bytes === 1 ? (p) => (view.getUint8(p) - 128) / 128
-    : bytes === 3 ? (p) => ((view.getInt8(p + 2) << 16) | view.getUint16(p, true)) / 8388608
-    : (p) => view.getInt32(p, true) / 2147483648;
+  // 8 ビットは、WAV は 0〜255、AIFF と CAF は符号付き
+  const value = float ? (p) => view.getFloat32(p, little)
+    : bytes === 1 ? (signed ? (p) => view.getInt8(p) / 128 : (p) => (view.getUint8(p) - 128) / 128)
+    : bytes === 2 ? (p) => view.getInt16(p, little) / 32768
+    : bytes === 3 ? (little ? (p) => ((view.getInt8(p + 2) << 16) | view.getUint16(p, true)) / 8388608
+      : (p) => ((view.getInt8(p) << 16) | view.getUint16(p + 1, false)) / 8388608)
+    : (p) => view.getInt32(p, little) / 2147483648;
   for (let c = 0; c < channels; c++) {
     const out = buffer.getChannelData(c);
     for (let i = 0, p = c * bytes, n = Math.floor(view.byteLength / align); i < n; i++, p += align) out[i] = value(p);
   }
   return buffer;
+};
+// AIFF・CAF (Logic の波形に多い) の見出し。非圧縮なら pcm を調べて、自分で読めるようにする (ブラウザは読めないことがある)
+const appleInfo = async (file, id, info) => {
+  const usable = (channels, bits, float) => (channels === 1 || channels === 2) && (float ? bits === 32 : [8, 16, 24, 32].includes(bits));
+  if (id === 'FORM') {
+    let format = null, sound = null;
+    for (let at = 12; at + 8 <= file.size;) {
+      const h = await readPart(file, at, 8);
+      const name = tag(h)(0), size = h.getUint32(4);
+      if (name === 'COMM') {
+        const d = await readPart(file, at + 8, Math.min(size, 22));
+        // サンプルレートは 80 ビットの小数
+        const rate = d.getUint32(10) * 2 ** (d.getUint16(8) - 16383 - 31);
+        format = { channels: d.getUint16(0), frames: d.getUint32(2), bits: d.getUint16(6), rate, kind: d.byteLength >= 22 ? tag(d)(18) : 'NONE' };
+      }
+      if (name === 'SSND') {
+        const d = await readPart(file, at + 8, 4);
+        sound = { at: at + 16 + d.getUint32(0), size: size - 8 - d.getUint32(0) };
+      }
+      at += 8 + size + (size & 1);
+    }
+    if (!format) return;
+    info.rate = Math.round(format.rate);
+    info.frames = format.frames;
+    const float = /^fl32$/i.test(format.kind);
+    if (sound && ['NONE', 'twos', 'sowt', 'fl32', 'FL32', 'in24', 'in32'].includes(format.kind) && usable(format.channels, format.bits, float)) {
+      info.pcm = { ...sound, channels: format.channels, bytes: format.bits / 8, float, big: format.kind !== 'sowt', signed: true };
+    }
+    return;
+  }
+  let format = null;
+  for (let at = 8; at + 12 <= file.size;) {
+    const h = await readPart(file, at, 12);
+    const name = tag(h)(0), size = Number(h.getBigInt64(4));
+    const length = size < 0 ? file.size - at - 12 : size;
+    if (name === 'desc') {
+      const d = await readPart(file, at + 12, 32);
+      format = { rate: d.getFloat64(0), id: tag(d)(8), flags: d.getUint32(12), channels: d.getUint32(24), bits: d.getUint32(28) };
+    }
+    if (name === 'data' && format) {
+      info.rate = Math.round(format.rate);
+      const float = (format.flags & 1) !== 0;
+      if (format.id === 'lpcm' && usable(format.channels, format.bits, float)) {
+        const bytes = format.bits / 8;
+        info.frames = Math.floor((length - 4) / (format.channels * bytes));
+        info.pcm = { at: at + 16, size: length - 4, channels: format.channels, bytes, float, big: (format.flags & 2) === 0, signed: true };
+      }
+    }
+    at += 12 + length;
+  }
 };
 const readAudio = async (sample) => {
   const { file, start, frames, rate } = sample;
@@ -528,6 +582,8 @@ const audioInfo = async (file) => {
         if (d.getUint32(28, true)) { info.loopStart = d.getUint32(44, true); info.loopEnd = d.getUint32(48, true) + 1; }
       }
     }
+  } else if (id === 'FORM' || id === 'caff') {
+    await appleInfo(file, id, info);
   } else if (id === 'fLaC') {
     info.rate = head.getUint32(18) >>> 12;
     info.frames = head.getUint32(22) || info.frames;
@@ -620,13 +676,77 @@ const toRegion = (r, data) => {
     exclusive: r.off_by !== undefined && r.off_by === r.group ? num('group', 0) : 0,
   };
 };
+// ---- Logic Pro の EXS24 (.exs)
+// .exs は「84 バイトの見出し + 中身」の塊の並び。見出しは、[0] 0 ならビッグエンディアン、[3] の下位 4 ビットが種類
+// (1 ゾーン、2 グループ、3 サンプル)、[4] 中身の長さ、[16] 印 (TBOS など)、[20] 名前 (64 バイト)。
+// 読んだ内容は SFZ の <region> と同じ表にして、後は SFZ と同じ道を通す。エンベロープやフィルタ (全体の設定) は読まない
+const text = (bytes, at, length) => {
+  if (at >= bytes.length) return '';
+  const part = bytes.subarray(at, Math.min(bytes.length, at + length));
+  const end = part.indexOf(0);
+  return new TextDecoder().decode(end < 0 ? part : part.subarray(0, end));
+};
+const parseExs = (buffer) => {
+  const zones = [], groups = [], samples = [];
+  for (let at = 0; at + 84 <= buffer.byteLength;) {
+    const head = new DataView(buffer, at, 84);
+    const big = head.getUint8(0) === 0;
+    let size = head.getUint32(4, !big);
+    if (head.getUint8(3) & 0x80) size &= 0x7fff;
+    if (!['TBOS', 'JBOS', 'SOBT', 'SOBJ'].includes(tag(head)(16))) break;
+    const bytes = new Uint8Array(buffer, at + 84, Math.min(size, buffer.byteLength - at - 84));
+    const data = new DataView(buffer, at + 84, bytes.length);
+    const byte = (i) => (i < bytes.length ? bytes[i] : 0);
+    const signed = (i) => (byte(i) << 24) >> 24;
+    const long = (i) => (i + 4 <= bytes.length ? data.getInt32(i, !big) : 0);
+    const name = text(new Uint8Array(buffer, at + 20, 64), 0, 64);
+    const kind = head.getUint8(3) & 0x0f;
+    if (kind === 1 && bytes.length >= 96) {
+      zones.push({ options: byte(0), root: byte(1), fine: signed(2), pan: signed(3), volume: signed(4), lokey: byte(6), hikey: byte(7),
+        lovel: byte(9), hivel: byte(10), start: long(12), end: long(16), loopStart: long(20), loopEnd: long(24), loop: (byte(33) & 1) !== 0,
+        coarse: signed(80), group: long(88), sample: long(92) });
+    } else if (kind === 2) {
+      groups.push({ volume: signed(0), pan: signed(1), mute: (byte(3) & 16) !== 0, exclusive: byte(4), lovel: byte(5), hivel: byte(6),
+        release: byte(73) > 0, by: byte(84), byNote: byte(75), roundRobin: long(80), ccLow: byte(86), lokey: byte(88), hikey: byte(89) });
+    } else if (kind === 3) {
+      samples.push(text(bytes, 336, 256) || name);
+    }
+    at += 84 + size;
+  }
+  // 鍵で切り替えるグループは、いちばん低い鍵のものだけを鳴らす
+  const firstSwitch = Math.min(...groups.filter((g) => g.by === 1).map((g) => g.byNote));
+  const regions = [];
+  for (const z of zones) {
+    const g = groups[z.group];
+    // 鳴らさないもの: ミュート、鍵を離したときの音、切り替えて使うほう、順番に鳴らすものの 2 番目以降
+    if (g && (g.mute || g.release || (g.by === 1 && g.byNote !== firstSwitch) || (g.by === 2 && g.roundRobin >= 0) || (g.by === 3 && g.ccLow > 0))) continue;
+    const ranged = (z.options & 8) !== 0;
+    const lokey = Math.max(z.lokey, g?.lokey ?? 0), hikey = Math.min(z.hikey, g?.hikey || 127);
+    const lovel = Math.max(ranged ? z.lovel : 0, g?.lovel ?? 0), hivel = Math.min(ranged ? z.hivel : 127, g?.hivel || 127);
+    if (lokey > hikey || lovel > hivel || !samples[z.sample]) continue;
+    const r = {
+      sample: samples[z.sample], lokey, hikey, lovel, hivel, pitch_keycenter: z.root,
+      volume: z.volume + (g?.volume ?? 0), pan: Math.max(-100, Math.min(100, (z.pan + (g?.pan ?? 0)) * 2)),
+      offset: Math.max(0, z.start), ampeg_release: 0.3,
+      loop_mode: (z.options & 1) !== 0 ? 'one_shot' : z.loop ? 'loop_continuous' : 'no_loop',
+    };
+    if ((z.options & 2) === 0) r.tune = z.coarse * 100 + z.fine;
+    else r.pitch_keytrack = 0;
+    if (z.end > z.start) r.end = z.end - 1;
+    if (z.loop && z.loopEnd > z.loopStart) { r.loop_start = z.loopStart; r.loop_end = z.loopEnd - 1; }
+    if (g?.exclusive) { r.group = g.exclusive; r.off_by = g.exclusive; }
+    regions.push(r);
+  }
+  return { control: {}, regions };
+};
 // files ([{ path, data }]) を使って SFZ の main を読み、鳴らし方の一覧を ok に渡す。だめなら ng(理由の名前)
 export const readSfz = (files) => (main) => (ok) => (ng) => () => {
   (async () => {
     const used = new Set([main]);
     const path = normalizePath(main.path);
     const find = finder(files, path.slice(0, path.lastIndexOf('/') + 1), used);
-    const { control, regions } = parseRegions(await expand(await main.data.text(), find, new Map(), 0));
+    const { control, regions } = /\.exs$/i.test(path) ? parseExs(await main.data.arrayBuffer())
+      : parseRegions(await expand(await main.data.text(), find, new Map(), 0));
     const base = control.default_path ?? '';
     const out = [];
     let missing = 0;
@@ -645,9 +765,10 @@ export const readSfz = (files) => (main) => (ok) => (ng) => () => {
 export const mainSfz = (files) => (ok) => () => {
   (async () => {
     const all = files.filter((f) => /\.sfz$/i.test(f.path));
+    const exs = files.filter((f) => /\.exs$/i.test(f.path));
     const included = new Set();
     for (const f of all) for (const m of (await f.data.text()).matchAll(/#include\s+"([^"]+)"/g)) included.add(baseName(normalizePath(m[1])));
-    return all.filter((f) => !included.has(baseName(normalizePath(f.path))));
+    return [...all.filter((f) => !included.has(baseName(normalizePath(f.path)))), ...exs];
   })().then((list) => ok(list)(), () => ok([])());
 };
 // ---- ファイルとフォルダを選ぶ

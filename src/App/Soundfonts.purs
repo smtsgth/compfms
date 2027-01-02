@@ -308,7 +308,7 @@ showNote ui = do
 
 -- | SFZ の 1 件か (使う音色を選べるのは SFZ だけ)
 isSfz :: SF.Entry -> Boolean
-isSfz entry = maybe false (hasExtension ".sfz" <<< _.path) (A.head entry.files)
+isSfz entry = maybe false (\f -> hasExtension ".sfz" f.path || hasExtension ".exs" f.path) (A.head entry.files)
 
 -- | 一覧を作り直す。1 件が 1 行: 名前、(SFZ は) 割り当てる音色、順番を上げる、外す。
 -- | まだ読み込めていないもの (waiting) は、その下に、名前と「外す」だけの行で並べる

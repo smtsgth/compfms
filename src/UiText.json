@@ -38,7 +38,7 @@
     "count": "SoundFont: {count} 件",
     "noSamples": "SFZ が使う音声ファイルが見つかりません。SFZ と一緒に音声ファイル (かフォルダ) を選んでください",
     "missing": "SFZ の音声ファイルのうち {count} 個が見つかりません。その音は鳴りません",
-    "noFile": ".sf2 か .sfz を選んでください",
+    "noFile": ".sf2 か .sfz か .exs を選んでください",
     "programTip": "この SFZ を使う音色",
     "tooLargeToKeep": "写しの保存は合わせて 128 MB (ファイル 500 個) までです。{count} 件は写しを保存しません (次回は開き直してください)",
     "drums": "ドラム",

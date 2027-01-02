@@ -159,8 +159,8 @@ input[type="range"] { accent-color: var(--accent); }
 .badge { font-size: 12px; color: var(--dim); }
 .badge.on { color: var(--accent); border-color: #8fd3cc; background: var(--accent-soft); }
 
-/* 4 つのパネルを縦に並べる (1 列の grid)。幅の上限をつけて、広い画面で間延びしないようにする */
-main { padding: 16px 20px 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 1400px; margin: 0 auto; }
+/* パネルを縦に並べる (1 列の grid)。幅はブラウザいっぱいまで使う */
+main { padding: 16px 12px 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 
 /* パネル (白い角丸の箱)。panel-head は見出しとツールバーの並び (幅が足りなければ折り返す) */
 .panel { min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); }
@@ -662,13 +662,18 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 
 /* 開いている SoundFont / SFZ の一覧。ファイル名は、空白のない長いものも折り返す */
 .sfpanel { margin: 8px 12px; font-size: 13px; }
-.sfpanel summary { cursor: pointer; }
+/* 見出しは、押すと開くと分かるようにボタンの見た目にする */
+.sfpanel summary { display: inline-block; max-width: 100%; padding: 5px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); cursor: pointer; user-select: none; list-style: none; }
+.sfpanel summary:hover { border-color: var(--accent); }
+.sfpanel summary::-webkit-details-marker { display: none; }
+.sfpanel summary::before { content: "▸"; display: inline-block; width: 1.2em; color: var(--dim); }
+.sfpanel[open] summary::before { content: "▾"; }
 .sfrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .sfname { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
 .sfname.sfwaiting { color: #64748b; }
 .sfrow select { max-width: 100%; }
 .sfnote { margin: 6px 0 0; color: var(--dim); }
-.sfcurrent { display: block; overflow-wrap: anywhere; color: var(--dim); }
+.sfcurrent { margin-left: 8px; overflow-wrap: anywhere; color: var(--dim); }
 /* スマートフォンでは、名前を 1 行目に幅いっぱいで出し、割り当てとボタンは次の行に置く */
 @media (max-width: 700px) {
   .sfname { flex: 1 1 100%; }
