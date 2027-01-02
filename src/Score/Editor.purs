@@ -146,6 +146,7 @@ newEnv api = do
   playTick <- Ref.new Nothing
   renderQueued <- Ref.new false
   drag <- Ref.new Nothing
+  pan <- Ref.new Nothing
   touches <- Ref.new Map.empty
   touch <- Ref.new Nothing
   -- 全体図
@@ -153,7 +154,7 @@ newEnv api = do
   mapDirty <- Ref.new true
   pure
     { api, st, undoStack, redoStack, clip, nextId, exportTimer, lastExported, canvas, ctx, playArea, playhead, mapPlayhead, scroller, inner, ppt, viewW, viewH, dpr
-    , hover, rubber, playTick, renderQueued, drag, touches, touch, maps, mapDirty
+    , hover, rubber, playTick, renderQueued, drag, pan, touches, touch, maps, mapDirty
     }
 
 -- | キャンバスと、それを入れたスクロール領域の操作を結び付ける
@@ -175,6 +176,8 @@ bindCanvas env = do
       render env
   -- 右クリックは音符の削除に使うので、ブラウザのメニューを出さない
   D.on canvas "contextmenu" D.preventDefault
+  -- 中ボタンはドラッグで左右に送るのに使うので、ブラウザの自動スクロールを止める
+  D.on canvas "mousedown" \e -> when (D.evButton e == 1) $ D.preventDefault e
   D.on scroller "scroll" \_ -> render env
   D.on scroller "keydown" (onKeyDown env)
   -- Ctrl + ホイールは拡大縮小。ブラウザのページの拡大は止める
@@ -225,7 +228,37 @@ setupFolding = do
   main <- D.qs ".score-main"
   box <- D.qs "#scVMapOn"
   D.rememberedCheck box storageKeys.verticalMap true \on -> D.setClass main "no-vmap" (not on)
+  -- 曲全体の小地図の位置 (下か上)
+  top <- D.qs "#scHMapTop"
+  D.rememberedCheck top storageKeys.mapTop false (D.setClass main "map-top")
+  setupResize
 
+-- | 楽譜の高さを、下のつまみのドラッグで変える。高さは覚え、2 回押すと元 (画面の高さに合わせる) に戻す
+setupResize :: Effect Unit
+setupResize = do
+  scroller <- D.qs "#scScroll"
+  handle <- D.qs "#scResize"
+  start <- Ref.new Nothing
+  saved <- toMaybe <$> D.lsGet storageKeys.scoreHeight
+  for_ saved \v -> unless (v == "") $ D.setStyle scroller "height" (v <> "px")
+  D.on handle "pointerdown" \e -> do
+    D.preventDefault e
+    D.setPointerCapture handle (D.evPointerId e)
+    h <- D.offsetHeight scroller
+    Ref.write (Just { y: D.evY e, h }) start
+  D.on handle "pointermove" \e -> Ref.read start >>= \now -> for_ now \s -> do
+    let v = show (Int.round (max minScoreHeight (s.h + D.evY e - s.y)))
+    D.setStyle scroller "height" (v <> "px")
+    void $ D.lsSet storageKeys.scoreHeight v
+  D.on handle "pointerup" \_ -> Ref.write Nothing start
+  D.on handle "pointercancel" \_ -> Ref.write Nothing start
+  D.on handle "dblclick" \_ -> do
+    D.setStyle scroller "height" ""
+    void $ D.lsSet storageKeys.scoreHeight ""
+
+-- | 楽譜の表示の、いちばん低い高さ (px)
+minScoreHeight :: Number
+minScoreHeight = 160.0
 -- | 楽譜の記号ボタンの下に、割り当てのキーを小さく表示する。
 -- | キーは、ボタンの説明 (title) のかっこの中から取る (「付点 (.)」なら「.」、「… (H で切り替え)」なら「H」)
 showKeyCaps :: Effect Unit

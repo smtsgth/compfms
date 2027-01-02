@@ -34,7 +34,7 @@ storageKeys
   :: { song :: String, bank :: String, oldBank :: String, polyLimit :: String, soundSource :: String, keepCopy :: String, sheetTitle :: String, sheetComposer :: String
      , playlist :: String, playlists :: String, openLists :: String, listsShown :: String, editorShown :: String, keyboardShown :: String, reading :: String
      , rollFps :: String, rollHeight :: String, keyHint :: String -> String
-     , keyLang :: String, partsOpen :: String, verticalMap :: String, midi :: String, unreadableSong :: String
+     , keyLang :: String, partsOpen :: String, verticalMap :: String, scoreHeight :: String, mapTop :: String, midi :: String, unreadableSong :: String
      }
 storageKeys =
   -- 再生: 編集中の曲 (MML)、音色バンク、同時発音数の上限、音源 ("fm" か "sf")、開いた SoundFont の写しを保存するか、楽譜に書く題名と作曲者名の表記
@@ -65,6 +65,8 @@ storageKeys =
   , midi: "fm.midi"
   , partsOpen: "fmPartsOpen"
   , verticalMap: "fmVMap"
+  , scoreHeight: "fme.scoreHeight" -- 楽譜の表示の高さ (px)
+  , mapTop: "fme.mapTop" -- 曲全体の小地図を楽譜の上に置くか
   }
 
 -- | 最後の 1 回の結果を覚えておく関数にする (同じ文字列なら計算し直さない)

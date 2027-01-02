@@ -223,7 +223,9 @@ button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
 .playlists { margin-bottom: 12px; }
 /* 一覧の見出しと、曲リストがないときの説明 */
 .playlists h3 { margin: 0 0 6px; font-size: 13px; color: var(--dim); }
-.playlists h3 .pltoggle { width: 100%; padding: 2px 4px; font: inherit; color: inherit; }
+/* 曲リスト一覧と収録曲管理の見出しは、押せると分かるようにボタンの見た目にする */
+.playlists h3 .pltoggle, .manage summary { display: inline-block; padding: 5px 12px; font: inherit; color: var(--text); border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); cursor: pointer; user-select: none; }
+.playlists h3 .pltoggle:hover, .manage summary:hover { border-color: var(--accent); }
 #playLists { display: grid; gap: 6px; }
 #playLists .empty { margin: 0; color: var(--dim); font-size: 13px; }
 .plist { border: 1px solid var(--border); border-radius: 8px; background: var(--field); min-width: 0; }
@@ -421,9 +423,19 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .score-main.no-vmap { grid-template-columns: minmax(0, 1fr); }
 .score-main.no-vmap .vmap, .score-main.no-vmap .score-map-corner { display: none; }
 /* 楽譜は画面の下まで (つまみで高さを変えられる) */
-.score-scroll { position: relative; height: calc(100vh - 200px); height: calc(100dvh - 200px); min-height: 280px; resize: vertical; overflow: scroll; background: var(--score-bg); border: 1px solid var(--border); border-radius: 8px; outline: none; }
+.score-scroll { position: relative; height: calc(100vh - 200px); height: calc(100dvh - 200px); min-height: 280px; overflow: scroll; background: var(--score-bg); border: 1px solid var(--border); border-radius: 8px; outline: none; }
 .score-scroll:focus-visible, .score-scroll:focus { border-color: var(--accent); }
 .score-inner { position: relative; }
+/* 楽譜の高さを変えるつまみ: 下の細い帯。真ん中の線が目印。並べ方 (parts-open) では 2 列ぶんを使う */
+.score-resize { grid-column: 1 / -1; height: 14px; cursor: ns-resize; touch-action: none; position: relative; }
+.score-resize::after { content: ""; position: absolute; left: 50%; top: 5px; width: 56px; height: 4px; margin-left: -28px; border-radius: 2px; background: #9aa5b3; }
+.score-resize:hover::after { background: var(--accent); }
+/* 曲全体の小地図を上に置くとき */
+.score-main.map-top { grid-template-rows: 56px auto; }
+.score-main.map-top .score-scroll { grid-row: 2; grid-column: 1; }
+.score-main.map-top .vmap { grid-row: 2; grid-column: 2; }
+.score-main.map-top .hmap { grid-row: 1; grid-column: 1; }
+.score-main.map-top .score-map-corner { grid-row: 1; grid-column: 2; }
 /* 再生位置の線。.score-play は、スクロールしても見えている範囲の左上に留まる、大きさ 0 の土台。
    その中の #scPlayArea (位置と大きさは JS が決める) が、線の見える範囲になる。
    線は transform で動かす (will-change で別の層にしておくと、動かしても楽譜は塗り直されない) */
@@ -601,7 +613,8 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
   #scInspToggle { min-height: 30px; }
   .parts-list { max-height: 150px; }
   .score-main { grid-template-columns: minmax(0, 1fr) 44px; grid-template-rows: auto 44px; gap: 4px; }
-  .score-scroll { height: calc(100vh - 170px); height: calc(100dvh - 170px); min-height: 260px; resize: none; }
+  .score-main.map-top { grid-template-rows: 44px auto; }
+  .score-scroll { height: calc(100vh - 170px); height: calc(100dvh - 170px); min-height: 260px; }
   .score-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
   /* 鍵盤 */
   .kbd-tools .hint { display: none; }
@@ -621,7 +634,10 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 
 /* 収録曲管理 (追加・削除・曲情報の変更) */
 .manage { margin: 8px 0; }
-.manage summary { cursor: pointer; font-size: 13px; }
+.manage summary { font-size: 13px; list-style: none; }
+.manage summary::-webkit-details-marker { display: none; }
+.manage summary::before { content: "▸"; display: inline-block; width: 1.2em; color: var(--dim); }
+.manage[open] summary::before { content: "▾"; }
 .manage-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .manage .note { margin: 6px 0 0; font-size: 12px; color: #64748b; }
 .dlg-box.songedit { height: auto; width: min(480px, 100%); overflow: auto; }

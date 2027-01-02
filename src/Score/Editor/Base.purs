@@ -270,6 +270,8 @@ type Env =
   , playTick :: Ref.Ref (Maybe Number)
   , renderQueued :: Ref.Ref Boolean
   , drag :: Ref.Ref (Maybe Drag)
+  -- 楽譜をつかんで左右に送っている途中 (押した位置と、そのときのスクロール位置。moved は動かしたか)
+  , pan :: Ref.Ref (Maybe { x0 :: Number, left :: Number, moved :: Boolean })
   , touches :: Ref.Ref (Map.Map Int { x :: Number, y :: Number })
   , touch :: Ref.Ref (Maybe Touch)
   , maps :: Ref.Ref (Array MapView)

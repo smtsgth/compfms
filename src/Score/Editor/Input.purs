@@ -149,10 +149,19 @@ onStaff env l k = do
 onPointerDown :: Env -> D.Event -> Effect Unit
 onPointerDown env ev
   | D.evPointerType ev == "touch" = onTouchDown env ev
-  | D.evButton ev == 1 = pure unit
   | otherwise = do
       D.focus env.scroller
       l <- locate env ev
+      v0 <- getView env
+      -- 中ボタンはどこでも、左ボタンは小節番号の帯で、ドラッグすると左右に送る
+      if D.evButton ev == 1 || D.evButton ev == 0 && l.y < header && l.x >= v0.gutter then do
+        D.preventDefault ev
+        D.setPointerCapture env.canvas (D.evPointerId ev)
+        left <- D.scrollLeft env.scroller
+        Ref.write (Just { x0: D.evX ev, left, moved: D.evButton ev == 1 }) env.pan
+      else press l
+  where
+  press l = do
       onStaff env l \v st p hit -> do
         if D.evButton ev == 2 then -- 右クリック: 削除
           for_ hit \h -> do
@@ -275,7 +284,18 @@ dragMove env l = do
 onPointerMove :: Env -> D.Event -> Effect Unit
 onPointerMove env ev
   | D.evPointerType ev == "touch" = onTouchMove env ev
-  | otherwise = do
+  | otherwise = Ref.read env.pan >>= case _ of
+      Just p -> do
+        let dx = D.evX ev - p.x0
+        when (p.moved || N.abs dx > panThreshold) do
+          Ref.write (Just p { moved = true }) env.pan
+          D.setScrollLeft env.scroller (p.left - dx)
+          setCursorStyle env "grabbing"
+      Nothing -> moveMouse env ev
+
+-- | つかんで送っていないときの、マウス・ペンの動き
+moveMouse :: Env -> D.Event -> Effect Unit
+moveMouse env ev = do
       l <- locate env ev
       rub <- Ref.read env.rubber
       dr <- Ref.read env.drag
@@ -327,7 +347,20 @@ finishDrag env = do
 onPointerUp :: Env -> D.Event -> Effect Unit
 onPointerUp env ev
   | D.evPointerType ev == "touch" = onTouchUp env ev
-  | otherwise = do
+  | otherwise = Ref.read env.pan >>= case _ of
+      Just p -> do
+        Ref.write Nothing env.pan
+        setCursorStyle env "default"
+        -- 動かさずに離したときは、これまでどおりカーソルを移す
+        unless p.moved do
+          l <- locate env ev
+          v <- getView env
+          clickBand env v l
+      Nothing -> releaseMouse env
+
+-- | つかんで送っていないときに、マウス・ペンを離した
+releaseMouse :: Env -> Effect Unit
+releaseMouse env = do
       rub <- Ref.read env.rubber
       case rub of
         Just rb -> do
