@@ -207,6 +207,22 @@ const tremoloCurve = (db) => {
 // 消音を別のノードにするので、アタックや減衰の途中で離しても、そのときの大きさから消えていく
 // 打楽器の音は、出力先に打楽器の通り道 (Audio.js の addDrumBus) があれば、そちらへつなぐ
 export const busOf = (out) => (drum) => (drum && out.drums) || out;
+// 定位の節は音ごとに作らず、同じ向き (100 分の 1 刻み) の音でまとめて使う (節が多いと音の処理が間に合わずに途切れる)。
+// モノラルとステレオは定位のかかり方が違うので分ける
+const panners = new WeakMap();
+const pannerFor = (ctx, out, pan, channels) => {
+  let map = panners.get(out);
+  if (!map) panners.set(out, map = new Map());
+  const value = Math.round(pan * 100) / 100, key = `${value}:${channels}`;
+  let panner = map.get(key);
+  if (!panner) {
+    panner = ctx.createStereoPanner();
+    panner.pan.value = value;
+    panner.connect(out);
+    map.set(key, panner);
+  }
+  return panner;
+};
 export const startVoice = (ctx) => (out) => (buffer) => (p) => (t) => () => {
   const source = ctx.createBufferSource();
   source.buffer = buffer;
@@ -230,8 +246,6 @@ export const startVoice = (ctx) => (out) => (buffer) => (p) => (t) => () => {
   g.setValueAtTime(p.gain, decayStart);
   g.exponentialRampToValueAtTime(p.gain * p.sustain, decayStart + p.decay);
   const release = ctx.createGain();
-  const panner = ctx.createStereoPanner();
-  panner.pan.value = p.pan;
   // head は、いまつなぎ終わっている最後の節。使わない効果の節は作らずに飛ばす (音の数が多いと負荷になるため)
   let head = source;
   const lfos = [];
@@ -286,18 +300,17 @@ export const startVoice = (ctx) => (out) => (buffer) => (p) => (t) => () => {
     env.connect(tremolo);
     tremolo.connect(release);
   } else env.connect(release);
-  release.connect(panner);
-  panner.connect(out);
+  release.connect(pannerFor(ctx, out, p.pan, buffer.numberOfChannels));
   // 鳴り終わったら、つないだままの節が残らないように外す
   source.onended = () => {
     stopAll(lfos);
-    panner.disconnect();
+    release.disconnect();
   };
   source.start(t);
   // 繰り返さない波形は、最後まで鳴ったら終わる
   const end = p.loop ? Infinity : t + buffer.duration / p.speed;
   if (!p.loop) stopAll(lfos, end);
-  return { source, lfos, release: release.gain, releaseAt: Infinity, start: t, end };
+  return { source, lfos, tail: release, release: release.gain, releaseAt: Infinity, start: t, end };
 };
 // 発振器を時刻 at (省くと今) に止める
 const stopAll = (lfos, at) => {
@@ -326,6 +339,7 @@ export const killVoice = (voice) => () => {
   voice.source.onended = null;
   try { voice.source.stop(); } catch (e) { /* もう止まっている */ }
   voice.source.disconnect();
+  voice.tail?.disconnect();
   stopAll(voice.lfos);
 };
 // 鳴り始めと鳴り終わりの時刻 (終わりは消音で変わるので、読むたびに調べる)

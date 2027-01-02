@@ -12,8 +12,8 @@ import wasmScalar from '../engine.wasm';
 
 // Web Audio API への薄い接続 (1 つの API を呼ぶだけ。判断や計算は PureScript 側)
 // AudioContext を作る。latencyHint を interactive にして、鍵盤を押してから鳴るまでの遅れを小さくする
-// Firefox は interactive だと音の多い曲で出力が間に合わず、プツプツ途切れることがあるので、少し余裕 (秒) を持たせる
-export const newAudioContext = () => new AudioContext({ latencyHint: /Firefox/.test(navigator.userAgent) ? 0.1 : 'interactive' });
+// Firefox は interactive だと音の多い曲で出力が間に合わず、プツプツ途切れることがあるので、余裕 (秒) を持たせる
+export const newAudioContext = () => new AudioContext({ latencyHint: /Firefox/.test(navigator.userAgent) ? 0.25 : 'interactive' });
 // オフライン (WAV 書き出し用) のコンテキスト。チャンネル数・長さ (サンプル)・サンプルレート。実時間ではなく、できるだけ速く計算する
 export const newOfflineContext = (channels) => (length) => (rate) => () => new OfflineAudioContext(channels, length, rate);
 // AudioContext の状態・現在の時刻・サンプリング周波数と、出力先
