@@ -319,9 +319,9 @@
     </section>
 
     <!-- 音色編集: 音色の選択・コピー・初期化・JSON の入出力。下の ALG・パラメータ・4 つのオペレータの行は、JS が作る -->
-    <section class="panel editor">
+    <section class="panel editor folded">
       <div class="panel-head">
-        <h2>音色編集</h2>
+        <h2><button type="button" id="editorToggle" class="pltoggle" aria-expanded="false" title="音色編集を開く / 閉じる">音色編集</button></h2>
         <div class="patch-tools">
           <span id="patchIcon" class="patch-icon"></span>
           <button id="patchPrev" title="前の音色">◀</button>
@@ -349,9 +349,9 @@
     </section>
 
     <!-- 鍵盤: ドラムパッドと鍵盤 (マウス・タッチ・PC キー)。演奏中は落下式ピアノロールも出る -->
-    <section class="panel keyboard-panel">
+    <section class="panel keyboard-panel folded">
       <div class="panel-head">
-        <h2>鍵盤</h2>
+        <h2><button type="button" id="keyboardToggle" class="pltoggle" aria-expanded="false" title="鍵盤を開く / 閉じる">鍵盤</button></h2>
         <div class="kbd-tools">
           <button id="octDown" title="←">◀</button>
           <span>PC キー下段のオクターブ <b id="octave" class="mono">C3</b></span>

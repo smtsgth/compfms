@@ -9,7 +9,7 @@ import App.Env (Env, HeldKey(..), editingValue, getPatch, newEnv, showErrors)
 import App.Library (Catalog, itemText, setupLibrary, setupSongList)
 import App.Library as Lib
 import App.Keyboard (setupKeyboard, updateKeyboardUI, voiceOff, voiceOn)
-import App.PatchEditor (initPatchPicker, setupPatchEditor)
+import App.PatchEditor (initPatchPicker, setupPatchEditor, drawPatchVisuals)
 import App.Player (ensureAudio, exportWav, fmtTime, masterGain, play, renderSong, safeName, songTime, stop, updateAudioBadge, updatePlayerUI)
 import App.Visuals (drawScope, newScope)
 import App.SongPicker as SP
@@ -230,11 +230,26 @@ init = do
   -- 音色エディタと鍵盤
   setupPatchEditor env
   setupKeyboard env
+  setupPanelFolding env
   setupCredits
   -- 画面の更新ループ
   updateAudioBadge
   startFrames env
   pure (appApi env mml)
+
+-- | 音色編集と鍵盤の欄の折り畳み (初めは閉じていて、開閉は覚える)
+setupPanelFolding :: Env -> Effect Unit
+setupPanelFolding env = do
+  -- 閉じている間は図の大きさが 0 なので、開いたときに描き直す
+  fold "#editorToggle" ".panel.editor" storageKeys.editorShown (drawPatchVisuals env)
+  fold "#keyboardToggle" ".panel.keyboard-panel" storageKeys.keyboardShown (pure unit)
+  where
+  fold button panel key opened = do
+    toggle <- D.qs button
+    section <- D.qs panel
+    D.foldable toggle key false \open -> do
+      D.setClass section "folded" (not open)
+      when open opened
 
 -- | 「曲の出典」のダイアログ (中身は index.html に書いてある)
 setupCredits :: Effect Unit
