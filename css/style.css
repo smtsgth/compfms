@@ -680,10 +680,13 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
 .sfrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .sfname { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
 .sfname.sfwaiting { color: #64748b; }
+.sftools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sfrow .sfpick { flex: none; width: 30px; height: 28px; padding: 0; }
+.sfpick[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .sfrow select { max-width: 100%; }
 .sfnote { margin: 6px 0 0; color: var(--dim); }
 .sfcurrent { margin-left: 8px; overflow-wrap: anywhere; color: var(--dim); }
 /* スマートフォンでは、名前を 1 行目に幅いっぱいで出し、割り当てとボタンは次の行に置く */
 @media (max-width: 700px) {
-  .sfname { flex: 1 1 100%; }
+  .sfname { flex: 1 1 calc(100% - 40px); }
 }

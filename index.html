@@ -48,6 +48,11 @@
   <!-- 開いてある SoundFont / SFZ の一覧 (中身は src/App/Soundfonts.purs が作る) -->
   <details id="sfPanel" class="sfpanel" hidden>
     <summary>開いている SoundFont / SFZ (上にあるものを優先) <span id="sfCurrent" class="sfcurrent"></span></summary>
+    <!-- まとめて外す: 各行の左のボタンで選んでから外す -->
+    <div class="sftools">
+      <button id="sfAll" class="mini"></button>
+      <button id="sfRemoveSel" class="mini"></button>
+    </div>
     <p id="sfNote" class="sfnote" hidden></p>
     <div id="sfList"></div>
   </details>

@@ -90,6 +90,9 @@ type Ui =
   , reload :: D.Element -- 「前の SoundFont を読み込む」のボタン (読み込めていないものがあるときだけ出す)
   , keep :: D.Element -- 「写しを保存」の入切 (端末のファイルを直接読めるブラウザでは要らないので出さない)
   , note :: D.Element -- 一覧の中の、前に保存した写しが残っていることの知らせ
+  , all :: D.Element -- 「すべて選ぶ / 選択を解除」のボタン
+  , removeSel :: D.Element -- 選んだものをまとめて外すボタン
+  , picked :: Ref.Ref (Array String) -- まとめて外すために選んだものの id
   , loaded :: Ref.Ref (Array Loaded)
   , waiting :: Ref.Ref (Array SF.Stored) -- 前に開いたもののうち、まだ読み込めていないもの (読む許可がない・元のファイルがない)
   , merged :: Ref.Ref (Maybe SF.Font)
@@ -106,10 +109,15 @@ setupSoundSource = do
   reload <- D.qs "#sfReload"
   keep <- D.qs "#sfKeep"
   note <- D.qs "#sfNote"
+  all <- D.qs "#sfAll"
+  removeSel <- D.qs "#sfRemoveSel"
+  picked <- Ref.new ([] :: Array String)
   loaded <- Ref.new ([] :: Array Loaded)
   waiting <- Ref.new ([] :: Array SF.Stored)
   merged <- Ref.new (Nothing :: Maybe SF.Font)
-  let ui = { select, sfOption, list, panel, current, reload, keep, note, loaded, waiting, merged }
+  let ui = { select, sfOption, list, panel, current, reload, keep, note, all, removeSel, picked, loaded, waiting, merged }
+  D.on all "click" \_ -> pickAll ui
+  D.on removeSel "click" \_ -> removePicked ui
   -- 音源の切り替え
   D.on select "change" \_ -> do
     v <- D.getValue select
@@ -310,13 +318,59 @@ showNote ui = do
 isSfz :: SF.Entry -> Boolean
 isSfz entry = maybe false (\f -> hasExtension ".sfz" f.path || hasExtension ".exs" f.path) (A.head entry.files)
 
--- | 一覧を作り直す。1 件が 1 行: 名前、(SFZ は) 割り当てる音色、順番を上げる、外す。
--- | まだ読み込めていないもの (waiting) は、その下に、名前と「外す」だけの行で並べる
+-- | 一覧にあるもの (読み込めていないものも含む) の id
+listedIds :: Ui -> Effect (Array String)
+listedIds ui = do
+  items <- Ref.read ui.loaded
+  waiting <- Ref.read ui.waiting
+  pure (map _.entry.id items <> map _.id waiting)
+
+-- | まとめて操作するボタンの文字と、押せるかどうかを、選んでいる数に合わせる
+showPicked :: Ui -> Effect Unit
+showPicked ui = do
+  ids <- listedIds ui
+  picked <- Ref.read ui.picked
+  D.setText ui.all (if not (A.null ids) && A.length picked == A.length ids then Txt.soundFont.pickNone else Txt.soundFont.pickAll)
+  D.setText ui.removeSel (Txt.soundFont.removeSelected { count: show (A.length picked) })
+  D.setDisabled ui.removeSel (A.null picked)
+
+-- | 全部を選ぶ。全部選んであれば、選ぶのをやめる
+pickAll :: Ui -> Effect Unit
+pickAll ui = do
+  ids <- listedIds ui
+  picked <- Ref.read ui.picked
+  Ref.write (if A.length picked == A.length ids then [] else ids) ui.picked
+  items <- Ref.read ui.loaded
+  Ref.read ui.waiting >>= render ui items
+
+-- | 行の左の、選ぶボタン。一覧が長くても重くならないように、押したボタンだけを書き換える
+pickButton :: Ui -> String -> String -> Effect D.Element
+pickButton ui id name = do
+  b <- D.element "button" "mini sfpick"
+  let
+    mark on = do
+      D.setText b (if on then "✓" else "")
+      D.setAttr b "aria-pressed" (show on)
+  D.setTitle b (Txt.soundFont.pickTip { name })
+  D.setAttr b "aria-label" (Txt.soundFont.pickTip { name })
+  mark <<< A.elem id =<< Ref.read ui.picked
+  D.on b "click" \_ -> do
+    Ref.modify_ (\xs -> if A.elem id xs then A.delete id xs else A.snoc xs id) ui.picked
+    mark <<< A.elem id =<< Ref.read ui.picked
+    showPicked ui
+  pure b
+
+-- | 一覧を作り直す。1 件が 1 行: 選ぶボタン、名前、(SFZ は) 割り当てる音色、順番を上げる、外す。
+-- | まだ読み込めていないもの (waiting) は、その下に、選ぶボタンと名前と「外す」だけの行で並べる
 render :: Ui -> Array Loaded -> Array SF.Stored -> Effect Unit
 render ui items waiting = do
   D.setHTML ui.list ""
+  ids <- listedIds ui
+  Ref.modify_ (A.filter (_ `A.elem` ids)) ui.picked
+  showPicked ui
   forWithIndex_ items \i item -> do
     row <- D.element "div" "sfrow"
+    D.appendChild row =<< pickButton ui item.entry.id item.entry.name
     D.appendChild row =<< D.textElement "span" "sfname" (if item.kept then item.entry.name else Txt.soundFont.notKept { name: item.entry.name })
     when (isSfz item.entry) $ D.appendChild row =<< programSelect ui item
     up <- button "↑" Txt.soundFont.upTip (moveUp ui i)
@@ -326,6 +380,7 @@ render ui items waiting = do
     D.appendChild ui.list row
   for_ waiting \entry -> do
     row <- D.element "div" "sfrow"
+    D.appendChild row =<< pickButton ui entry.id entry.name
     D.appendChild row =<< D.textElement "span" "sfname sfwaiting" (Txt.soundFont.waiting { name: entry.name })
     D.appendChild row =<< button "×" Txt.soundFont.removeTip (remove ui entry.id (Txt.soundFont.removeConfirm { name: entry.name }))
     D.appendChild ui.list row
@@ -390,21 +445,45 @@ moveUp ui i = do
   for_ ordered save
   refresh ui false
 
--- | question で確認してから、一覧と保存の両方から外す。最後の 1 つを外したら FM 音源に戻す
+-- | question で確認してから、一覧と保存の両方から外す
 remove :: Ui -> String -> String -> Effect Unit
 remove ui id question = do
   ok <- D.confirm question
-  when ok $ SF.removeEntry id
-    ( do
-        Ref.modify_ (A.filter (\x -> x.entry.id /= id)) ui.loaded
-        Ref.modify_ (A.filter (\x -> x.id /= id)) ui.waiting
-        left <- Ref.read ui.loaded
-        when (A.null left) do
-          remember "fm"
-          D.setValue ui.select "fm"
-        refresh ui false
-    )
-    (\error -> showErrors [ Txt.soundFont.removeFailed { error } ])
+  when ok $ dropEntry ui id (refreshRemoved ui)
+
+-- | 選んだものを、1 回の確認でまとめて外す。表示と音源の重ね直しは、全部外し終わってから 1 回だけ
+removePicked :: Ui -> Effect Unit
+removePicked ui = do
+  ids <- Ref.read ui.picked
+  ok <- D.confirm (Txt.soundFont.removeSelectedConfirm { count: show (A.length ids) })
+  when ok do
+    let
+      step i = case A.index ids i of
+        Nothing -> refreshRemoved ui
+        Just id -> dropEntry ui id (step (i + 1))
+    step 0
+
+-- | 1 件を保存と一覧から消して、next へ進む (消せなければ知らせて、一覧に残したまま進む)
+dropEntry :: Ui -> String -> Effect Unit -> Effect Unit
+dropEntry ui id next = SF.removeEntry id
+  ( do
+      Ref.modify_ (A.filter (\x -> x.entry.id /= id)) ui.loaded
+      Ref.modify_ (A.filter (\x -> x.id /= id)) ui.waiting
+      next
+  )
+  ( \error -> do
+      showErrors [ Txt.soundFont.removeFailed { error } ]
+      next
+  )
+
+-- | 外した後の表示と音源。最後の 1 つを外していたら FM 音源に戻す
+refreshRemoved :: Ui -> Effect Unit
+refreshRemoved ui = do
+  left <- Ref.read ui.loaded
+  when (A.null left) do
+    remember "fm"
+    D.setValue ui.select "fm"
+  refresh ui false
 
 -- ---------------------------------------------------------------- 読み戻し
 
