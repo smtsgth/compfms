@@ -527,13 +527,37 @@ export const readHeaders = (blobs) => (k) => () => {
   Promise.all(missing.map(one)).then(() => k());
 };
 export const blobSize = (blob) => blob.size;
+// コントローラー (CC) の初めの値。このアプリは CC を動かさないので、鳴らし方の条件はこの値で判断する。
+// 指定がなければ、音量 (7) は 100、定位 (10) は中央、表情 (11) は最大、ほかは 0
+const controllers = (control) => {
+  const values = new Map([[7, 100], [10, 64], [11, 127]]);
+  for (const [name, v] of Object.entries(control)) {
+    const m = /^set_(hd)?cc(\d+)$/.exec(name);
+    if (m) values.set(Number(m[2]), Number(v) * (m[1] ? 127 : 1));
+  }
+  return (n) => values.get(n) ?? 0;
+};
+// 初めの CC の値で鳴る鳴らし方か。CC を動かしたときに鳴るもの (on_locc) は鳴らさない。
+// 条件を無視すると、CC で切り替えて使う層 (強さ違い・マイク違いなど) が全部重なって、音が割れる
+const audible = (r, cc) => Object.entries(r).every(([name, v]) => {
+  const m = /^(on_locc|on_hicc|start_locc|start_hicc|locc|hicc|xfin_locc|xfout_hicc)(\d+)$/.exec(name);
+  if (!m) return true;
+  const value = cc(Number(m[2]));
+  if (m[1] === 'locc') return value >= Number(v);
+  if (m[1] === 'hicc') return value <= Number(v);
+  if (m[1] === 'xfin_locc') return value > Number(v); // ここから大きくなる層は、この値以下では無音
+  if (m[1] === 'xfout_hicc') return value < Number(v); // ここで消えきる層は、この値以上では無音
+  return false;
+});
 // 使わない鳴らし方を除く: 鍵を離したときの音、順番やでたらめで取り替える音の 2 つ目以降、選んでいないキースイッチの音
-const usable = (regions) => {
+const usable = (regions, control) => {
+  const cc = controllers(control);
   const switches = regions.map((r) => r.sw_last).filter((v) => v !== undefined).map(keyNumber);
   const preset = regions.find((r) => r.sw_default !== undefined)?.sw_default;
   const chosen = preset !== undefined ? keyNumber(preset) : Math.min(...switches);
   return regions.filter((r) => r.sample && !r.sample.startsWith('*')
     && (r.trigger ?? 'attack') === 'attack'
+    && audible(r, cc)
     && Number(r.seq_position ?? 1) === 1 && Number(r.lorand ?? 0) === 0
     && (r.sw_last === undefined || keyNumber(r.sw_last) === chosen));
 };
@@ -554,10 +578,15 @@ const toRegion = (r, data) => {
     // autoLoop は、ループの指定がなく「波形ファイルにループがあれば繰り返す」もの
     loop: mode === undefined || mode.startsWith('loop'), autoLoop: mode === undefined, oneShot: mode === 'one_shot',
     keyLo: key('lokey', fixed ?? 0), keyHi: key('hikey', fixed ?? 127),
-    velLo: num('lovel', 0), velHi: num('hivel', 127),
+    // 強さで混ぜ合わせる層 (xfin・xfout) は混ぜずに、重なりの真ん中で切り替える (両方を全開で鳴らすと大きすぎる)
+    velLo: Math.max(num('lovel', 0), r.xfin_hivel !== undefined ? Math.floor((num('xfin_lovel', 0) + num('xfin_hivel', 0)) / 2) + 1 : 0),
+    velHi: Math.min(num('hivel', 127), r.xfout_lovel !== undefined ? Math.floor((num('xfout_lovel', 127) + num('xfout_hivel', 127)) / 2) : 127),
     root: key('pitch_keycenter', fixed ?? 60),
     tune: num('tune', num('pitch', 0)), transpose: num('transpose', 0), keytrack: num('pitch_keytrack', 100),
-    volume: num('volume', 0) + num('group_volume', 0), pan: num('pan', 0),
+    // amplitude は % (100 でそのまま)
+    volume: num('volume', 0) + num('group_volume', 0) + num('master_volume', 0) + num('global_volume', 0)
+      + 20 * Math.log10(Math.max(0.001, num('amplitude', 100)) / 100),
+    pan: num('pan', 0),
     delay: num('ampeg_delay', 0), attack: num('ampeg_attack', 0), hold: num('ampeg_hold', 0),
     decay: num('ampeg_decay', 0), sustain: num('ampeg_sustain', 100), release: num('ampeg_release', 0),
     cutoff: num('cutoff', 0), resonance: num('resonance', 0),
@@ -575,7 +604,7 @@ export const readSfz = (files) => (main) => (ok) => (ng) => () => {
     const base = control.default_path ?? '';
     const out = [];
     let missing = 0;
-    for (const r of usable(regions)) {
+    for (const r of usable(regions, control)) {
       const data = find(base + r.sample);
       if (!data) { missing += 1; continue; }
       out.push(toRegion(r, data));
