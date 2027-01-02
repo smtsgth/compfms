@@ -168,7 +168,8 @@ main { padding: 16px 12px 32px; display: grid; grid-template-columns: minmax(0, 
 .panel-head h2 { margin: 0; font-size: 15px; color: var(--accent); }
 .panel-head h2 .pltoggle { padding: 2px 4px; font: inherit; color: inherit; }
 /* 折り畳んだ欄は見出しだけにする (音色編集・鍵盤。src/App.purs の setupPanelFolding) */
-.panel.folded > :not(.panel-head), .panel.folded .panel-head > :not(h2) { display: none; }
+/* !important: 中の部品が自分の display を指定していても (#scope や #spectrum など)、必ず隠す */
+.panel.folded > :not(.panel-head), .panel.folded .panel-head > :not(h2) { display: none !important; }
 .panel.folded .panel-head { margin-bottom: 0; }
 #spectrum { display: block; width: 100%; height: 180px; color: var(--dim); border-top-color: var(--accent); background: var(--field); border-radius: 8px; }
 .sound-panel h3 { margin: 10px 0 6px; font-size: 13px; color: var(--dim); }
@@ -233,7 +234,7 @@ button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
 /* 一覧の見出しと、曲リストがないときの説明 */
 .playlists h3 { margin: 0 0 6px; font-size: 13px; color: var(--dim); }
 /* 曲リスト一覧と収録曲管理の見出しは、押せると分かるようにボタンの見た目にする */
-.playlists h3 .pltoggle, .manage summary { display: inline-block; padding: 5px 12px; font: inherit; color: var(--text); border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); cursor: pointer; user-select: none; }
+.playlists h3 .pltoggle, .mmlhead .pltoggle, .manage summary { display: inline-block; padding: 5px 12px; font: inherit; color: var(--text); border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); cursor: pointer; user-select: none; }
 .playlists h3 .pltoggle:hover, .manage summary:hover { border-color: var(--accent); }
 #playLists { display: grid; gap: 6px; }
 #playLists .empty { margin: 0; color: var(--dim); font-size: 13px; }
@@ -262,8 +263,16 @@ button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
 .by { grid-column: 1 / -1; font-size: 11px; font-weight: 400; color: var(--dim); }
 /* MML の欄 (左) と、オシロスコープ・パートの状態 (右) */
 .player-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+/* MML の欄の折り畳み (見出しは曲リスト一覧と同じ釦の見た目)。閉じている間は、パートの状態を横いっぱいに出す */
+.mmlhead { margin: 10px 0 8px; font-size: 14px; }
+.player-body.mml-folded { grid-template-columns: minmax(0, 1fr); }
+.player-body.mml-folded #mml { display: none; }
+/* MML の字は、端末によらず同じ等幅フォント (fonts/JetBrainsMono-OFL.txt)。日本語は端末のフォントになる */
+@font-face { font-family: "compfms-mono"; src: url("../fonts/JetBrainsMono-Regular.woff2") format("woff2"); font-display: swap; }
 /* MML のテキスト欄 */
 #mml {
+  font-family: "compfms-mono", ui-monospace, "Cascadia Mono", Consolas, "BIZ UDGothic", monospace;
+  font-variant-ligatures: none; /* 記号をつなげた字にしない */
   width: 100%;
   min-height: 340px;
   resize: vertical;
@@ -272,8 +281,8 @@ button.on kbd.kc, button.primary kbd.kc { color: #1f2933; }
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 12px;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.7;
   tab-size: 4;
 }
 #mml:focus { outline: 1px solid var(--accent); }
@@ -602,7 +611,7 @@ canvas.env { width: 100%; height: 54px; background: #fff; border: 1px solid var(
   .savelabel { padding: 0 6px; }
   .plhead { flex-wrap: wrap; justify-content: flex-end; } /* リストの名前を 1 行目、ほかを 2 行目に */
   .plhead .pltoggle { flex: 1 1 100%; }
-  #mml { min-height: 200px; font-size: 12.5px; }
+  #mml { min-height: 200px; font-size: 13px; }
   /* 1000px 以下で横に並べたスコープとパートの状態を、また縦に戻す */
   .side { flex-direction: column; }
   #scope { height: 80px; }

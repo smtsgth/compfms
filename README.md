@@ -158,6 +158,7 @@ R l8 [BH H SH H BH BH SH H]2
 | `src/MusicXml.purs` / `.js` | MusicXML ファイルの読み込み・書き出し。JS は ZIP (`.mxl`) の伸長と XML の解析だけ |
 | `src/Score/Model.purs` | 楽譜モデル (MML ⇄ 楽譜の変換、重なりの解決、テンポ) |
 | `src/Score/Editor.purs` | 楽譜エディタのパネル (ツールバー・パート一覧・設定) の組み立て、初期化、MML 欄との同期 |
+| `fonts/JetBrainsMono-Regular.woff2` | MML の欄の等幅フォント (JetBrains Mono。ライセンスは `fonts/JetBrainsMono-OFL.txt`) |
 | `src/Score/Editor/Base.purs` / `.js` / `glyphs.txt` | 楽譜エディタの状態・定数・座標の計算と、記号用フォント (Bravura の必要な記号だけを抜き出して埋め込み。ライセンスは `fonts/Bravura-OFL.txt`) |
 | `src/Score/Editor/Draw.purs` | 五線譜・音符・ミニマップの描画 |
 | `src/Score/Editor/Edit.purs` | 編集操作・元に戻す・MML への書き出し、ステータス行やパート一覧などの表示 |

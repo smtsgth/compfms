@@ -240,7 +240,7 @@ init = do
   startFrames env
   pure (appApi env mml)
 
--- | 音色編集と鍵盤の欄の折り畳み (初めは閉じていて、開閉は覚える)
+-- | 音色編集・鍵盤・波形などの欄と、MML の欄の折り畳み (初めは閉じていて、開閉は覚える)
 setupPanelFolding :: Env -> Effect Unit
 setupPanelFolding env = do
   -- 閉じている間は図の大きさが 0 なので、開いたときに描き直す
@@ -248,6 +248,9 @@ setupPanelFolding env = do
   fold "#keyboardToggle" ".panel.keyboard-panel" storageKeys.keyboardShown \_ -> pure unit
   draw <- flip spectrum Au.analyserNode =<< D.qs "#spectrum"
   fold "#soundToggle" ".panel.sound-panel" storageKeys.soundShown draw
+  mmlToggle <- D.qs "#mmlToggle"
+  body <- D.qs ".player-body"
+  D.foldable mmlToggle storageKeys.mmlShown false \open -> D.setClass body "mml-folded" (not open)
   where
   fold button panel key changed = do
     toggle <- D.qs button

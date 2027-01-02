@@ -117,7 +117,8 @@
         <div id="listExport" class="listexport" hidden><span id="listExportText" role="status"></span><button id="listExportCancel" class="mini">中止</button></div>
         <div id="playLists"></div>
       </div>
-      <div class="player-body">
+      <h3 class="mmlhead"><button type="button" id="mmlToggle" class="pltoggle" aria-expanded="false" aria-controls="mml" title="MML の欄を開く / 閉じる">MML</button></h3>
+      <div class="player-body mml-folded">
         <!-- MML のテキスト欄。楽譜とは相互に同期する (どちらを編集しても、もう片方に反映される) -->
         <textarea id="mml" class="mono" spellcheck="false" aria-label="MML"></textarea>
         <div class="side">

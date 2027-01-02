@@ -1,9 +1,9 @@
 // オフライン対応の Service Worker。一度開けば、回線がなくても画面と内蔵曲が使える。
 // ・回線があるときは、いつもネットワークから読み (更新がすぐ届く)、写しをキャッシュに残す。
 // ・回線がないとき (か、応答が遅すぎるとき) は、キャッシュの写しを返す。
-const cacheName = 'compfms-v3';
+const cacheName = 'compfms-v4';
 const shell = [
-  './', 'index.html', 'css/style.css', 'dist/app.js', 'manifest.webmanifest',
+  './', 'index.html', 'css/style.css', 'fonts/JetBrainsMono-Regular.woff2', 'dist/app.js', 'manifest.webmanifest',
   'songs/index.json', 'songs/titles.json',
   'icons/favicon.svg', 'icons/favicon-16.png', 'icons/favicon-32.png',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
