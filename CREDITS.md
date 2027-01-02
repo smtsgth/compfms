@@ -18,7 +18,8 @@
 | [onlinesequencer.net の MIDI (ヘンデル)](https://onlinesequencer.net/4664216) | 1 | ヘンデルの王宮の花火の音楽 (序曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
 | [onlinesequencer.net の MIDI](https://onlinesequencer.net/4353438) | 39 | ワーグナーの婚礼の合唱 (全曲版)、ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版・クラリネット合奏版)、オッフェンバックの天国と地獄 (序曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
 | [mu-tech.co.jp の MIDI](http://www.mu-tech.co.jp/FirstSongWeb/midi/Les_Contes_d_Hoffmann_unpluged.mid) | 1 | オッフェンバックのホフマンの舟歌 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
-| [windy-vis.com の MIDI](https://windy-vis.com/) | 4 | メンデルスゾーンの春の歌、J. シュトラウス I のラデツキー行進曲、エルガーの愛の挨拶 (全曲版)、宮城道雄の春の海 (MIDI の表記「Copyright © 2010 by Windy softmedia service」) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
+| 利用者が用意した MIDI (入手元の記載なし) | 1 | J. シュトラウス I のラデツキー行進曲 | 入手元と再配布の可否は要確認 |
+| [windy-vis.com の MIDI](https://windy-vis.com/) | 3 | メンデルスゾーンの春の歌、エルガーの愛の挨拶 (全曲版)、宮城道雄の春の海 (MIDI の表記「Copyright © 2010 by Windy softmedia service」) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [midi.kaigakan.akazunoma.com の MIDI](http://midi.kaigakan.akazunoma.com/) | 10 | ロッシーニの序曲 2 曲、ワーグナーのワルキューレの騎行、ヴェルディの凱旋行進曲 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [scorebase.org の MIDI](https://scorebase.org/) | 8 | プッチーニの誰も寝てはならぬ・私のお父さん、ラヴェルの亡き王女のためのパヴァーヌ、ガストルディの気ままな人 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [midisfree.com の MIDI](https://midisfree.com/) | 3 | シベリウスのフィンランディア、ボロディンの韃靼人の踊り、熊蜂の飛行 | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
@@ -1543,12 +1544,6 @@
 |---|---|
 | 交響曲 第 5 番「運命」 Op. 67 (オーケストラ) | `songs/beethoven-sym5.mml` |
 
-### J. シュトラウス I 名曲 — J. シュトラウス I / windy-vis.com (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| ラデツキー行進曲 Op. 228 | `songs/strauss-radetzky.mml` |
-
 ### エルガー 名曲 — エルガー / windy-vis.com (1 曲)
 
 | 曲名 | ファイル |
@@ -1566,6 +1561,12 @@
 | 曲名 | ファイル |
 |---|---|
 | 春の海 | `songs/haru-no-umi.mml` |
+
+### J. シュトラウス I 名曲 — J. シュトラウス I / 利用者提供 (1 曲)
+
+| 曲名 | ファイル |
+|---|---|
+| ラデツキー行進曲 Op. 228 | `songs/strauss-radetzky.mml` |
 
 ### Acid Jazz — 本アプリのオリジナル曲 (50 曲)
 

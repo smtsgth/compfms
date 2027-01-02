@@ -274,7 +274,7 @@ async function testStoredFiles({ SF }) {
   const old = await pick(false, {});
   const files = tree.files.sort((a, b) => (a.path < b.path ? -1 : 1)); // .sfz が先頭
   // 保存と読み戻し。結果は [できたか, ファイルの道筋か理由]
-  const save = (entry) => new Promise((ok, ng) => SF.saveEntry(entry)(ok)((e) => () => ng(new Error(e)))());
+  const save = (entry, withData = true) => new Promise((ok, ng) => SF.saveEntry(withData)(entry)(ok)((e) => () => ng(new Error(e)))());
   const load = () => new Promise((k) => SF.loadEntries((list) => () => k(list))());
   const open = (ask, entry) => new Promise((k) => SF.openEntry(ask)(entry)((e) => () => k([true, e.files.map((f) => f.path)]))((why) => () => k([false, why]))());
   await save({ id: 'f1', name: 'Piano/piano.sfz', program: 0, order: 1, files });
@@ -296,6 +296,9 @@ async function testStoredFiles({ SF }) {
   sfz.gone = true;
   const gone = await open(false, entry);
   const copies = [await open(false, entries.find((e) => e.id === 'f2')), await open(false, entries.find((e) => e.id === 'current'))];
+  await save({ id: 'f3', name: 'names.sf2', program: 0, order: 2, files: [{ path: 'names.sf2', data: new Blob(['x']), handle: null }] }, false);
+  const named = (await load()).find((e) => e.id === 'f3');
+  const pathOnly = [saved.get('f3').files, SF.pathsOnly(named), await open(false, named)];
   delete globalThis.window;
   delete globalThis.indexedDB;
   const all = ['Piano/piano.sfz', 'Piano/samples/c4.wav'];
@@ -312,6 +315,7 @@ async function testStoredFiles({ SF }) {
     ['ボタンを押したら 1 回だけ聞いて開く', [allowed, asked], [[true, all], 1]],
     ['音声ファイルが一部なくても開く', partly, [true, ['Piano/piano.sfz']]],
     ['元のファイルがなければ知らせる', gone, [false, 'missing']],
+    ['写さないものは道筋だけを覚える', pathOnly, [[{ path: 'names.sf2' }], true, [false, 'reselect']]],
     ['写して保存したものも、前の版の保存も、これまでどおり開く', copies, [[true, ['copy.sf2']], [true, ['older.sf2']]]],
   ]);
 }

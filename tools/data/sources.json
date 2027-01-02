@@ -59,9 +59,15 @@
     "url": "http://www.mu-tech.co.jp/FirstSongWeb/midi/Les_Contes_d_Hoffmann_unpluged.mid",
     "rights": "利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認"
   },
+  "利用者提供": {
+    "title": "利用者が用意した MIDI (入手元の記載なし)",
+    "content": "J. シュトラウス I のラデツキー行進曲",
+    "url": "",
+    "rights": "入手元と再配布の可否は要確認"
+  },
   "windy-vis.com": {
     "title": "windy-vis.com の MIDI",
-    "content": "メンデルスゾーンの春の歌、J. シュトラウス I のラデツキー行進曲、エルガーの愛の挨拶 (全曲版)、宮城道雄の春の海 (MIDI の表記「Copyright © 2010 by Windy softmedia service」)",
+    "content": "メンデルスゾーンの春の歌、エルガーの愛の挨拶 (全曲版)、宮城道雄の春の海 (MIDI の表記「Copyright © 2010 by Windy softmedia service」)",
     "url": "https://windy-vis.com/",
     "rights": "利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認"
   },
