@@ -244,6 +244,8 @@ foreign import targetIsRange :: Event -> Boolean
 foreign import insertTab :: Element -> Effect Unit
 -- | ファイルの名前
 foreign import fileName :: File -> String
+-- | ファイルの大きさ (バイト。中身は読まない)
+foreign import fileSize :: File -> Number
 -- | ファイルを読み、中身のバイト列を渡す
 foreign import readFileBytes :: File -> (Array Int -> Effect Unit) -> Effect Unit
 -- | UTF-8 のバイト列 → 文字列
