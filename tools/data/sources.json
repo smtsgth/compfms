@@ -47,6 +47,12 @@
     "url": "https://onlinesequencer.net/4664216",
     "rights": "利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認"
   },
+  "onlinesequencer.net/2545364": {
+    "title": "onlinesequencer.net の MIDI (ラデツキー)",
+    "content": "J. シュトラウス I のラデツキー行進曲",
+    "url": "https://onlinesequencer.net/2545364",
+    "rights": "利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認"
+  },
   "onlinesequencer.net": {
     "title": "onlinesequencer.net の MIDI",
     "content": "ワーグナーの婚礼の合唱 (全曲版)、ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版・クラリネット合奏版)、オッフェンバックの天国と地獄 (序曲)",
@@ -58,12 +64,6 @@
     "content": "オッフェンバックのホフマンの舟歌 (全曲版)",
     "url": "http://www.mu-tech.co.jp/FirstSongWeb/midi/Les_Contes_d_Hoffmann_unpluged.mid",
     "rights": "利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認"
-  },
-  "利用者提供": {
-    "title": "利用者が用意した MIDI (入手元の記載なし)",
-    "content": "J. シュトラウス I のラデツキー行進曲",
-    "url": "",
-    "rights": "入手元と再配布の可否は要確認"
   },
   "windy-vis.com": {
     "title": "windy-vis.com の MIDI",

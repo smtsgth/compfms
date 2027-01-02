@@ -1,6 +1,6 @@
 #meter 2/2
 #key 2   ; ニ長調 / ロ短調
-; ラデツキー行進曲 Op. 228 (利用者提供の MIDI より)
+; ラデツキー行進曲 Op. 228 (onlinesequencer.net/2545364 の MIDI より)
 A  t160 @0 v10 p64 q7 l4 v12 o3 'da>f+>d'8 'da>f+>d'8 'da>f+>d'8 r8 'da>f+>d'8 'da>f+>d'8 'da>f+>d'8 r8 | > 'd>f+'8 r8 'c+>e'8 r8 < 'b>>d'4. 'a>>c+'8 | 'g+>de' r2 'eb>dg+>e'8 r8 | r2. v10 o5 g16 f+16 f8
 A  f+8 r8 g16 f+16 f8 f+8 r8 g16 f+16 f8 | f+16 r8. e16 r8. d16 r8. g16 f+16 f8 | f+8 r8 g16 f+16 f8 f+8 r8 g16 f+16 f8 | f+16 r8. b16 r8. a16 r8. a8 f+8
 A  g16 r8. b16 r8. a16 r8. a8 e8 | f+16 r8. b16 r8. a16 r8. a8 f+8 | e8 r4. o3 e 'g+>d>b' | o5 a8 r8 g+8 g+8 a8 b8 a8 g8

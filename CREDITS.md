@@ -16,9 +16,9 @@
 | [Craig Stuart Sapp のモーツァルト ピアノソナタ楽譜データ (Humdrum)](https://github.com/craigsapp/mozart-piano-sonatas) | 8 | モーツァルトのピアノソナタ 8 曲 (全 24 楽章) | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。楽譜データを演奏用に変換した。変換した MML も同じライセンス |
 | [onlinesequencer.net の MIDI (ボッケリーニ)](https://onlinesequencer.net/3277704) | 1 | ボッケリーニのメヌエット | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
 | [onlinesequencer.net の MIDI (ヘンデル)](https://onlinesequencer.net/4664216) | 1 | ヘンデルの王宮の花火の音楽 (序曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
+| [onlinesequencer.net の MIDI (ラデツキー)](https://onlinesequencer.net/2545364) | 1 | J. シュトラウス I のラデツキー行進曲 | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
 | [onlinesequencer.net の MIDI](https://onlinesequencer.net/4353438) | 39 | ワーグナーの婚礼の合唱 (全曲版)、ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版・クラリネット合奏版)、オッフェンバックの天国と地獄 (序曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
 | [mu-tech.co.jp の MIDI](http://www.mu-tech.co.jp/FirstSongWeb/midi/Les_Contes_d_Hoffmann_unpluged.mid) | 1 | オッフェンバックのホフマンの舟歌 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
-| 利用者が用意した MIDI (入手元の記載なし) | 1 | J. シュトラウス I のラデツキー行進曲 | 入手元と再配布の可否は要確認 |
 | [windy-vis.com の MIDI](https://windy-vis.com/) | 3 | メンデルスゾーンの春の歌、エルガーの愛の挨拶 (全曲版)、宮城道雄の春の海 (MIDI の表記「Copyright © 2010 by Windy softmedia service」) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [midi.kaigakan.akazunoma.com の MIDI](http://midi.kaigakan.akazunoma.com/) | 10 | ロッシーニの序曲 2 曲、ワーグナーのワルキューレの騎行、ヴェルディの凱旋行進曲 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [scorebase.org の MIDI](https://scorebase.org/) | 8 | プッチーニの誰も寝てはならぬ・私のお父さん、ラヴェルの亡き王女のためのパヴァーヌ、ガストルディの気ままな人 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
@@ -1457,6 +1457,12 @@
 | クラリネットポルカ (クラリネット版) | `songs/clarinet-polka-2.mml` |
 | クラリネットポルカ (クラリネット合奏版) | `songs/clarinet-polka-4.mml` |
 
+### J. シュトラウス I 名曲 — J. シュトラウス I / onlinesequencer.net/2545364 (1 曲)
+
+| 曲名 | ファイル |
+|---|---|
+| ラデツキー行進曲 Op. 228 | `songs/strauss-radetzky.mml` |
+
 ### ボッケリーニ 名曲 — ルイジ・ボッケリーニ (Luigi Boccherini, 1743–1805) / onlinesequencer.net/3277704 (1 曲)
 
 | 曲名 | ファイル |
@@ -1561,12 +1567,6 @@
 | 曲名 | ファイル |
 |---|---|
 | 春の海 | `songs/haru-no-umi.mml` |
-
-### J. シュトラウス I 名曲 — J. シュトラウス I / 利用者提供 (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| ラデツキー行進曲 Op. 228 | `songs/strauss-radetzky.mml` |
 
 ### Acid Jazz — 本アプリのオリジナル曲 (50 曲)
 
