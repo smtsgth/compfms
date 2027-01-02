@@ -101,7 +101,27 @@ const readPcm = async ({ file, at, start, frames, rate }) => {
   return buffer;
 };
 // 音声ファイルは、元のサンプルレートのまま読み解いて (位置の指定がずれないように)、使う範囲を切り出す
-const readAudio = async ({ file, start, frames, rate }) => {
+// 非圧縮の WAV (整数 8・16・24・32 ビット、小数 32 ビット) は、使う範囲だけを読んで自分で変換する。pcm は audioInfo が調べた並び
+const readWavPart = async ({ file, start, frames, rate }, { at, size, channels, bytes, float }) => {
+  const align = channels * bytes;
+  const length = Math.max(1, Math.min(frames, Math.floor(size / align) - start));
+  const view = await readPart(file, at + start * align, length * align);
+  const buffer = new AudioBuffer({ length, numberOfChannels: channels, sampleRate: rate });
+  const value = float ? (p) => view.getFloat32(p, true)
+    : bytes === 1 ? (p) => (view.getUint8(p) - 128) / 128
+    : bytes === 2 ? (p) => view.getInt16(p, true) / 32768
+    : bytes === 3 ? (p) => ((view.getInt8(p + 2) << 16) | view.getUint16(p, true)) / 8388608
+    : (p) => view.getInt32(p, true) / 2147483648;
+  for (let c = 0; c < channels; c++) {
+    const out = buffer.getChannelData(c);
+    for (let i = 0, p = c * bytes, n = Math.floor(view.byteLength / align); i < n; i++, p += align) out[i] = value(p);
+  }
+  return buffer;
+};
+const readAudio = async (sample) => {
+  const { file, start, frames, rate } = sample;
+  const pcm = headers.get(file)?.pcm;
+  if (pcm && start * pcm.channels * pcm.bytes < pcm.size) return readWavPart(sample, pcm);
   const whole = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer());
   const length = Math.max(1, Math.min(frames, whole.length - start));
   if (start === 0 && length === whole.length) return whole;
@@ -374,33 +394,45 @@ const keyNumber = (v) => {
   if (!m) return Number(v);
   return { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase()] + (m[2] === '#' ? 1 : m[2] ? -1 : 0) + (Number(m[3]) + 1) * 12;
 };
-// 選んだファイルから、SFZ が指す path のファイルを探す。home はその SFZ のあるフォルダ。
+// 選んだファイルの索引 (道筋 → ファイル、ファイル名 → ファイルの並び)。SFZ が何百もあるフォルダでは、
+// SFZ のたびに作り直すと画面が固まるので、選んだファイルの並びごとに 1 回だけ作る
+const indexes = new WeakMap();
+const indexOf = (files) => {
+  let index = indexes.get(files);
+  if (!index) {
+    index = { exact: new Map(), names: new Map() };
+    for (const file of files) {
+      const path = '/' + normalizePath(file.path), name = baseName(path);
+      if (!index.exact.has(path)) index.exact.set(path, file);
+      if (!index.names.has(name)) index.names.set(name, []);
+      index.names.get(name).push({ path, file });
+    }
+    indexes.set(files, index);
+  }
+  return index;
+};
+// 選んだファイルから、SFZ が指す path のファイルを探す。home はその SFZ のあるフォルダ。見つけたファイルは used に足す。
 // 1. home からの道筋がぴったり合うもの 2. 末尾が合うもの 3. ファイル名だけが合うもの (フォルダごと選んでいないとき) の順。
 // 2 と 3 では home の中のものを先にする (複数の SFZ に同じ名前の波形があっても、取り違えないように)
 const finder = (files, home, used) => {
   const root = '/' + home;
-  // 鳴らし方も波形も何千とある SFZ があるので、道筋とファイル名の索引を作っておく (毎回すべてを調べると、画面が止まる)
-  const exactPaths = new Map(), names = new Map();
-  files.map((f) => ({ path: '/' + normalizePath(f.path), data: f.data }))
-    .sort((a, b) => b.path.startsWith(root) - a.path.startsWith(root))
-    .forEach((f) => {
-      if (!exactPaths.has(f.path)) exactPaths.set(f.path, f);
-      const name = baseName(f.path);
-      if (!names.has(name)) names.set(name, []);
-      names.get(name).push(f);
-    });
+  const { exact, names } = indexOf(files);
   // 「..」は、手前のフォルダと打ち消し合う
   const collapse = (path) => {
     while (path.includes('/../')) path = path.replace(/\/[^/]*\/\.\.\//, '/');
     return path;
   };
   return (path) => {
-    const exact = collapse(root + normalizePath(path));
-    const want = collapse('/' + normalizePath(path));
-    // 末尾が合うものは、必ずファイル名も同じなので、同じ名前のものだけを調べればよい
-    const same = names.get(baseName(want)) ?? [];
-    const found = exactPaths.get(exact) ?? same.find((f) => f.path.endsWith(want)) ?? same[0];
-    if (found) used.add(found.data);
+    let found = exact.get(collapse(root + normalizePath(path)));
+    if (!found) {
+      const want = collapse('/' + normalizePath(path));
+      // 末尾が合うものは、必ずファイル名も同じなので、同じ名前のものだけを調べればよい
+      const same = names.get(baseName(want)) ?? [];
+      const inside = (s) => s.path.startsWith(root);
+      found = (same.find((s) => inside(s) && s.path.endsWith(want)) ?? same.find((s) => s.path.endsWith(want))
+        ?? same.find(inside) ?? same[0])?.file;
+    }
+    if (found) used.add(found);
     return found?.data;
   };
 };
@@ -448,10 +480,23 @@ const audioInfo = async (file) => {
   if (head.byteLength < 44) return info;
   const id = tag(head)(0);
   if (id === 'RIFF') {
-    let align = 2;
+    let align = 2, format = null;
     for (const c of await listChunks(file, 12, file.size)) {
-      if (c.id === 'fmt ') { const d = await readPart(file, c.at, 16); info.rate = d.getUint32(4, true); align = d.getUint16(12, true) || 2; }
-      if (c.id === 'data') info.frames = Math.floor(c.size / align);
+      if (c.id === 'fmt ') {
+        const d = await readPart(file, c.at, Math.min(c.size, 26));
+        info.rate = d.getUint32(4, true);
+        align = d.getUint16(12, true) || 2;
+        // 0xfffe は拡張形式で、実際の種類は後ろ (24 バイト目) にある
+        const kind = d.getUint16(0, true) === 0xfffe && d.byteLength >= 26 ? d.getUint16(24, true) : d.getUint16(0, true);
+        format = { kind, channels: d.getUint16(2, true), bits: d.getUint16(14, true) };
+      }
+      if (c.id === 'data') {
+        info.frames = Math.floor(c.size / align);
+        if (format && format.channels >= 1 && format.channels <= 2 && align === format.channels * format.bits / 8
+          && ((format.kind === 1 && [8, 16, 24, 32].includes(format.bits)) || (format.kind === 3 && format.bits === 32))) {
+          info.pcm = { at: c.at, size: c.size, channels: format.channels, bytes: format.bits / 8, float: format.kind === 3 };
+        }
+      }
       if (c.id === 'smpl' && c.size >= 60) {
         const d = await readPart(file, c.at, 60);
         if (d.getUint32(28, true)) { info.loopStart = d.getUint32(44, true); info.loopEnd = d.getUint32(48, true) + 1; }
@@ -520,12 +565,10 @@ const toRegion = (r, data) => {
     exclusive: r.off_by !== undefined && r.off_by === r.group ? num('group', 0) : 0,
   };
 };
-// files ([{ path, data }]) の中の SFZ を読み、鳴らし方の一覧を ok に渡す。だめなら ng(理由の名前)
-export const readSfz = (files) => (ok) => (ng) => () => {
+// files ([{ path, data }]) を使って SFZ の main を読み、鳴らし方の一覧を ok に渡す。だめなら ng(理由の名前)
+export const readSfz = (files) => (main) => (ok) => (ng) => () => {
   (async () => {
-    const main = files.find((f) => /\.sfz$/i.test(f.path));
-    if (!main) return () => ng('broken')();
-    const used = new Set([main.data]);
+    const used = new Set([main]);
     const path = normalizePath(main.path);
     const find = finder(files, path.slice(0, path.lastIndexOf('/') + 1), used);
     const { control, regions } = parseRegions(await expand(await main.data.text(), find, new Map(), 0));
@@ -539,7 +582,7 @@ export const readSfz = (files) => (ok) => (ng) => () => {
     }
     if (out.length === 0) return () => ng(missing ? 'noSamples' : 'broken')();
     // used はこの SFZ が使ったファイル (main が先頭)。保存するのはこれだけ
-    return () => ok({ regions: out, missing, used: files.filter((f) => used.has(f.data)).sort((a, b) => (b === main) - (a === main)) })();
+    return () => ok({ regions: out, missing, used: [...used] })();
   })().then((run) => run(), () => ng('unreadable')());
 };
 

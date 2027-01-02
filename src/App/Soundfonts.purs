@@ -43,17 +43,29 @@ isDirect entry = A.any (isJust <<< toMaybe <<< _.handle) entry.files
 isCopy :: Loaded -> Boolean
 isCopy x = x.kept && not (isDirect x.entry)
 
--- | SFZ の写しを保存する上限 (ファイルの数と合計のバイト数)。写すには全部の音声ファイルを読むので、
+-- | ブラウザに保存する写しの上限 (全部の写しを合わせたファイルの数とバイト数)。写すには中身を全部読むので、
 -- | これより多いと、直接読めないブラウザ (Firefox など) が長く固まる
 maxCopyFiles :: Int
 maxCopyFiles = 500
 maxCopyBytes :: Number
-maxCopyBytes = 256.0 * 1024.0 * 1024.0
+maxCopyBytes = 128.0 * 1024.0 * 1024.0
 
--- | 写しを保存してよい大きさか (SF2 は 1 つのファイルなので、制限しない)
-copyable :: SF.Entry -> Boolean
-copyable entry = not (isSfz entry)
-  || A.length entry.files <= maxCopyFiles && A.foldl (\n f -> n + SF.blobSize f.data) 0.0 entry.files <= maxCopyBytes
+-- | 1 件の写しの大きさ
+copySize :: SF.Entry -> { files :: Int, bytes :: Number }
+copySize entry = { files: A.length entry.files, bytes: A.foldl (\n f -> n + SF.blobSize f.data) 0.0 entry.files }
+
+-- | items を優先順に見て、写しの上限に収まるものを kept にする (取っ手で覚えるものは写さないので、数に入れない)。
+-- | used は、すでに保存してある写し
+withinLimit :: Array Loaded -> Array Loaded -> Array Loaded
+withinLimit used items = (A.foldl add { total: A.foldl plus { files: 0, bytes: 0.0 } (map (copySize <<< _.entry) used), out: [] } items).out
+  where
+  plus a b = { files: a.files + b.files, bytes: a.bytes + b.bytes }
+  add acc x
+    | isDirect x.entry = acc { out = A.snoc acc.out x { kept = true } }
+    | otherwise =
+        let next = plus acc.total (copySize x.entry)
+        in if next.files <= maxCopyFiles && next.bytes <= maxCopyBytes then { total: next, out: A.snoc acc.out x { kept = true } }
+           else acc { out = A.snoc acc.out x { kept = false } }
 
 -- | ドラムの音色として割り当てる番号
 drumProgram :: Int
@@ -199,18 +211,17 @@ openFiles ui files = do
         (map Sf2 (A.filter (hasExtension ".sf2" <<< _.path) files) <> map (\main -> Sfz main files) mains)
       step i opened messages = case A.index jobs i of
         Nothing -> do
-          addAll ui opened
-          keep <- D.getChecked ui.keep
-          -- 大きいので写しを保存しなかった SFZ を知らせる (取っ手で覚えるものは、写さないので関係ない)
-          let
-            large = A.filter (\o -> keep && not (A.any (isJust <<< toMaybe <<< _.handle) o.files) && not (copyable { id: "", name: o.name, program: o.program, order: 0, files: o.files })) opened
-            notes = messages <> map (\o -> Txt.soundFont.tooLargeToKeep { name: o.name }) large
-          unless (A.null notes) $ showErrors notes
+          addAll ui opened \skipped -> do
+            let notes = messages <> (if skipped > 0 then [ Txt.soundFont.tooLargeToKeep { count: show skipped } ] else [])
+            unless (A.null notes) $ showErrors notes
         Just job -> do
           D.setOptionText ui.select "sf" (Txt.soundFont.loadingOf { done: show (i + 1), total: show (A.length jobs) })
-          readJob job \result -> case result of
-            Left message -> step (i + 1) opened (A.snoc messages message)
-            Right r -> step (i + 1) (A.snoc opened r.item) (messages <> r.warnings)
+          readJob job \result -> do
+            -- SFZ が何百もあるときに画面が固まらないように、1 件ごとにブラウザに処理を返す
+            let next o m = void $ D.setTimeout 0 (step (i + 1) o m)
+            case result of
+              Left message -> next opened (A.snoc messages message)
+              Right r -> next (A.snoc opened r.item) (messages <> r.warnings)
     if A.null jobs then refresh ui false *> showErrors [ Txt.soundFont.noFile ] else step 0 [] []
 
 -- | 1 件を読み解く。だめなら、ファイル名を添えた理由
@@ -238,13 +249,13 @@ missingText name count = if count > 0 then [ named name (Txt.soundFont.missing {
 
 -- | files の中の main を、program の音色として読み解く
 readSfzAs :: Array SF.File -> SF.File -> Int -> (Either String { font :: SF.Font, missing :: Int, used :: Array SF.File } -> Effect Unit) -> Effect Unit
-readSfzAs files main = SF.parseSfz (A.cons main (A.filter (\f -> f.path /= main.path) files))
+readSfzAs = SF.parseSfz
 
 -- | 開いたものを一覧の先頭 (いちばん優先) にまとめて足して、すぐに使い、保存する。何もなければ表示を戻すだけ。
 -- | まだ読み込めていないものと同じ名前なら、開き直したとみなして、古い方を消す
-addAll :: Ui -> Array Opened -> Effect Unit
-addAll ui opened
-  | A.null opened = refresh ui false
+addAll :: Ui -> Array Opened -> (Int -> Effect Unit) -> Effect Unit
+addAll ui opened done
+  | A.null opened = refresh ui false *> done 0
   | otherwise = do
       items <- Ref.read ui.loaded
       keep <- D.getChecked ui.keep
@@ -255,11 +266,16 @@ addAll ui opened
       added <- for (A.mapWithIndex Tuple opened) \(Tuple i item) -> do
         id <- SF.newEntryId
         let entry = { id, name: item.name, program: item.program, order: top - A.length opened + i, files: item.files }
-        pure { entry, font: item.font, kept: isDirect entry || keep && copyable entry }
-      Ref.modify_ (added <> _) ui.loaded
+        pure { entry, font: item.font, kept: false }
+      let
+        marked =
+          if keep then withinLimit (A.filter isCopy items) added
+          else map (\x -> x { kept = isDirect x.entry }) added
+      Ref.modify_ (marked <> _) ui.loaded
       remember "sf"
       refresh ui true
-      for_ added save
+      for_ marked save
+      done (if keep then A.length (A.filter (not <<< _.kept) marked) else 0)
 
 -- | 次に来たときのために保存する (保存しないことにしたものには、何もしない)。保存できなくても、開いている間は使える
 save :: Loaded -> Effect Unit
@@ -272,9 +288,11 @@ keepChanged ui keep = do
   items <- Ref.read ui.loaded
   unless (A.null items) do
     when keep do
-      let keepable x = isDirect x.entry || copyable x.entry
-      for_ (A.filter (\x -> not x.kept && keepable x) items) \x -> save x { kept = true }
-      Ref.write (map (\x -> x { kept = x.kept || keepable x }) items) ui.loaded
+      let
+        marked = withinLimit (A.filter isCopy items) (A.filter (not <<< _.kept) items)
+        now = map (\x -> fromMaybe x (A.find (\m -> m.entry.id == x.entry.id) marked)) items
+      for_ marked save
+      Ref.write now ui.loaded
     unless keep $ when (A.any isCopy items) $ D.setAttr ui.panel "open" ""
     refresh ui false
 
@@ -326,9 +344,21 @@ programSelect :: Ui -> Loaded -> Effect D.Element
 programSelect ui item = do
   sel <- D.element "select" "mini"
   D.setTitle sel Txt.soundFont.programTip
-  forWithIndex_ (A.take drumProgram presetBank) \n p -> D.addOption sel ("@" <> show n <> " " <> p.name) (show n)
-  D.addOption sel Txt.soundFont.drums (show drumProgram)
-  D.setValue sel (show item.entry.program)
+  -- 129 個の項目は、触れたときに作る (一覧が何百行もあると、全部の行に作るだけで固まる)
+  let
+    label n = if n == drumProgram then Txt.soundFont.drums else "@" <> show n <> " " <> maybe "" _.name (A.index presetBank n)
+    current = item.entry.program
+  D.addOption sel (label current) (show current)
+  filled <- Ref.new false
+  let
+    fill _ = Ref.read filled >>= \was -> unless was do
+      Ref.write true filled
+      value <- D.getValue sel
+      D.setHTML sel ""
+      for_ (A.range 0 drumProgram) \n -> D.addOption sel (label n) (show n)
+      D.setValue sel value
+  D.on sel "pointerdown" fill
+  D.on sel "focus" fill
   D.on sel "change" \_ -> do
     program <- fromMaybe 0 <<< Int.fromString <$> D.getValue sel
     for_ (A.head item.entry.files) \main -> readSfzAs item.entry.files main program case _ of
@@ -433,7 +463,7 @@ openStored ask entries k = step 0 { opened: [], failed: [], warnings: [] }
           ( \entry -> case A.head entry.files of
               Nothing -> bad "missing"
               Just first
-                | isSfz entry -> SF.parseSfz entry.files entry.program case _ of
+                | isSfz entry -> SF.parseSfz entry.files first entry.program case _ of
                     Left reason -> bad reason
                     Right r -> good entry r.font (missingText entry.name r.missing)
                 | otherwise -> SF.parse first.data sampleFailed case _ of

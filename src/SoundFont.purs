@@ -169,8 +169,8 @@ foreign import headerOf :: Blob -> Effect (Nullable Header)
 foreign import readHeaders :: Array Blob -> Effect Unit -> Effect Unit
 -- | ファイルの大きさ (バイト)
 foreign import blobSize :: Blob -> Number
--- | SFZ (files の先頭の .sfz) を読み、鳴らし方の一覧にする。missing は見つからなかった波形の数、used は使ったファイル
-foreign import readSfz :: Array File -> ({ regions :: Array SfzRegion, missing :: Int, used :: Array File } -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
+-- | SFZ (2 番目の引数の .sfz) を読み、鳴らし方の一覧にする。missing は見つからなかった波形の数、used は使ったファイル
+foreign import readSfz :: Array File -> File -> ({ regions :: Array SfzRegion, missing :: Int, used :: Array File } -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 -- | ほかの .sfz から #include されていない .sfz (それぞれが 1 つの音色)
 foreign import mainSfz :: Array File -> (Array File -> Effect Unit) -> Effect Unit
 -- | 端末のファイルを直接読めるブラウザか (読めなければ、次回のためには中身を写しておく必要がある)
@@ -191,13 +191,12 @@ type Gens = Map.Map Int Int
 
 -- | 音域と強さの範囲が決まった 1 つの鳴らし方 (プリセットと楽器の指定を重ねたもの)
 type Region =
-  { keyLo :: Int, keyHi :: Int, velLo :: Int, velHi :: Int, sample :: Int, gens :: Gens }
+  { keyLo :: Int, keyHi :: Int, velLo :: Int, velHi :: Int, id :: String, sample :: Sample, gens :: Gens }
 
 -- | 開いた SoundFont (複数を重ねたものも同じ形)。samples 波形の見出し、buffers 読んだ波形の置き場
 type Font =
-  { samples :: Array Sample
   -- presetKey (バンクと番号) → 鳴らし方。大きなファイルではすべてを組み立てると重いので、使うときに組み立てる (Lazy)
-  , presets :: Map.Map Int (Lazy (Array Region))
+  { presets :: Map.Map Int (Lazy (Array Region))
   , buffers :: Cache
   }
 
@@ -206,21 +205,16 @@ merge :: Array Font -> Effect Unit -> Effect Font
 merge fonts onReadError = do
   buffers <- newCache onReadError
   let
-    add acc font =
-      let
-        base = A.length acc.samples
-        -- 波形の番号は、まとめた並びでの番号にずらす
-        shifted = map (\l -> defer \_ -> map (\r -> r { sample = r.sample + base }) (force l)) font.presets
-      in
-        { samples: acc.samples <> font.samples, presets: Map.union acc.presets shifted }
-    all = foldl add { samples: [], presets: Map.empty } fonts
-  pure { samples: all.samples, presets: all.presets, buffers }
+    -- 波形の名前 (id) がフォントどうしで重ならないように、何番目のフォントかを前に付ける
+    tagged i = map \l -> defer \_ -> map (\r -> r { id = show i <> "." <> r.id }) (force l)
+    presets = foldl (\acc (Tuple i font) -> Map.union acc (tagged i font.presets)) Map.empty (A.mapWithIndex Tuple fonts)
+  pure { presets, buffers }
 
 -- | SFZ を開き、program の音色 (128 はドラム) だけを持つ SoundFont にする。missing は、見つからなかった波形の数
-parseSfz :: Array File -> Int -> (Either String { font :: Font, missing :: Int, used :: Array File } -> Effect Unit) -> Effect Unit
-parseSfz files program k = do
+parseSfz :: Array File -> File -> Int -> (Either String { font :: Font, missing :: Int, used :: Array File } -> Effect Unit) -> Effect Unit
+parseSfz files main program k = do
   buffers <- newCache (pure unit)
-  readSfz files
+  readSfz files main
     ( \{ regions, missing, used } -> do
         let
           key = if program == drumBank then presetKey drumBank 0 else presetKey 0 program
@@ -229,9 +223,9 @@ parseSfz files program k = do
             { start: 0, end: r.end, loopStart: r.loopStart, loopEnd: r.loopEnd, rate: 0, key: r.root, correction: 0
             , file: r.data, at: 0.0, whole: true, autoLoop: r.autoLoop
             }
-          one i r = { keyLo: r.keyLo, keyHi: r.keyHi, velLo: r.velLo, velHi: r.velHi, sample: i, gens: sfzGens r }
-          built = A.mapWithIndex one regions
-        k (Right { font: { samples: map sample regions, presets: Map.singleton key (defer \_ -> built), buffers }, missing, used })
+          one i r = { keyLo: r.keyLo, keyHi: r.keyHi, velLo: r.velLo, velHi: r.velHi, id: show i, sample: sample r, gens: sfzGens r }
+        -- 鳴らし方は使うときに組み立てる (SFZ が何百もあっても、鳴らさないものには手間をかけない)
+        k (Right { font: { presets: Map.singleton key (defer \_ -> A.mapWithIndex one regions), buffers }, missing, used })
     )
     (k <<< Left)
 
@@ -484,7 +478,7 @@ build file { pdta: view, smplAt, smplFrames } buffers = do
       in
         Tuple (presetKey (u16 view (p + 22)) (u16 view (p + 20))) (defer regions)
     presets = Map.fromFoldable (times phdr.count preset)
-  if Map.isEmpty presets then Left "broken" else Right { samples, presets, buffers }
+  if Map.isEmpty presets then Left "broken" else Right { presets, buffers }
 
 -- | 波形の表 (shdr) の i 番目。1 項目は 46 バイトで、先頭の 20 バイト (名前) は使わない。
 -- | 位置 (start など) は smpl の先頭から数えたサンプル数。key は元の音程 (MIDI の番号)、correction はそのずれ (セント)
@@ -545,7 +539,7 @@ region samples total pg ig = do
     -- 足せる項目 (additive) だけに、プリセット側の値を足す。波形の位置や範囲などは足さない
     gens = foldl (\m oper -> maybe m (\v -> Map.insertWith (+) oper v m) (Map.lookup oper pg)) ig additive
   if keys.lo > keys.hi || vels.lo > vels.hi || s.end > total || s.start >= s.end || s.rate <= 0 then Nothing
-  else Just { keyLo: keys.lo, keyHi: keys.hi, velLo: vels.lo, velHi: vels.hi, sample, gens }
+  else Just { keyLo: keys.lo, keyHi: keys.hi, velLo: vels.lo, velHi: vels.hi, id: show sample, sample: s, gens }
 
 -- | from 以上 to 未満の整数の配列
 rangeTo :: Int -> Int -> Array Int
@@ -647,9 +641,9 @@ amplitude db = pow 10.0 (-db / 20.0)
 
 -- | 波形 id の start〜end の部分。使う範囲をずらす指定があるときは、別の波形として扱う
 -- | (key に、波形の番号と使う範囲を入れて見分ける)
-sampleRef :: Int -> Sample -> Int -> Int -> SampleRef
+sampleRef :: String -> Sample -> Int -> Int -> SampleRef
 sampleRef id s start end =
-  { key: show id <> ":" <> show start <> ":" <> show end, file: s.file, at: s.at, start, frames: end - start, rate: sampleRateOf s, whole: s.whole }
+  { key: id <> ":" <> show start <> ":" <> show end, file: s.file, at: s.at, start, frames: end - start, rate: sampleRateOf s, whole: s.whole }
 
 -- | 音 1 つに使う鳴らし方: 鳴らすプリセットと鍵 (to) と、鍵と強さの範囲に合うもの (いくつか重なることもある)
 matching :: Font -> EngineEvent -> { to :: Target, regions :: Array Region }
@@ -664,7 +658,7 @@ velocityOf :: EngineEvent -> Int
 velocityOf ev = clamp 1 127 (Int.round (ev.gain * 127.0))
 
 -- | 鳴らす音 1 つと、それに使う波形 1 つ
-type Use = { ev :: EngineEvent, key :: Int, id :: Int, sample :: Sample, gens :: Gens }
+type Use = { ev :: EngineEvent, key :: Int, id :: String, sample :: Sample, gens :: Gens }
 
 -- | これらの音に使う鳴らし方 (使う順)
 usesOf :: Font -> Array EngineEvent -> Array Use
@@ -673,7 +667,7 @@ usesOf font events = do
   ev <- distinct (\e -> (e.patch * 128 + e.note) * 128 + velocityOf e) (A.filter _.on events)
   let { to, regions } = matching font ev
   r <- regions
-  A.mapMaybe (map \sample -> { ev, key: to.key, id: r.sample, sample, gens: r.gens }) [ A.index font.samples r.sample ]
+  pure { ev, key: to.key, id: r.id, sample: r.sample, gens: r.gens }
 
 -- | 見出しを読む必要のある音声ファイル (SFZ のもの)
 audioFiles :: Array Use -> Array Blob
@@ -821,18 +815,16 @@ voiceOf ev key s g =
 
 -- | 1 つの鳴らし方を、時刻 t に始める (波形がないとき・読めなかったときは Nothing)。loops は繰り返して鳴り続けるか
 startRegion :: forall ctx node. Font -> ctx -> node -> EngineEvent -> Int -> Region -> Number -> Effect (Maybe { s :: Sounding, loops :: Boolean })
-startRegion font ctx out ev key r t = case A.index font.samples r.sample of
-  Nothing -> pure Nothing
-  Just raw -> do
-    s <- resolve raw
-    let v = voiceOf ev key s r.gens
-    -- SFZ は、ファイルを読むまでループの有無が決まらないので、実際に繰り返すかで見る
-    let loops = if s.whole then v.params.loop else gen r.gens param.sampleModes `mod` 2 == 1
-    -- 波形は prepare が読んでおいたもの
-    found <- toMaybe <$> findSample font.buffers (sampleRef r.sample s v.start v.end).key
-    for found \buffer -> do
-      voice <- startVoice ctx out buffer v.params t
-      pure { s: { voice, release: v.release }, loops }
+startRegion font ctx out ev key r t = do
+  s <- resolve r.sample
+  let v = voiceOf ev key s r.gens
+  -- SFZ は、ファイルを読むまでループの有無が決まらないので、実際に繰り返すかで見る
+  let loops = if s.whole then v.params.loop else gen r.gens param.sampleModes `mod` 2 == 1
+  -- 波形は prepare が読んでおいたもの
+  found <- toMaybe <$> findSample font.buffers (sampleRef r.id s v.start v.end).key
+  for found \buffer -> do
+    voice <- startVoice ctx out buffer v.params t
+    pure { s: { voice, release: v.release }, loops }
 
 -- | 音を鳴らす。波形をまだ読んでいなければ、読み終えてから鳴らす (その分だけ遅れる)。
 -- | 「離す」が「鳴らす」を追い越さないように、待っている音があれば、その後ろに並べて順に鳴らす。
