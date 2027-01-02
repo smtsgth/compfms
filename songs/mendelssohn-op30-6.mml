@@ -1,7 +1,7 @@
 #meter 6/8
 #key 3   ; イ長調 / 嬰ヘ短調
 ; 無言歌集 第 2 巻 Op. 30-6 嬰ヘ短調「ヴェネツィアの舟歌 第 2」 (Mutopia Project #1741 より)
-A  t55.17 @0 v8 p64 q7 l8 o3 c+ < f+ > c+ 'f+a' c+ 'f+a' | > c+ o2 f+ > c+ 'f+a' c+ 'f+a' | > c+ o2 f+ > c+ 'fg+' c+ 'fg+' | > c+ o2 f+ > c+ 'fg+' c+ 'fg+'
+A  t55.17 @0 v10 p64 q7 l8 o3 c+ < f+ > c+ 'f+a' c+ 'f+a' | > c+ o2 f+ > c+ 'f+a' c+ 'f+a' | > c+ o2 f+ > c+ 'fg+' c+ 'fg+' | > c+ o2 f+ > c+ 'fg+' c+ 'fg+'
 A  > c+ o2 f+ > c+ 'g+b' 'b>d' c+ | 'a>c+' 'g+b' c+ 'f+a' 'fg+' 'f+a' | 'g+b' < f+ > c+ 'f+a' c+ 'f+a' | > c+ o2 f+ > c+ 'fg+' c+ 'fg+'
 A  > c+ o2 f+ > c+ 'f+a' c+ 'f+a' | > c+ o2 f+ > c+ 'f+a' c+ 'f+a' | > c+ o2 f+ > c+ 'f+a' c+ 'f+a' | > c+ o1 a o3 c+ 'f+a' c+ 'f+a'
 A  > c+ o2 c+ > c+ 'g+b' 'b>d' c+ | 'a>c+' 'g+b' c+ 'f+a' 'fg+' 'f+a' | 'g+b' < f+ > c+ 'f+a' c+ 'f+a' | > c+ o2 f+ > c+ 'fg+' c+ 'fg+'
@@ -15,7 +15,7 @@ A  > c+ o1 a o3 c+ 'f+a' c+ 'f+a' | > c+ o2 c+ > c+ 'g+b' c+ 'g+b' | > c+ o2 f+ 
 A  r < e > e4 < d > d | 'f+b' < c+ > c+ 'g+b' c+ 'g+b' | > c+ o2 f+ > c+ 'f+a' < f+ > f+& | f+ < f+ > f+ r < f+ > f+&
 A  f+ < e > e4 < d > d | 'f+b' < c+ > c+ 'g+b' c+ 'g+b' | > c+ o2 f+ > c+ 'f+a' c+ 'f+a' | > c+ o2 f+ > c+ 'f+a' c+ 'f+a'
 A  > c+ o2 f+ > c+ 'f+a' c+ 'f+a' | > c+ r4 < c+ 'f+a>c+' r | c+ < f+ r2 | r2.
-B  @0 v9 p64 q7 l8 r2. | r2. | r o4 f2&8& | f g+2&8&
+B  @0 v11 p64 q7 l8 r2. | r2. | r o4 f2&8& | f g+2&8&
 B  g+4. r4. | r2&8 a | b > c+4. c+4& | c+ c+2&8
 B  c+ c+ a g+ f+ e | d c+4 r < f+4& | f+ a2&8 | b > c+4. f+4&
 B  f+ f2&8& | f2&8 < a | b > c+4. c+4& | c+ c+2&8
@@ -29,7 +29,7 @@ B  r2. | r2. | r2. | r2.
 B  r2. | < f2.& | f > c+4 < a f+4 | r2.
 B  r2. | f4. r3 d+32 r96 | r2 f+4 | c+ r2&8
 B  c+
-C  @0 v9 p64 q7 l8 r2. | r2. | r2. | r2.
+C  @0 v11 p64 q7 l8 r2. | r2. | r2. | r2.
 C  r2. | r2. | r2. | r2.
 C  r2. | r2. | r2. | r2.
 C  r2 o5 g+4& | g+2&8 r | r2. | r2.
