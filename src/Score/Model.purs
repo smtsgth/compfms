@@ -351,9 +351,10 @@ gateToQ n
   | n.gate <= 1.0 && n.len > 1.0 = Mml.minQ
   | otherwise = clampN Mml.minQ Mml.qDivisions (N.round ((n.gate * Mml.qDivisions / n.len) * 100.0) / 100.0)
 
+-- | 行頭の空白は改行を含めない (^\s* にすると、空行が何十万行も続くときに、どの行頭からも残りの行を調べ直して画面が固まる)
 -- | MML の #meter 行から拍子を読む (分母は meterDens、分子は 1〜maxMeterNum。読めなければ Nothing)
 meterOf :: String -> Maybe Meter
-meterOf text = case Re.match (Re.unsafeRegex "^\\s*#meter\\s+(\\d+)\\s*\\/\\s*(\\d+)" Re.multiline) text of
+meterOf text = case Re.match (Re.unsafeRegex "^[^\\S\\r\\n\\u2028\\u2029]*#meter\\s+(\\d+)\\s*\\/\\s*(\\d+)" Re.multiline) text of
   Just m -> do
     n <- join (NEA.index m 1) >>= Int.fromString
     d <- join (NEA.index m 2) >>= Int.fromString
@@ -362,7 +363,7 @@ meterOf text = case Re.match (Re.unsafeRegex "^\\s*#meter\\s+(\\d+)\\s*\\/\\s*(\
 
 -- | MML の #key 行から調号 (♯ の数。♭ は負) を読む
 keyOf :: String -> Maybe Int
-keyOf text = case Re.match (Re.unsafeRegex "^\\s*#key\\s+([+-]?\\d+)" Re.multiline) text of
+keyOf text = case Re.match (Re.unsafeRegex "^[^\\S\\r\\n\\u2028\\u2029]*#key\\s+([+-]?\\d+)" Re.multiline) text of
   Just m -> clampI (-maxKeyAccs) maxKeyAccs <$> (join (NEA.index m 1) >>= \s -> Int.fromString (if S.take 1 s == "+" then S.drop 1 s else s))
   Nothing -> Nothing
 
