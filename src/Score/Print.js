@@ -228,6 +228,23 @@ const CRC = Uint32Array.from({ length: 256 }, (_, i) => { for (let k = 0; k < 8;
 // ZIP に書く CRC-32 (CRC は 256 通りを先に計算した表)
 const crc32 = (u8) => { let c = -1; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
 
+// ZIP の中のファイル名 (拡張子を除く) の長さの上限 (UTF-8 のバイト数)
+const ENTRY_NAME_BYTES = 200;
+// 曲名を ZIP の中のファイル名にする。名前の長さは ZIP では 16 ビットで書くので、読み込んだ曲の長すぎる名前をそのまま使うと、
+// 長さが切り詰められて、拡張子を含む後ろの部分がファイルの中身として扱われる (名前を作った人が拡張子を決められてしまう)。
+// 文字の途中で切らないように、1 文字ずつ数える。NUL は、そこで名前が終わるとみなす展開の道具があるので置き換える
+export const entryName = (name) => {
+  const encoder = new TextEncoder();
+  let out = '', bytes = 0;
+  for (const c of name) {
+    const ch = c === '\0' ? '_' : c;
+    bytes += encoder.encode(ch).length;
+    if (bytes > ENTRY_NAME_BYTES) break;
+    out += ch;
+  }
+  return out.trim();
+};
+
 // ふつうの ZIP で扱える大きさの上限 (4 GB。位置と大きさを 32 ビットで書くため)
 const ZIP_LIMIT = 0xffffffff;
 
@@ -249,6 +266,7 @@ const zip = async (files, compress) => {
     const raw = new Uint8Array(await blob.arrayBuffer());
     const data = compress ? await pipe(raw, new CompressionStream('deflate-raw')) : blob;
     const size = compress ? data.length : blob.size, path = new TextEncoder().encode(name);
+    if (path.length > 0xffff) throw new Error('64 KB');
     // 見出し (0x04034b50) と目次 (0x02014b50) に共通の項目。圧縮しないときは Blob のまま並べ、メモリに写しを増やさない
     const common = [[20, 2], [0x800, 2], [compress ? 8 : 0, 2], [time, 2], [date, 2], [crc32(raw), 4], [size, 4], [raw.length, 4], [path.length, 2], [0, 2]];
     const entry = words([0x02014b50, 4], [20, 2], ...common, [0, 2], [0, 2], [0, 2], [0, 4], [at, 4]);

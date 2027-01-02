@@ -18,7 +18,6 @@ import Data.Argonaut.Parser (jsonParser)
 import Foreign.Object as O
 import Data.Either (hush)
 import Data.Enum (fromEnum, toEnum)
-import Data.FoldableWithIndex (forWithIndex_)
 import Data.Map as Map
 import Data.Nullable (toMaybe)
 import Data.Traversable (traverse)
@@ -30,7 +29,7 @@ import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.String as S
 import Data.String.CodeUnits as SCU
 import Data.String.Pattern (Pattern(..), Replacement(..))
-import Effect (Effect)
+import Effect (Effect, foreachE)
 import Effect.Ref as Ref
 import Songs (renamedSongs)
 import Web.Dom as D
@@ -335,7 +334,7 @@ listBlock pk { byKey, act, cur } name title keys = do
       D.setAttr toggle "aria-expanded" (if opened then "true" else "false")
       D.setHidden songs (not opened)
       D.setHTML songs ""
-      when opened $ forWithIndex_ keys \i k -> D.appendChild songs =<< songButton pk name cur i k (Map.lookup k byKey)
+      when opened $ foreachE (A.mapWithIndex Tuple keys) \(Tuple i k) -> D.appendChild songs =<< songButton pk name cur i k (Map.lookup k byKey)
   opened0 <- A.elem name <$> Ref.read pk.openLists
   show' opened0
   D.on toggle "click" \_ -> do
@@ -622,12 +621,12 @@ renderTabs ui es { ac, ag, q, listLength } = do
   catButton (listTab <> " (" <> show listLength <> ")") (q == "" && ac == listTab) do
     Ref.write listTab ui.composer
     Ref.write "" ui.group
-  for_ (orderComposers (A.nub (map _.composer es))) \c ->
+  foreachE (orderComposers (A.nub (map _.composer es))) \c ->
     catButton (c <> " (" <> show (count (\e -> e.composer == c)) <> ")") (q == "" && c == ac) do
       Ref.write c ui.composer
       for_ (A.head (groupsOf c)) \g -> Ref.write g ui.group
   -- 下段のタブ (選んだ作曲者のグループ)。グループが 1 つだけのときと、絞り込み中は出さない
-  when (q == "" && A.length sub > 1) $ for_ sub \g -> do
+  when (q == "" && A.length sub > 1) $ foreachE sub \g -> do
     b <- D.textElement "button" "tab" (subLabel ac g <> " (" <> show (count (\e -> e.composer == ac && e.group == g)) <> ")")
     D.setClass b "on" (g == ag)
     D.on b "click" \_ -> do
@@ -666,7 +665,7 @@ renderSongs ui { ks, cur, q } shown = do
     -- 曲名の一番長いものが折り返さない幅にそろえる
     colEm = min maxColEm (max minColEm (A.foldl (\m e -> max m (emWidth (labelOf e))) 0.0 shown + colPadEm))
   D.setStyle ui.list "grid-template-columns" ("repeat(auto-fill, minmax(min(100%, " <> show colEm <> "em), 1fr))")
-  for_ shown \e -> songRow ui ks cur e (labelOf e)
+  foreachE shown \e -> songRow ui ks cur e (labelOf e)
   when (A.null shown) $ emptyNote ui.list Txt.songPicker.noMatch
 
 -- | 曲の一覧の 1 行: 曲名 (押すと読み込んで閉じる。再生はしない) と ＋ / ✓ (曲リストに加える / 外す)
@@ -711,7 +710,7 @@ renderPlaylist ui view@{ ks } = do
     D.appendChild tools shuf
     D.appendChild tools clr
     D.appendChild ui.list tools
-    forWithIndex_ ks (playlistRow ui view)
+    foreachE (A.mapWithIndex Tuple ks) \(Tuple i k) -> playlistRow ui view i k
 
 -- | 名前を付けて保存した曲リストの読み込み・削除・保存と、JSON の書き出し・読み込み
 playlistTools :: Dialog -> View -> Effect Unit
@@ -876,7 +875,7 @@ dragGrip ui row i = do
   let
     clearMarks = do
       rows <- D.qsa "#songList .plrow"
-      for_ rows \r -> do
+      foreachE rows \r -> do
         D.setClass r "over" false
         D.setClass r "drag" false
   -- 押している間はポインタをつかんだままにして (指が行の外へ出ても届く)、指の下の行を移動先にする
@@ -895,7 +894,7 @@ dragGrip ui row i = do
         y = D.evY e
         idx = fromMaybe (A.length rs - 1) (A.findIndex (\r -> y < r.top + r.height) rs)
       Ref.write idx dragTo
-      forWithIndex_ rows \j r -> D.setClass r "over" (j == idx && j /= i)
+      foreachE (A.mapWithIndex Tuple rows) \(Tuple j r) -> D.setClass r "over" (j == idx && j /= i)
   D.on grip "pointerup" \e -> do
     held <- D.hasPointerCapture grip (D.evPointerId e)
     when held do

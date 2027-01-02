@@ -3,6 +3,8 @@
     "sectionStart": "冒頭",
     "libraryLoadFailed": "曲を読み込めませんでした ({file}): {error} ※ファイルを直接開いた場合は読み込めません",
     "editingSong": "編集中の曲 (自動保存)",
+    "savedSongSetAside": "自動保存した曲を読み込めなかったので、一覧の最初の曲を開きます。読み込めなかった本文は、このブラウザの localStorage の fme.song.unreadable に残しています。",
+    "savedSongNotCopied": "自動保存した曲を読み込めませんでした。本文の写しを保存できないため、曲は開いていません。入力するか曲を選ぶと、自動保存した本文は上書きされます。",
     "confirmDiscardForSample": "編集中の曲を破棄してサンプル曲を読み込みます。よろしいですか?\n(残したい場合は先に「保存」の「MML」でファイルに保存してください)",
     "confirmDiscardForFile": "編集中の曲を破棄してファイルを読み込みます。よろしいですか?",
     "midiReadFailed": "MIDI ファイルを読み込めませんでした: {error}",

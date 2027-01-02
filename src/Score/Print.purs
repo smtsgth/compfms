@@ -11,7 +11,7 @@
 -- |   同じ描く要素を、MusiXTeX の命令 (\qu = 上向きの 4 分音符 など) の並びに書き直す。割り付けは TeX が行う。
 -- |
 -- | どちらも、1 つのパートで音が重なるときは後の音を省く、という画面の楽譜の決まりに従う
-module Score.Print (Sheet, sheetPdf, sheetTex, zipFiles) where
+module Score.Print (Sheet, sheetPdf, sheetTex, zipFiles, entryName) where
 
 import Prelude
 
@@ -47,6 +47,8 @@ foreign import newPage :: D.Ctx -> Effect Unit
 -- | 2 つ目の引数は、ロシア語のための設定 (ひな形の {{#russian}} の部分) を入れるか
 foreign import texDocument :: forall values. Record values -> Boolean -> String
 
+-- | 曲名を ZIP の中のファイル名にする (長さを抑え、NUL を除く)
+foreign import entryName :: String -> String
 -- | ファイルを ZIP にまとめる (compress は、中身を圧縮するか。WAV はほとんど縮まないので圧縮しない)
 foreign import zipImpl :: Array { name :: String, blob :: D.Blob } -> Boolean -> (D.Blob -> Effect Unit) -> (String -> Effect Unit) -> Effect Unit
 
@@ -576,9 +578,14 @@ texText s = "\\" <> command <> "{" <> escapeTex s <> "}"
 isCyrillic :: String -> Boolean
 isCyrillic s = A.any (\c -> c >= '\x0400' && c <= '\x04ff') (SCU.toCharArray s)
 
--- | 改行を空白にする (コメント行や命令の途中で改行しないように)
+-- | 制御文字と、行・段落の区切り文字を空白にする (コメント行や命令の途中で改行しないように)。
+-- | TeX は LF だけでなく CR も行の終わりとみなす
 oneLine :: String -> String
-oneLine = S.replaceAll (S.Pattern "\n") (S.Replacement " ")
+oneLine s = S.joinWith "" (map one (SCU.toCharArray s))
+  where
+  one c
+    | c < ' ' || (c >= '\x7f' && c <= '\x9f') || c == '\x2028' || c == '\x2029' = " "
+    | otherwise = SCU.singleton c
 
 -- | 1 つのパートの、小節ごとの列。index はパートの番号で、連桁の番号に使う (同時に開く連桁は 1 パートに 1 つ)。
 -- | タイの番号は、パートごとに pool 個ずつ割り当てた範囲から、空いているものを使う

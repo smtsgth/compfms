@@ -34,11 +34,12 @@ storageKeys
   :: { song :: String, bank :: String, oldBank :: String, polyLimit :: String, soundSource :: String, keepCopy :: String, sheetTitle :: String, sheetComposer :: String
      , playlist :: String, playlists :: String, openLists :: String, listsShown :: String, reading :: String
      , rollFps :: String, rollHeight :: String, keyHint :: String -> String
-     , keyLang :: String, partsOpen :: String, verticalMap :: String, midi :: String
+     , keyLang :: String, partsOpen :: String, verticalMap :: String, midi :: String, unreadableSong :: String
      }
 storageKeys =
   -- 再生: 編集中の曲 (MML)、音色バンク、同時発音数の上限、音源 ("fm" か "sf")、開いた SoundFont の写しを保存するか、楽譜に書く題名と作曲者名の表記
   { song: "fme.song.v1"
+  , unreadableSong: "fme.song.unreadable" -- 読み込めなかった編集中の曲の写し (本文だけ)
   , bank: "fme.bank.v3" -- 形式を変えたら版数を上げて、古い保存と混ざらないようにする
   , oldBank: "fme.bank.v2" -- 拡張音色を入れる前の形式の保存
   , polyLimit: "fmPolyLimit"

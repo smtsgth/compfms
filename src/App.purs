@@ -28,6 +28,7 @@ import Data.String.Regex (replace, test) as Re
 import Data.String.Regex.Flags (global, ignoreCase, noFlags) as Re
 import Data.String.Regex.Unsafe (unsafeRegex) as Re
 import Effect (Effect, foreachE)
+import Effect.Exception (try)
 import Effect.Ref as Ref
 import Midi as Midi
 import MusicXml as MX
@@ -210,6 +211,9 @@ init = do
   env <- newEnv -- 状態 (保存した音色バンクもここで読み込む)
   songSel <- D.qs "#songSelect"
   mml <- D.qs "#mml"
+  -- ブラウザ (Firefox) は再読み込みで前の入力を戻すことがある。曲は restoreSong で戻すので、
+  -- 欄の内容が解析される (区切りの一覧) 前に空にする
+  D.setValue mml ""
   -- 音色の選択欄 (楽譜エディタと音色エディタ) を、押すとダイアログが開くようにする
   initPatchPicker "#scPatch"
   initPatchPicker "#patchSelect"
@@ -273,10 +277,26 @@ restoreSong env cat songSel = do
         _ -> editingValue
     Ref.write ls env.lastSel
     D.setValue songSel ls
-    setSongText env saved.text
+    -- 保存した本文の解析で例外 (深すぎる再帰など) が出ても、起動は続ける
+    try (setSongText env saved.text) >>= case _ of
+      Right _ -> pure unit
+      Left _ -> setAsideSong env cat songSel saved.text
   else do
     D.setValue songSel "0"
     loadSong env cat 0
+
+-- | 自動保存した曲を読み込めなかったとき。本文の写しを別のキーに残して、MML 欄を空にする。
+-- | ほかの曲を読み込むと自動保存が上書きするので、写しを残せなかったときは何も読み込まない
+setAsideSong :: Env -> Catalog -> D.Element -> String -> Effect Unit
+setAsideSong env cat songSel text = do
+  kept <- D.lsSet storageKeys.unreadableSong text
+  mml <- D.qs "#mml"
+  D.setValue mml ""
+  let value = if kept then "0" else editingValue
+  D.setValue songSel value
+  Ref.write value env.lastSel
+  when kept (loadSong env cat 0)
+  D.alert (if kept then Txt.app.savedSongSetAside else Txt.app.savedSongNotCopied)
 
 -- | 曲の選択 (編集中の曲を捨てるときは確認する) と、MML 欄の編集。
 -- | env.lastSel は直前の選択。「編集中の曲」を選んだときや、確認でやめたときは、そこへ戻す
@@ -417,7 +437,7 @@ exportSongs job name format entries = step 0 [] []
         -- 次の曲は、画面が固まらないように、一度ブラウザに処理を返してから始める
         next files' failed' = void $ D.setTimeout 0 (step (i + 1) files' failed')
         skip _ = next files (A.snoc failed e.name)
-        add blob = next (A.snoc files { name: number (i + 1) <> " " <> SP.fileSafe e.name <> "." <> format, blob }) failed
+        add blob = next (A.snoc files { name: number (i + 1) <> " " <> Print.entryName (SP.fileSafe e.name) <> "." <> format, blob }) failed
       void $ D.setTimeout 0 $ job.textOf e (\text -> job.alive (job.fileOf { title: e.name, composer: e.composer } text add skip)) skip
   finish files failed
     | A.null files = fail (skipped failed)

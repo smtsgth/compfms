@@ -17,12 +17,12 @@ import App.SongPicker (LibSong)
 import App.SongPicker as SP
 import Data.Array as A
 import Data.Foldable (for_, traverse_)
-import Data.FoldableWithIndex (forWithIndex_)
 import Data.Int as Int
 import Data.Map as Map
 import Data.Maybe (Maybe(..), maybe)
 import Data.String as S
-import Effect (Effect)
+import Data.Tuple (Tuple(..))
+import Effect (Effect, foreachE)
 import Effect.Ref as Ref
 import Mml as Mml
 import Songs (SongEntry, sampleSongs)
@@ -146,7 +146,8 @@ fillList songSel pk list = do
   D.addOption songSel Txt.app.editingSong editingValue
   SP.clearEntries pk
   groups <- Ref.new (Map.empty :: Map.Map String D.Element)
-  forWithIndex_ list \number { composer, group, name, reading, seconds } -> do
+  -- 曲の数だけ回るので、foreachE を使う (for_ の類は、曲が多いとスタックがあふれる)
+  foreachE (A.mapWithIndex Tuple list) \(Tuple number { composer, group, name, reading, seconds }) -> do
     g <- Map.lookup group <$> Ref.read groups >>= case _ of
       Just g -> pure g
       Nothing -> do
@@ -359,5 +360,5 @@ resetSongs m = do
     lib <- loadLibrary
     stored <- store lib { hidden = [], info = [] }
     when stored do
-      for_ lib.info \e -> SP.renameKey m.picker (keyOf e) e.key
+      foreachE lib.info \e -> SP.renameKey m.picker (keyOf e) e.key
       m.catalog.rebuild
