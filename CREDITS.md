@@ -1,6 +1,6 @@
 # 外部から取り込んだ曲の出典
 
-`songs/` の外部から取り込んだ曲 (全 864 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
+`songs/` の外部から取り込んだ曲 (全 863 曲) の出典と権利についての一覧です。このファイルは `tools/make_credits.py` が作ります (手で直さないでください)。
 
 いずれも元のデータを MML に変換したもので、読みやすくするための手直し (小節の頭の揃え直し、細かいテンポ変更の整理など) を含む曲があります。
 
@@ -19,7 +19,6 @@
 | [onlinesequencer.net の MIDI (ラデツキー)](https://onlinesequencer.net/2545364) | 1 | J. シュトラウス I のラデツキー行進曲 | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
 | [onlinesequencer.net の MIDI (スメタナ)](https://onlinesequencer.net/2307693) | 1 | スメタナのモルダウ (全曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認。拍のずれと、重なった音を整理した |
 | [onlinesequencer.net の MIDI](https://onlinesequencer.net/4353438) | 38 | ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版・クラリネット合奏版)、オッフェンバックの天国と地獄 (序曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
-| [mu-tech.co.jp の MIDI](http://www.mu-tech.co.jp/FirstSongWeb/midi/Les_Contes_d_Hoffmann_unpluged.mid) | 1 | オッフェンバックのホフマンの舟歌 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [windy-vis.com の MIDI](https://windy-vis.com/) | 3 | メンデルスゾーンの春の歌、エルガーの愛の挨拶 (全曲版)、宮城道雄の春の海 (MIDI の表記「Copyright © 2010 by Windy softmedia service」) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [midi.kaigakan.akazunoma.com の MIDI](http://midi.kaigakan.akazunoma.com/) | 8 | ロッシーニの序曲 2 曲、ワーグナーのワルキューレの騎行 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [scorebase.org の MIDI](https://scorebase.org/) | 7 | プッチーニの誰も寝てはならぬ・私のお父さん、ラヴェルの亡き王女のためのパヴァーヌ、ガストルディの気ままな人 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
@@ -60,7 +59,7 @@
 | シューマン | ローベルト・シューマン (Robert Schumann) | 1810–1856 | 55 |
 | リスト | フランツ・リスト (Franz Liszt) | 1811–1886 | 3 |
 | ヴェルディ | ジュゼッペ・ヴェルディ (Giuseppe Verdi) | 1813–1901 | 2 |
-| オッフェンバック | ジャック・オッフェンバック (Jacques Offenbach) | 1819–1880 | 2 |
+| オッフェンバック | ジャック・オッフェンバック (Jacques Offenbach) | 1819–1880 | 1 |
 | クララ・シューマン | クララ・シューマン (旧姓ヴィーク) (Clara Schumann, née Wieck) | 1819–1896 | 4 |
 | ピアポント | ジェームズ・ピアポント (James Pierpont) | 1822–1893 | 2 |
 | スメタナ | ベドルジハ・スメタナ (Bedřich Smetana) | 1824–1884 | 1 |
@@ -1025,12 +1024,6 @@
 | 曲名 | ファイル |
 |---|---|
 | 小フーガ ト短調 BWV 578 | `songs/bach-org-bwv578.mml` |
-
-### オッフェンバック 名曲 — ジャック・オッフェンバック (Jacques Offenbach, 1819–1880) / mu-tech.co.jp (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| ホフマンの舟歌 | `songs/offenbach-barcarolle.mml` |
 
 ### ウェーバー — カール・マリア・フォン・ウェーバー (Carl Maria von Weber, 1786–1826) / music21 コーパス (1 曲)
 
