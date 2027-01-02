@@ -1,6 +1,6 @@
 -- | 楽器のアイコン (色付き)
 -- |
--- | 音色の系統 (8 音色ずつ、patchFamilies と同じ並び) ごとのアイコンと、ドラム用のアイコン。
+-- | 音色ごとのアイコン (GM の 0〜103 と拡張音色は tools/make_instrument_icons.mjs が描く) と、ドラム用のアイコン。
 -- | 図形と対応表は src/Icons.json にある (48×48 の枠に、層を重ねて描く形)。このモジュールは描き方を受け持つ。
 -- | 表示するときは絵の実際の範囲を測り、枠いっぱいに合わせる。
 module Icons
@@ -23,7 +23,7 @@ import Data.Maybe (Maybe, fromMaybe, maybe)
 import Data.String as S
 import Data.Tuple (Tuple(..))
 import Effect (Effect)
-import Presets (drumFirst, extFirst, familySize)
+import Presets (drumFirst)
 import Util (toFixed)
 import Web.Dom as D
 
@@ -46,6 +46,7 @@ foreign import iconData
      , family :: Array String
      , gm :: Array String
      , drums :: Array String
+     , programs :: Array String
      , ui :: Array { name :: String, size :: Int, svg :: String }
      }
 
@@ -71,25 +72,12 @@ family = iconData.family
 keyOf :: String -> String
 keyOf k = if Map.member k icons then k else "piano"
 
--- | iconData.gm の先頭の音色番号 (GM の民族楽器から)
-gmKeysFirst :: Int
-gmKeysFirst = 104
-
--- | GM のストリングス系 (48〜51) は、弦楽器の絵にする
-stringsFirst :: Int
-stringsFirst = 48
-
--- | ストリングス系の最後の番号
-stringsLast :: Int
-stringsLast = 51
-
--- | 音色番号から (ドラムと、民族楽器から後の GM は 1 音色ごと、ほかは系統ごとの絵)
+-- | 音色番号から (ドラムも含めて、1 音色ごとの絵)
 keyOfPatch :: Int -> String
 keyOfPatch p
   | p >= drumFirst = fromMaybe "kit" (A.index iconData.drums (p - drumFirst))
-  | p >= gmKeysFirst && p < extFirst = fromMaybe "ethnic" (A.index iconData.gm (p - gmKeysFirst))
-  | p >= stringsFirst && p <= stringsLast = "violin"
-  | otherwise = fromMaybe "piano" (A.index family (p / familySize))
+  -- GM の 0〜127 と拡張音色の 128〜159 は、番号順の対応表から引く
+  | otherwise = fromMaybe "piano" (A.index iconData.programs p)
 
 -- | アイコン名の層 (無ければ空)
 layersOf :: String -> Array Layer

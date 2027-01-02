@@ -184,7 +184,7 @@ const icons = Object.entries(data.icons).map(([name, layers]) => {
   if (!layers.every(isLayer)) fail(`src/Icons.json の "${name}": 層には "d" "fill" "stroke" (文字列) と "w" (数) が必要です`);
   return { name, layers, box: iconBox(layers) };
 });
-for (const key of ['family', 'gm', 'drums']) { // 対応表に書いた名前の図形があるか
+for (const key of ['family', 'gm', 'drums', 'programs']) { // 対応表に書いた名前の図形があるか
   for (const name of data[key]) if (!data.icons[name]) fail(`src/Icons.json の "${key}" にある "${name}" の図形がありません`);
 }
 // 操作のアイコン (index.html の <svg data-icon="名前"> と、Icons.uiIcon "名前")。中身の図形は HTML にそのまま入る
@@ -196,7 +196,7 @@ const uiIcons = Object.entries(data.ui).map(([name, { size, svg }]) => {
 for (const [, name] of readText('index.html').matchAll(/data-icon="([^"]*)"/g)) {
   if (!data.ui[name]) fail(`index.html の data-icon="${name}" が、src/Icons.json の "ui" にありません`);
 }
-write('output-es/icons-data.js', { icons, lineScale: LINE / FRAME, family: data.family, gm: data.gm, drums: data.drums, ui: uiIcons });
+write('output-es/icons-data.js', { icons, lineScale: LINE / FRAME, family: data.family, gm: data.gm, drums: data.drums, programs: data.programs, ui: uiIcons });
 
 // ---- 楽器の対応表
 // "drums" は並び順がドラム番号 (プリセット音色の @160〜 と同じ順)。ほかは MusicXML を読むときに使う
