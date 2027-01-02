@@ -35,9 +35,15 @@
     "url": "https://github.com/craigsapp/mozart-piano-sonatas",
     "rights": "CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。楽譜データを演奏用に変換した。変換した MML も同じライセンス"
   },
+  "onlinesequencer.net/3277704": {
+    "title": "onlinesequencer.net の MIDI (ボッケリーニ)",
+    "content": "ボッケリーニのメヌエット",
+    "url": "https://onlinesequencer.net/3277704",
+    "rights": "利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認"
+  },
   "onlinesequencer.net": {
     "title": "onlinesequencer.net の MIDI",
-    "content": "ボッケリーニのメヌエット、ワーグナーの婚礼の合唱 (全曲版)、ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版・クラリネット合奏版)、オッフェンバックの天国と地獄 (序曲)",
+    "content": "ワーグナーの婚礼の合唱 (全曲版)、ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版・クラリネット合奏版)、オッフェンバックの天国と地獄 (序曲)",
     "url": "https://onlinesequencer.net/4353438",
     "rights": "利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認"
   },

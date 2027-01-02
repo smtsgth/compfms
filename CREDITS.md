@@ -14,7 +14,8 @@
 | [Digital and Cognitive Musicology Lab (DCMLab, EPFL) の楽譜データ](https://github.com/DCMLab) | 89 | ドビュッシーのピアノ曲、シューマンの子供の情景・リーダークライス、シューベルトの冬の旅、ベートーヴェンのピアノソナタの一部 | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。元データは debussy_*、schumann_kinderszenen、schumann_liederkreis、schubert_winterreise、beethoven_piano_sonatas の各リポジトリ。楽譜データを演奏用に変換し、一部のテンポを補った。変換した MML も同じライセンス |
 | [ASAP dataset (Foscarin ほか, ISMIR 2020) の楽譜 MIDI](https://github.com/fosfrancesco/asap-dataset) | 27 | ベートーヴェンのピアノソナタ、シューベルトの即興曲・ソナタ、シューマンのクライスレリアーナなど | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。一部のテンポと強弱を調整した。変換した MML も同じライセンス |
 | [Craig Stuart Sapp のモーツァルト ピアノソナタ楽譜データ (Humdrum)](https://github.com/craigsapp/mozart-piano-sonatas) | 8 | モーツァルトのピアノソナタ 8 曲 (全 24 楽章) | CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)。非営利に限る。楽譜データを演奏用に変換した。変換した MML も同じライセンス |
-| [onlinesequencer.net の MIDI](https://onlinesequencer.net/4353438) | 40 | ボッケリーニのメヌエット、ワーグナーの婚礼の合唱 (全曲版)、ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版・クラリネット合奏版)、オッフェンバックの天国と地獄 (序曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
+| [onlinesequencer.net の MIDI (ボッケリーニ)](https://onlinesequencer.net/3277704) | 1 | ボッケリーニのメヌエット | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
+| [onlinesequencer.net の MIDI](https://onlinesequencer.net/4353438) | 39 | ワーグナーの婚礼の合唱 (全曲版)、ポーランド民謡のクラリネットポルカ (合奏版・クラリネット版・クラリネット合奏版)、オッフェンバックの天国と地獄 (序曲) | 利用者がサイトから用意したファイル。再配布の可否は作者・サイトの利用条件を要確認 |
 | [mu-tech.co.jp の MIDI](http://www.mu-tech.co.jp/FirstSongWeb/midi/Les_Contes_d_Hoffmann_unpluged.mid) | 1 | オッフェンバックのホフマンの舟歌 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [windy-vis.com の MIDI](https://windy-vis.com/) | 4 | メンデルスゾーンの春の歌、J. シュトラウス I のラデツキー行進曲、エルガーの愛の挨拶 (全曲版)、宮城道雄の春の海 (MIDI の表記「Copyright © 2010 by Windy softmedia service」) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
 | [midi.kaigakan.akazunoma.com の MIDI](http://midi.kaigakan.akazunoma.com/) | 10 | ロッシーニの序曲 2 曲、ワーグナーのワルキューレの騎行、ヴェルディの凱旋行進曲 (全曲版) | 利用者がサイトから用意したファイル。再配布の可否はサイトの利用条件を要確認 |
@@ -1414,12 +1415,6 @@
 | 月光ソナタ Op. 27 No. 2 第 1 楽章 | `songs/beethoven-moonlight-1.mml` |
 | メヌエット ト長調 WoO 10-2 (ベートーヴェン) | `songs/beethoven-minuet-g.mml` |
 
-### ボッケリーニ 名曲 — ルイジ・ボッケリーニ (Luigi Boccherini, 1743–1805) / onlinesequencer.net (1 曲)
-
-| 曲名 | ファイル |
-|---|---|
-| メヌエット Op. 11 No. 5 G 275 | `songs/boccherini-minuet.mml` |
-
 ### ムソルグスキー 名曲 — モデスト・ムソルグスキー (Modest Mussorgsky, 1839–1881) / onlinesequencer.net (1 曲)
 
 | 曲名 | ファイル |
@@ -1465,6 +1460,12 @@
 | クラリネットポルカ | `songs/clarinet-polka.mml` |
 | クラリネットポルカ (クラリネット版) | `songs/clarinet-polka-2.mml` |
 | クラリネットポルカ (クラリネット合奏版) | `songs/clarinet-polka-4.mml` |
+
+### ボッケリーニ 名曲 — ルイジ・ボッケリーニ (Luigi Boccherini, 1743–1805) / onlinesequencer.net/3277704 (1 曲)
+
+| 曲名 | ファイル |
+|---|---|
+| メヌエット Op. 11 No. 5 G 275 | `songs/boccherini-minuet.mml` |
 
 ### ドヴォルザーク 名曲 — アントニーン・ドヴォルザーク (Antonín Dvořák, 1841–1904) / papageno620.sakura.ne.jp (1 曲)
 
