@@ -243,7 +243,8 @@ drawTopBand c s v { t0, t1, end } = do
       D.fillText c (show (b + 1)) (xOf v (SM.barStart s b) + 4.0) (header / 2.0 + 1.0)
     D.setFill c colCursor
     D.setFont c (monoFont "bold 11px") -- 小数まで書いても 1 小節に収まりやすいように、小節番号より小さく
-    for_ s.tempos \tp -> unless (tp.tick < t0 - tempoLookBack || tp.tick > t1) do
+    -- テンポは何万個も書けるので foreachE を使う (for_ は多いと呼び出しがあふれる)
+    foreachE s.tempos \tp -> unless (tp.tick < t0 - tempoLookBack || tp.tick > t1) do
       -- 変わる位置に書く。小節番号に重ならないように、小節の頭の近くなら番号の右へ、
       -- 小節の終わりの近くなら次の小節線の手前へ寄せる。
       let
@@ -259,7 +260,7 @@ drawSectionMarks c s v = clipped c v.gutter header (v.w - v.gutter) (v.h - heade
   D.setFont c (monoFont "bold 12px")
   D.setTextBaseline c "top"
   D.setTextAlign c "left"
-  for_ s.sections \x -> do
+  foreachE s.sections \x -> do
     let px = N.round (xOf v x.tick)
     when (px > v.gutter - 240.0 && px < v.w) do
       D.setFill c colCursor

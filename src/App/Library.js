@@ -6,6 +6,10 @@ import { followReading as follow } from '../../src/Web/kana.js';
 const KEY = 'compfms.library.v1';
 const DB = 'compfms-library', STORE = 'songs';
 
+// 読み込みで受け付ける上限: 重ねた後の追加曲・直した曲情報・消した曲のそれぞれの件数。
+// 一覧はページを開くたびに全曲ぶん作るので、多すぎるものを保存すると、開くたびに固まる
+const MAX_ENTRIES = 5000;
+
 // 保存から読んだ値が文字列でないとき (壊れた保存や、手で直した JSON) は、空にする
 const str = (v) => (typeof v === 'string' ? v : '');
 // 曲の情報を、決まった項目だけの形にそろえる
@@ -63,9 +67,12 @@ export const importJson = (json) => (lib) => (ok) => (ng) => () => {
     if (!data || !Array.isArray(data.added) || !Array.isArray(data.hidden)) throw new Error('compfms');
     const next = clean(data);
     next.added = next.added.filter((e) => typeof data.texts?.[e.id] === 'string');
+    const over = (old, add, key) => { const keys = new Set(add.map((b) => b[key])); return [...old.filter((a) => !keys.has(a[key])), ...add]; };
+    const merged = { hidden: [...new Set([...lib.hidden, ...next.hidden])], info: over(lib.info, next.info, 'key'), added: over(lib.added, next.added, 'id') };
+    // 多すぎるときは、本文を保存する前に断る
+    if (Object.values(merged).some((list) => list.length > MAX_ENTRIES)) throw new Error('compfms');
     for (const e of next.added) await request('readwrite', (s) => s.put(data.texts[e.id], e.id));
-    const over = (old, add, key) => [...old.filter((a) => !add.some((b) => b[key] === a[key])), ...add];
-    return { hidden: [...new Set([...lib.hidden, ...next.hidden])], info: over(lib.info, next.info, 'key'), added: over(lib.added, next.added, 'id') };
+    return merged;
   };
   report(run(), ok, ng);
 };

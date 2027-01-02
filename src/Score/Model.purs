@@ -337,10 +337,15 @@ maxBarNotes = 2048
 maxScoreNotes :: Int
 maxScoreNotes = 300000
 
--- | 音符が上限を超える楽譜か (各パートの音符は時刻順に並んでいること)。
+-- | テンポの指定の数の上限 (楽譜の描画と清書は、指定の数だけ手間が掛かる)。内蔵曲は 300 個ほど
+maxScoreTempos :: Int
+maxScoreTempos = 5000
+
+-- | 音符かテンポの指定が上限を超える楽譜か (各パートの音符は時刻順に並んでいること)。
 -- | 音符が始まる小節ごとに、そこまでに始まった数から、小節の前に鳴り終わった数を引いて数える
 tooDense :: Score -> Boolean
-tooDense s = sum (map (\p -> A.length p.notes) s.parts) > maxScoreNotes || A.any dense s.parts
+tooDense s =
+  A.length s.tempos > maxScoreTempos || sum (map (\p -> A.length p.notes) s.parts) > maxScoreNotes || A.any dense s.parts
   where
   -- 音符は数十万個あるので、再帰ではなく foldlWithIndex でたどる (呼び出しがあふれないように)
   dense p = A.length p.notes > maxBarNotes && (foldlWithIndex step { done: 0, over: false } p.notes).over
